@@ -42,6 +42,7 @@ export async function saveHistory(entry: HistoryEntry): Promise<HistoryEntry[]> 
     (require('./growth') as typeof import('./growth')).trackGrowthEvent('history_saved', {
       bend_type: entry.kind,
       unit_system: entry.params.unit === 'metric' ? 'metric' : 'imperial',
+      trigger: 'auto',
     });
   } catch { /* best-effort */ }
   return entries;

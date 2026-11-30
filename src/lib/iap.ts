@@ -178,3 +178,75 @@ export function purchaseErrorMessage(code: string | undefined): string {
 
 /** 恢复购买时商店无记录 → 用户可懂的英文提示。 */
 export const NO_PREVIOUS_PURCHASE_MESSAGE = 'No previous purchase found.';
+
+/**
+ * Billing 诊断（低基数）：react-native-iap 12 的 PlayUtils 把多个 BillingResponseCode
+ * 合并成同一个 E_* 码（SERVICE_UNAVAILABLE 与 BILLING_UNAVAILABLE 都是 E_SERVICE_ERROR，
+ * SERVICE_DISCONNECTED 与 NETWORK_ERROR 都是 E_NETWORK_ERROR），但每个响应码的 message
+ * 文案是唯一的。这里按 message 还原响应码名称，只用于埋点，不影响任何解锁判定。
+ */
+export type BillingResponseName =
+  | 'SERVICE_DISCONNECTED'
+  | 'NETWORK_ERROR'
+  | 'SERVICE_UNAVAILABLE'
+  | 'BILLING_UNAVAILABLE'
+  | 'FEATURE_NOT_SUPPORTED'
+  | 'ITEM_UNAVAILABLE'
+  | 'DEVELOPER_ERROR'
+  | 'ERROR'
+  | 'PLAY_SERVICES_UNAVAILABLE'
+  | 'AUTO_INIT_FAILED'
+  | 'CONNECTION_FALSE'
+  | 'OTHER';
+
+/** message 前缀 → 响应码名称（来自 react-native-iap 12.16.4 android/src/play PlayUtils.kt / RNIapModule.kt）。 */
+const BILLING_MESSAGE_PREFIXES: ReadonlyArray<readonly [string, BillingResponseName]> = [
+  ['The service is disconnected', 'SERVICE_DISCONNECTED'],
+  ['You have problem with network connection', 'NETWORK_ERROR'],
+  ['The service is unreachable', 'SERVICE_UNAVAILABLE'],
+  ['Billing is unavailable', 'BILLING_UNAVAILABLE'],
+  ['This feature is not available on your device', 'FEATURE_NOT_SUPPORTED'],
+  ['That item is unavailable', 'ITEM_UNAVAILABLE'],
+  ['Google is indicating that we have some issue connecting to payment', 'DEVELOPER_ERROR'],
+  ['An unknown or unexpected error has occurred', 'ERROR'],
+  ['Google Play Services are not available on this device', 'PLAY_SERVICES_UNAVAILABLE'],
+  ['Unable to auto-initialize connection', 'AUTO_INIT_FAILED'],
+  ['IAP connection unavailable', 'CONNECTION_FALSE'],
+];
+
+/** 从原生错误还原 Billing 响应码名称；无错误返回 undefined，未知文案返回 'OTHER'。 */
+export function billingResponseFromError(error: unknown): BillingResponseName | undefined {
+  if (error === undefined || error === null) return undefined;
+  const message = typeof error === 'object'
+    ? (error as Record<string, unknown>).message
+    : typeof error === 'string' ? error : undefined;
+  if (typeof message !== 'string' || message === '') return 'OTHER';
+  for (const [prefix, name] of BILLING_MESSAGE_PREFIXES) {
+    if (message.startsWith(prefix)) return name;
+  }
+  return 'OTHER';
+}
+
+/**
+ * 商店层返回的英文提示 → i18n key（付费墙展示时本地化）。
+ * 存储层保持英文常量以便测试与埋点稳定；未识别的文案原样展示。
+ */
+export const PURCHASE_MESSAGE_KEYS = {
+  [SKU_UNAVAILABLE_MESSAGE]: 'paywall.msg.storeUnavailable',
+  [NO_PREVIOUS_PURCHASE_MESSAGE]: 'paywall.msg.noPreviousPurchase',
+  'Purchase cancelled.': 'paywall.msg.cancelled',
+  'Network unavailable. Your previous purchase status is kept.': 'paywall.msg.network',
+  'Payment pending. Pro will unlock automatically once it completes.': 'paywall.msg.pendingAutoUnlock',
+  'Purchase failed. Please try again.': 'paywall.msg.failed',
+  'Payment is pending. Do not purchase again.': 'paywall.msg.pendingNoRepeat',
+  'A store operation is already in progress.': 'paywall.msg.operationInProgress',
+  'A purchase is already in progress.': 'paywall.msg.purchaseInProgress',
+  'Payment pending. Complete payment before restoring Pro.': 'paywall.msg.pendingBeforeRestore',
+} as const;
+
+export type PurchaseMessageKey = (typeof PURCHASE_MESSAGE_KEYS)[keyof typeof PURCHASE_MESSAGE_KEYS];
+
+export function purchaseMessageKey(message: string | null | undefined): PurchaseMessageKey | null {
+  if (!message) return null;
+  return (PURCHASE_MESSAGE_KEYS as Record<string, PurchaseMessageKey>)[message] ?? null;
+}

@@ -236,6 +236,11 @@ export default function CalcHomeScreen({ navigation }: Props) {
       ) : null}
       {recent ? (
         <Card onPress={() => {
+          trackGrowthEvent('history_reused', {
+            source: 'home_continue',
+            bend_type: recent.kind,
+            unit_system: recent.params.unit ?? 'fractional',
+          });
           setUnit(recent.params.unit ?? 'fractional');
           navigation.navigate(HISTORY_CALCULATOR_SCREENS[recent.kind], { backfill: recent.params });
         }} accessibilityLabel={t('home.continueLastA11y', { title: recent.title })} style={{ gap: theme.spacing.xs }}>

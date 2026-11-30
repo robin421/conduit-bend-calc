@@ -29,5 +29,11 @@ export interface GrowthEventParams {
   product_id?: string;
   failure_reason?: string;
   error_code?: string;
+  /** Billing 响应码名称（低基数，见 iap.ts billingResponseFromError）。 */
+  billing_response?: string;
+  /** 价格加载失败阶段：connect / query。 */
+  stage?: string;
+  /** 事件触发方式，如 history_saved 的 'auto'。 */
+  trigger?: string;
   load_ms?: number;
 }

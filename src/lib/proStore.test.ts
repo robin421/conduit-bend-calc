@@ -561,7 +561,7 @@ test('restore 埋点：触发 pro_restore_started 与对应 outcome 的 pro_rest
   await storeFailed.restore();
   assert.deepEqual(events, [
     { name: 'pro_restore_started', params: {} },
-    { name: 'pro_restore_result', params: { outcome: 'failed' } },
+    { name: 'pro_restore_result', params: { outcome: 'failed', error_code: 'other', billing_response: 'OTHER' } },
   ]);
 });
 

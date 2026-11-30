@@ -7,6 +7,7 @@ import ProPaywallView from '../components/proPaywallView';
 import { useI18n } from '../i18n';
 import { buyPro, clearProError, getCurrentProState, refreshProIap, restorePro, useProAccess } from '../lib/proStore';
 import { GOOGLE_PLAY_URL } from '../lib/homeContent';
+import { logAmplitudeEvent } from '../lib/amplitude';
 import { trackEvent } from '../lib/analytics';
 import { trackGrowthEvent } from '../lib/growth';
 import { logFirebaseProPaywallViewed } from '../lib/firebase';
@@ -200,6 +201,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
         await continueProTask(navigation, intent, taskIdRef.current);
       } else if (kind === 'buy' && Platform.OS === 'web') {
         trackEvent('google_play_click', { source: 'pro_preview', scene });
+        logAmplitudeEvent('google_play_cta_clicked', { source: 'pro_preview', scene, cta_placement: 'paywall' });
         await Linking.openURL(GOOGLE_PLAY_URL);
       } else if (kind === 'buy') {
         clearProError();

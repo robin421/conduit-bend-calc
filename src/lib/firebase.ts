@@ -18,6 +18,7 @@ import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from './amplitude
 import { normalizeToolName, type CalculatorSlug } from './analytics.ts';
 import type { GrowthEvent, GrowthEventParams } from './growthEvents';
 import { loadConfiguredFirebaseModule } from './firebaseModule';
+import { useEffect } from 'react';
 import { useDebouncedCalculationCompleted } from './useDebouncedCalculationCompleted';
 
 /** 与 src/lib/units.ts 的 UnitSystem 对齐（此处只用于事件参数类型）。 */
@@ -193,6 +194,15 @@ export function useFirebaseCalculationCompleted(
   options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug },
 ): void {
   const unitSystem = options?.unitSystem ?? (options?.unitMode === 'metric' ? 'metric' : 'imperial');
+  // calculator_open 也进 Amplitude：原生端 analytics.trackEvent 只走 gtag（no-op），
+  // 否则拿不到「打开 → 计算完成」漏斗。
+  useEffect(() => {
+    logAmplitudeEvent('calculator_open', {
+      bend_type: bendType,
+      tool_name: normalizeToolName(bendType),
+      platform: Platform.OS === 'web' ? 'web' : (Platform.OS === 'android' ? 'android' : 'ios'),
+    });
+  }, [bendType]);
   useDebouncedCalculationCompleted(
     bendType,
     signature,

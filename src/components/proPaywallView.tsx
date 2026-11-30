@@ -7,7 +7,7 @@ import { offsetFeasibility } from '../calculators/feasibility/feasibility';
 import { calculateOffset } from '../calculators/offset/offset';
 import { useI18n, type TranslationKey } from '../i18n';
 import { HISTORY_LIMIT } from '../lib/historyStore';
-import type { SkuFailureReason } from '../lib/iap';
+import { purchaseMessageKey, type SkuFailureReason } from '../lib/iap';
 import { TEST_BEND_MARK } from '../lib/guidedCalibrationFlow';
 import {
   computeTakeUpComparison,
@@ -617,6 +617,8 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
   // 横屏、小高度或放大字体时，让操作区随整页滚动，避免固定区域吞掉内容。
   const footerInScroll = height < 640 || fontScale > 1.2;
   const showRestore = !props.isWeb && !props.unlocked && !waiting;
+  const errorKey = purchaseMessageKey(props.error);
+  const localizedError = errorKey ? t(errorKey) : props.error;
   const statusText = props.phase === 'pending' ? t('paywall.statusPending')
     : props.phase === 'purchasing' ? t('paywall.statusPurchasing')
     : props.phase === 'restoring' ? t('paywall.statusRestoring')
@@ -676,7 +678,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
             lineHeight: 20,
           }}
         >
-          {props.error}
+          {localizedError}
         </Text>
       ) : null}
       {!props.unlocked ? (

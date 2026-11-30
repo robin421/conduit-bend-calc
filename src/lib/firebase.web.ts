@@ -9,6 +9,7 @@ import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from './amplitude
 import { normalizeToolName, type CalculatorSlug } from './analytics.ts';
 import type { ProPaywallViewedParams, UnitSystemSlug } from './firebase.ts';
 import type { GrowthEvent, GrowthEventParams } from './growthEvents';
+import { useEffect } from 'react';
 import { useDebouncedCalculationCompleted } from './useDebouncedCalculationCompleted';
 
 export type { ProPaywallViewedParams, UnitSystemSlug };
@@ -68,6 +69,15 @@ export function useFirebaseCalculationCompleted(
   options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug },
 ): void {
   const unitSystem = options?.unitSystem ?? (options?.unitMode === 'metric' ? 'metric' : 'imperial');
+  // calculator_open 也进 Amplitude：原生端 analytics.trackEvent 只走 gtag（no-op），
+  // 否则拿不到「打开 → 计算完成」漏斗。
+  useEffect(() => {
+    logAmplitudeEvent('calculator_open', {
+      bend_type: bendType,
+      tool_name: normalizeToolName(bendType),
+      platform: 'web',
+    });
+  }, [bendType]);
   useDebouncedCalculationCompleted(
     bendType,
     signature,

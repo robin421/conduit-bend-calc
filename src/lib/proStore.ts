@@ -18,6 +18,7 @@ import {
   SKU_UNAVAILABLE_MESSAGE,
   STORE_LOAD_TIMEOUT_MS,
   telemetryErrorCode,
+  billingResponseFromError,
   extractPurchaseErrorCode,
   parseProEntitlement,
   purchaseErrorMessage,
@@ -25,6 +26,7 @@ import {
   serializeProEntitlement,
   type IapGateway,
   type IapPurchaseInfo,
+  type BillingResponseName,
   type ProAccess,
   type SkuAvailability,
   type SkuFailureReason,
@@ -58,6 +60,10 @@ export interface ProAccessState {
   skuFailureReason: SkuFailureReason | null;
   /** 最近一次加载失败的原生错误码（已收敛为低基数），供埋点。 */
   skuErrorCode: string | null;
+  /** 最近一次加载失败还原出的 Billing 响应码名称，供埋点。 */
+  skuBillingResponse: BillingResponseName | null;
+  /** 最近一次加载失败发生在连接还是商品查询阶段。 */
+  skuFailureStage: 'connect' | 'query' | null;
   initialized: boolean;
   /** 最近一次购买/恢复错误的英文提示；无错误时为 null。 */
   lastError: string | null;
@@ -72,6 +78,8 @@ interface InternalState {
   productPrice: string | null;
   skuFailureReason: SkuFailureReason | null;
   skuErrorCode: string | null;
+  skuBillingResponse: BillingResponseName | null;
+  skuFailureStage: 'connect' | 'query' | null;
   initialized: boolean;
   lastError: string | null;
   pendingPurchase: boolean;
@@ -84,6 +92,8 @@ const INITIAL_STATE: InternalState = {
   productPrice: null,
   skuFailureReason: null,
   skuErrorCode: null,
+  skuBillingResponse: null,
+  skuFailureStage: null,
   initialized: false,
   lastError: null,
   pendingPurchase: false,
@@ -302,7 +312,7 @@ export function createProStore(
         const reason: SkuFailureReason | null = !product ? 'product_empty' : !price ? 'price_blank' : null;
         setPatch({
           skuAvailability: product ? 'available' : 'unavailable', productPrice: price,
-          skuFailureReason: reason, skuErrorCode: null,
+          skuFailureReason: reason, skuErrorCode: null, skuBillingResponse: null, skuFailureStage: null,
           // A stale "store unavailable" message must not sit under a freshly loaded price.
           ...(reason === null && state.lastError === SKU_UNAVAILABLE_MESSAGE ? { lastError: null } : {}),
         });
@@ -312,7 +322,9 @@ export function createProStore(
           : staged?.stage === 'query' ? 'query_failed' : 'connection_failed';
         if (reason !== 'query_failed') needsReconnect = true;
         setPatch({ skuAvailability: 'unknown', productPrice: null, skuFailureReason: reason,
-          skuErrorCode: reason === 'timeout' ? null : telemetryErrorCode(staged?.error) ?? null });
+          skuErrorCode: reason === 'timeout' ? null : telemetryErrorCode(staged?.error) ?? null,
+          skuBillingResponse: reason === 'timeout' ? null : billingResponseFromError(staged?.error) ?? null,
+          skuFailureStage: reason === 'timeout' ? null : staged?.stage ?? 'connect' });
       }
       if (connected) {
         // Ownership must be queried even if product lookup is unavailable.
@@ -321,7 +333,8 @@ export function createProStore(
       }
     } catch (error) {
       needsReconnect = true;
-      setPatch({ skuAvailability: 'unknown', productPrice: null, skuFailureReason: 'connection_failed', skuErrorCode: telemetryErrorCode(error) ?? null });
+      setPatch({ skuAvailability: 'unknown', productPrice: null, skuFailureReason: 'connection_failed', skuErrorCode: telemetryErrorCode(error) ?? null,
+        skuBillingResponse: billingResponseFromError(error) ?? null, skuFailureStage: 'connect' });
     }
     finally {
       setPatch({ initialized: true, phase: state.pendingPurchase ? 'pending' : state.phase === 'loading' ? 'idle' : state.phase });
@@ -404,11 +417,13 @@ export function createProStore(
       setPatch({ phase: state.pendingPurchase ? 'pending' : 'idle', lastError: message });
       emitEvent('pro_restore_result', { outcome: 'not_found' });
       return { ok: true, found: false, message };
-    } catch {
+    } catch (error) {
       needsReconnect = true;
       const message = purchaseErrorMessage('E_NETWORK_ERROR');
       setPatch({ phase: state.pendingPurchase ? 'pending' : 'error', lastError: message });
-      emitEvent('pro_restore_result', { outcome: 'failed' });
+      emitEvent('pro_restore_result', error instanceof StoreTimeoutError
+        ? { outcome: 'failed', failure_reason: 'timeout' }
+        : { outcome: 'failed', error_code: telemetryErrorCode(error), billing_response: billingResponseFromError(error) });
       return { ok: false, found: false, message };
     }
   }

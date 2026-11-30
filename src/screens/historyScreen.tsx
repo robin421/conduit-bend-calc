@@ -156,6 +156,7 @@ export default function HistoryScreen({ navigation }: Props) {
       const backfill = entry.params;
       const unitMode = backfill.unit ?? 'fractional';
       trackGrowthEvent('history_reused', {
+        source: 'history_tab',
         bend_type: entry.kind,
         unit_system: unitMode,
       });

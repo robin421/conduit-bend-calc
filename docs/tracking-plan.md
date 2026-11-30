@@ -1,0 +1,81 @@
+# Tracking Plan（Amplitude，v1.12.5 起）
+
+唯一事实来源：事件名白名单 `src/lib/growthEvents.ts`（growth 事件）+ 本表；属性白名单 `src/lib/amplitudeCore.ts` `ALLOWED_EVENT_PROPERTY_KEYS`（不在白名单的属性会被丢弃）。禁止上传 PII、用户输入尺寸、历史内容、收据或支付 token。
+
+> 注意：`src/lib/analytics.ts` 的 `trackEvent()` 只发 Web gtag，**不进 Amplitude**，原生端是 no-op。需要进 Amplitude 的事件必须走 `logAmplitudeEvent` 或 `trackGrowthEvent`。
+
+## 解读口径（必读）
+
+- **按 `app_version` 切分**。价格诊断字段从 1.12.5 起才有；`pro_paywall_price_status` 从 1.12.2 起才有。
+- **`history_saved` 是自动保存**（`trigger: 'auto'`，结果出现 800ms 后写入），不代表用户主动保存。复用率 = `history_reused` 用户 / 有 ≥2 次计算会话的用户。
+- **`calculation_completed` 用 1000ms 防抖**，输入中途停顿也会记一次，因此偏高。
+- **留存看 28 天内第 2 次计算会话**，不看 D1/D7（弯管按工单发生）。
+- **测试设备**：release 构建的侧载测试包也会上报。在 Amplitude 建「Internal devices」cohort 后，统计时排除。
+
+## 漏斗与事件
+
+### 1. 核心计算
+| 事件 | 触发 | 关键属性 | 平台 |
+|---|---|---|---|
+| `calculator_open` | 计算器屏挂载 | `tool_name`, `bend_type`, `platform` | Android + Web（1.12.5 起） |
+| `calculation_completed` | 结果签名变化，1000ms 防抖 | `tool_name`, `unit_system`, `unit_mode`, `platform` | 全部 |
+| `activation_completed` | 设备首次 `calculation_completed` | 同上 | 全部 |
+| `result_copied` | 点 Copy result | `tool_name` / `calculator` | 全部 |
+| `unit_system_changed` | 切换单位 | `from`, `to` | 全部 |
+| `home_starter_tapped` | 首页「Start here」示例 | `tool_name`, `unit_mode` | Android |
+
+### 2. 复用
+| 事件 | 触发 | 关键属性 |
+|---|---|---|
+| `history_saved` | 自动写入历史 | `bend_type`, `unit_system`, `trigger='auto'` |
+| `history_reused` | 回填历史参数 | `source` = `history_tab` / `home_continue`（1.12.5 起），`bend_type`, `unit_system` |
+| `history_exported` | 导出历史（Pro） | — |
+
+### 3. Calibration
+| 事件 | 触发 | 关键属性 |
+|---|---|---|
+| `calibration_try_started` | **进入**校准屏（不代表已开始测量） | `source`（入口），`mode` = quick/full |
+| `calibration_result_previewed` | 首次得出有效实测结果（免费） | `source`, `mode`, `delta_bucket` |
+| `calibration_save_gated` | 免费用户点保存 → 跳转付费墙 | `source`, `mode` |
+| `bender_calibrated` | Pro 用户保存成功 | `source` |
+| `calibration_draft_auto_applied` | 购买后自动应用草稿 | — |
+
+`source = paywall_try_free` 是从付费墙进来的低意图流量，计算转化率时要和主动入口分开。
+
+### 4. Pro 商业化
+| 事件 | 触发 | 关键属性 |
+|---|---|---|
+| `pro_paywall_viewed` | 付费墙曝光 | `trigger_source`, `scene`, `sku_status`, `price_loaded`（打开时刻） |
+| `pro_paywall_price_status` | 每次打开或重试，在商店加载结束后 | `action`, `price_loaded`, `failure_reason`, `error_code`, **`billing_response`**, **`stage`**（1.12.5 起）, `load_ms` |
+| `pro_paywall_sku_loaded` | 从加载中变为可用或不可用 | `sku_status` |
+| `pro_retry_tapped` / `pro_buy_tapped` | 点击重试 / 购买 | `scene`, `sku_status` |
+| `pro_checkout_started` | 已拉起 Play 结账 | `source`, `scene` |
+| `pro_purchase_result` | 结账终态 | `outcome` = purchased / cancelled / failed / pending / blocked_no_price / restored, `error_code` |
+| `pro_entitlement_granted` | 授予权益 | `outcome` |
+| `pro_restore_started` / `pro_restore_result` | 恢复购买 | `outcome` = found / not_found / failed；failed 时带 `error_code`, `billing_response` 或 `failure_reason='timeout'` |
+| `pro_paywall_dismissed` | 关闭付费墙 | `dismiss_method` |
+| `pro_preview_changed` / `pro_paywall_demo_interacted` / `pro_next_step_started` | 付费墙内交互 | `scene`, `action` |
+
+**`billing_response`**（由原生错误文案还原，见 `iap.ts` `billingResponseFromError`）：
+`SERVICE_DISCONNECTED` · `NETWORK_ERROR` · `SERVICE_UNAVAILABLE` · `BILLING_UNAVAILABLE`（常见于 Play 未登录、地区不支持或 Play 商店版本过旧） · `FEATURE_NOT_SUPPORTED` · `ITEM_UNAVAILABLE` · `DEVELOPER_ERROR` · `ERROR` · `PLAY_SERVICES_UNAVAILABLE`（设备无 GMS） · `AUTO_INIT_FAILED` · `CONNECTION_FALSE` · `OTHER`。
+
+`not_found` 是商店连接成功、但该账号没有购买记录，**不是故障**。
+
+### 5. Web → Play
+| 事件 | 触发 | 关键属性 |
+|---|---|---|
+| `google_play_cta_clicked` | 任意 Web 端 Play 下载入口 | `source` = seo_tool_cta / download_banner / paysheet / pro_preview（后两个从 1.12.5 起），`page_slug`, `cta_placement`, `utm_*` |
+| `seo_nav_clicked` / `web_quick_calc_*` / `web_banner_dismissed` | Web 导航与小工具 | — |
+
+安装归因：App 端没有读取 Install Referrer，需要用 Play Console「获取 → 来源」按 `utm_campaign` 查看。
+
+### 6. 其它
+`review_request_*`, `feedback_*`, `cross_promo_tapped`（Billin 卡，已冻结，30 天后按点击数据决定是否移除）, `language_changed`。
+
+## User properties
+`is_pro`, `unit_system`, `app_lang`（白名单 `ALLOWED_USER_PROPERTY_KEYS`）。`app_version` 和 `platform` 随每个事件上报。
+
+## 新增事件流程
+1. 在 `growthEvents.ts` 加事件名，新属性同时加到 `GrowthEventParams` 和 `ALLOWED_EVENT_PROPERTY_KEYS`。
+2. 更新本表：触发条件、属性、所属漏斗。
+3. 写纯函数测试，断言 params。

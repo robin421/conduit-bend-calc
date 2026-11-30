@@ -20,6 +20,7 @@ import {
   type ProDownloadEntryKey,
 } from '../lib/proDownloadCopy';
 import { useTheme } from '../theme';
+import { logAmplitudeEvent } from '../lib/amplitude';
 import { trackEvent } from '../lib/analytics';
 
 /** 组件内文案映射：key 为首页 Pro 入口的 entry.key。 */
@@ -136,6 +137,7 @@ export default function ProDownloadSheet({ entryKey, onClose }: ProDownloadSheet
               accessibilityLabel="Get it on Google Play"
               onPress={() => {
                 trackEvent('google_play_click', { source: 'paysheet' });
+                logAmplitudeEvent('google_play_cta_clicked', { source: 'paysheet', cta_placement: 'pro_download_sheet' });
                 void Linking.openURL(GOOGLE_PLAY_URL).catch(() => undefined);
               }}
               style={styles.badgePress}

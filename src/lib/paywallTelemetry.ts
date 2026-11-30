@@ -143,6 +143,8 @@ export interface PaywallPriceStatusSnapshot {
   productPrice: string | null;
   skuFailureReason: string | null;
   skuErrorCode: string | null;
+  skuBillingResponse?: string | null;
+  skuFailureStage?: string | null;
 }
 
 /**
@@ -165,6 +167,8 @@ export function buildPaywallPriceStatusParams(params: {
     price_loaded: priceLoaded,
     ...(priceLoaded ? {} : { failure_reason: params.snapshot.skuFailureReason ?? 'unknown' }),
     ...(!priceLoaded && params.snapshot.skuErrorCode ? { error_code: params.snapshot.skuErrorCode } : {}),
+    ...(!priceLoaded && params.snapshot.skuBillingResponse ? { billing_response: params.snapshot.skuBillingResponse } : {}),
+    ...(!priceLoaded && params.snapshot.skuFailureStage ? { stage: params.snapshot.skuFailureStage } : {}),
     load_ms: Math.max(0, Math.round(params.loadMs)),
     product_id: PRO_SKU,
   };
