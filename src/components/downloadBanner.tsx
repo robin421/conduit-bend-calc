@@ -15,6 +15,7 @@ import {
 
 import {
   detectClientDevice,
+  bannerLinksToPlay,
   getDownloadBannerCopy,
   DOWNLOAD_BANNER_DISMISS_DAYS,
   DOWNLOAD_BANNER_DISMISS_KEY,
@@ -24,6 +25,7 @@ import { isMobileNavViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { isSeoToolPath } from '../seo/toolPages';
 import { logAmplitudeEvent } from '../lib/amplitude';
 import { trackEvent } from '../lib/analytics';
+import { useI18n } from '../i18n';
 import { useTheme } from '../theme';
 
 /** Banner 固定高度；同值用作内容区占位，避免遮挡。 */
@@ -110,6 +112,7 @@ function isDismissedWithinWindow(): boolean {
  */
 export default function DownloadBanner() {
   const theme = useTheme();
+  const { lang } = useI18n();
   const { width } = useWindowDimensions();
   const [visible, setVisible] = useState(
     () => Platform.OS === 'web' && !isDismissedWithinWindow() && !isSeoRoute(),
@@ -133,15 +136,11 @@ export default function DownloadBanner() {
     campaign: pageSlug,
     content: 'top_banner',
   });
-  const bannerCopy = getDownloadBannerCopy(device);
+  const bannerCopy = getDownloadBannerCopy(device, lang);
   const mobile = isMobileNavViewport(width);
   const containerMaxWidth = workspaceMaxWidth(width);
   const bannerBg = theme.scheme === 'dark' ? theme.colors.card : '#EFF4F8';
-  const mobileTitle = device === 'android'
-    ? 'Get Android Offline App'
-    : device === 'ios'
-      ? 'Add to Home Screen'
-      : 'Bookmark for Offline';
+  const mobileTitle = bannerCopy.mobileTitle;
 
   return (
     <>
@@ -203,7 +202,7 @@ export default function DownloadBanner() {
               </Text>
             )}
           </View>
-          {device === 'android' ? (
+          {bannerLinksToPlay(device) ? (
             <AnchorText
               accessibilityRole="link"
               accessibilityLabel="Get the Conduit Bend Calc app on Google Play"
@@ -219,6 +218,7 @@ export default function DownloadBanner() {
                   utm_medium: 'banner',
                   utm_campaign: pageSlug,
                   cta_placement: 'top_banner',
+                  target: device,
                 });
               }}
               style={

@@ -8,8 +8,10 @@ import Card from './card';
 import ImperialInput from './imperialInput';
 import ResultGroup from './resultGroup';
 import type { OffsetAngle } from '../constants';
-import { logAmplitudeEvent } from '../lib/amplitude';
-import { useCalculatorAnalytics } from '../lib/analytics';
+import { useI18n } from '../i18n';
+import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from '../lib/amplitude';
+import { normalizeToolName, useCalculatorAnalytics, type CalculatorSlug } from '../lib/analytics';
+import { useDebouncedCalculationCompleted } from '../lib/useDebouncedCalculationCompleted';
 import { useUnitSystem } from '../lib/unitStore';
 import { formatInputValueForUnit, formatLength, formatMeasurement } from '../lib/units';
 import { useTheme } from '../theme';
@@ -29,10 +31,31 @@ const EMT_TAKE_UPS: Record<string, { takeUp: number; radius: number }> = {
   '1"': { takeUp: 8, radius: 5.75 },
 };
 
+function logHomeQuickCalculation(
+  bendType: CalculatorSlug,
+  opts: { unitSystem: 'imperial' | 'metric'; unitMode?: 'fractional' | 'decimal' | 'metric' },
+): void {
+  const toolName = normalizeToolName(bendType);
+  logAmplitudeEvent('calculation_completed', {
+    calculator: bendType,
+    tool_name: toolName,
+    unit_system: opts.unitSystem,
+    unit_mode: opts.unitMode,
+    platform: 'web',
+    page_slug: 'home',
+    source: 'home_quick_calc',
+  });
+  trackAmplitudeActivationIfNeeded({ calculator: bendType, tool_name: toolName, page_slug: 'home' });
+}
+
 export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) {
   const theme = useTheme();
+  const { t } = useI18n();
   const { unit } = useUnitSystem();
   const [mode, setMode] = useState<'stub' | 'offset'>('stub');
+  // 默认示例值加载时就有结果；只有用户动过输入/预设/规格/角度后才算一次「计算完成」，
+  // 否则每次打开首页都会虚增 calculation_completed。
+  const [touched, setTouched] = useState(false);
 
   // Stub State
   const [stubSize, setStubSize] = useState<'1/2"' | '3/4"' | '1"'>('1/2"');
@@ -77,9 +100,10 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
     return calculateStubUpMark(stubHeightInches, stubSpec);
   }, [stubHeightInches, stubSpec]);
 
-  const stubSignature = stubMark !== null ? `web_stub|${stubHeightInches}|${stubSize}` : null;
+  const stubSignature = touched && stubMark !== null ? `web_stub|${stubHeightInches}|${stubSize}` : null;
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   useCalculatorAnalytics('stub', mode === 'stub' ? stubSignature : null, { unitSystem });
+  useDebouncedCalculationCompleted('stub', mode === 'stub' ? stubSignature : null, unitSystem, logHomeQuickCalculation, unit);
 
   // Offset Calculation
   const offsetResult = useMemo(() => {
@@ -89,20 +113,23 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
     return calculateOffset(offsetHeightInches, offsetAngle, stubSpec.centerlineRadius);
   }, [offsetHeightInches, offsetAngle, stubSpec.centerlineRadius]);
 
-  const offsetSignature = offsetResult ? `web_offset|${offsetHeightInches}|${offsetAngle}` : null;
+  const offsetSignature = touched && offsetResult ? `web_offset|${offsetHeightInches}|${offsetAngle}` : null;
   useCalculatorAnalytics('offset', mode === 'offset' ? offsetSignature : null, { unitSystem });
+  useDebouncedCalculationCompleted('offset', mode === 'offset' ? offsetSignature : null, unitSystem, logHomeQuickCalculation, unit);
 
   const stubMarkMeasurement =
     stubMark !== null ? formatMeasurement(stubMark, unit) : undefined;
 
   const handlePresetStub = useCallback((inches: number) => {
     logAmplitudeEvent('web_quick_calc_mode_changed', { mode: 'stub', unit });
+    setTouched(true);
     setStubHeightInches(inches);
     setStubHeightText(unit === 'metric' ? `${Math.round(inches * 25.4)}` : `${inches}`);
   }, [unit]);
 
   const handlePresetOffset = useCallback((inches: number) => {
     logAmplitudeEvent('web_quick_calc_mode_changed', { mode: 'offset', unit });
+    setTouched(true);
     setOffsetHeightInches(inches);
     setOffsetHeightText(unit === 'metric' ? `${Math.round(inches * 25.4)}` : `${inches}`);
   }, [unit]);
@@ -117,7 +144,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
             { color: theme.colors.textPrimary, fontSize: 18 },
           ]}
         >
-          Instant Calculator
+          {t('webQuick.title')}
         </Text>
         <View
           style={[
@@ -131,8 +158,8 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
         >
           {(
             [
-              { key: 'stub', label: '90° Stub' },
-              { key: 'offset', label: 'Offset' },
+              { key: 'stub', label: t('webQuick.modeStub') },
+              { key: 'offset', label: t('webQuick.modeOffset') },
             ] as const
           ).map((item) => {
             const selected = mode === item.key;
@@ -191,7 +218,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
           {/* EMT 规格切换 */}
           <View style={styles.presetRow}>
             <Text style={[styles.subLabel, { color: theme.colors.textSecondary }]}>
-              EMT Size:
+              {t('webQuick.emtSize')}
             </Text>
             {(['1/2"', '3/4"', '1"'] as const).map((size) => {
               const selected = stubSize === size;
@@ -200,7 +227,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
                   key={size}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  onPress={() => setStubSize(size)}
+                  onPress={() => { setTouched(true); setStubSize(size); }}
                   hitSlop={4}
                   style={(state) => {
                     const { hovered, focused } = state as { hovered?: boolean; focused?: boolean };
@@ -244,18 +271,18 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
 
           {/* 目标高度输入 */}
           <ImperialInput
-            label="Target Height"
+            label={t('webQuick.targetHeight')}
             value={stubHeightText}
-            onChangeText={setStubHeightText}
+            onChangeText={(value) => { setTouched(true); setStubHeightText(value); }}
             onParsedChange={setStubHeightInches}
             unit={unit}
-            placeholder={unit === 'metric' ? 'e.g. 300 mm' : 'e.g. 12"'}
+            placeholder={unit === 'metric' ? t('placeholder.mm300') : t('placeholder.inch12')}
           />
 
           {/* 常用高度预设 */}
           <View style={styles.presetRow}>
             <Text style={[styles.subLabel, { color: theme.colors.textSecondary }]}>
-              Presets:
+              {t('webQuick.presets')}
             </Text>
             {STUB_PRESETS_INCHES.map((val) => {
               const selected = stubHeightInches === val;
@@ -315,13 +342,13 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
           {/* 结果呈现 */}
           <ResultGroup
             hero={{
-              label: `Mark Location (Take-up ${formatLength(stubSpec.takeUp, unit)})`,
+              label: t('webQuick.markLocation', { takeUp: formatLength(stubSpec.takeUp, unit) }),
               value: stubMarkMeasurement?.value,
               unit: stubMarkMeasurement?.unit,
             }}
             hint={
               stubMark === null
-                ? 'Target height must exceed take-up'
+                ? t('webQuick.stubTooShort')
                 : undefined
             }
           />
@@ -338,7 +365,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
               }}
               style={[styles.fullLink, { color: theme.colors.accentText }]}
             >
-              Open dedicated 90° Stub calculator with diagram & calibration →
+              {t('webQuick.openStub')}
             </Text>
           ) : null}
         </View>
@@ -347,7 +374,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
           {/* 角度选择 */}
           <View style={styles.presetRow}>
             <Text style={[styles.subLabel, { color: theme.colors.textSecondary }]}>
-              Bend Angle:
+              {t('webQuick.bendAngle')}
             </Text>
             {OFFSET_ANGLES.map((ang) => {
               const selected = offsetAngle === ang;
@@ -356,7 +383,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
                   key={ang}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  onPress={() => setOffsetAngle(ang)}
+                  onPress={() => { setTouched(true); setOffsetAngle(ang); }}
                   hitSlop={4}
                   style={(state) => {
                     const { hovered, focused } = state as { hovered?: boolean; focused?: boolean };
@@ -406,18 +433,18 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
 
           {/* 偏移高度输入 */}
           <ImperialInput
-            label="Offset Height (Rise)"
+            label={t('webQuick.offsetHeight')}
             value={offsetHeightText}
-            onChangeText={setOffsetHeightText}
+            onChangeText={(value) => { setTouched(true); setOffsetHeightText(value); }}
             onParsedChange={setOffsetHeightInches}
             unit={unit}
-            placeholder={unit === 'metric' ? 'e.g. 150 mm' : 'e.g. 6"'}
+            placeholder={unit === 'metric' ? t('placeholder.mm150') : t('placeholder.inch6')}
           />
 
           {/* 常用高度预设 */}
           <View style={styles.presetRow}>
             <Text style={[styles.subLabel, { color: theme.colors.textSecondary }]}>
-              Presets:
+              {t('webQuick.presets')}
             </Text>
             {OFFSET_PRESETS_INCHES.map((val) => {
               const selected = offsetHeightInches === val;
@@ -477,14 +504,14 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
           {/* 结果呈现 */}
           <ResultGroup
             hero={{
-              label: 'Distance Between Marks',
+              label: t('webQuick.distance'),
               value: offsetResult
                 ? formatLength(offsetResult.distanceBetweenBends, unit)
                 : undefined,
             }}
             rows={[
               {
-                label: 'Total Shrink',
+                label: t('webQuick.shrink'),
                 value: offsetResult
                   ? formatLength(offsetResult.shrink, unit)
                   : undefined,
@@ -492,7 +519,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
             ]}
             hint={
               offsetResult === null
-                ? 'Enter offset height to see mark spacing'
+                ? t('webQuick.offsetEmpty')
                 : undefined
             }
           />
@@ -509,7 +536,7 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
               }}
               style={[styles.fullLink, { color: theme.colors.accentText }]}
             >
-              Open dedicated Offset calculator with diagram & cheat sheet →
+              {t('webQuick.openOffset')}
             </Text>
           ) : null}
         </View>

@@ -2679,8 +2679,14 @@ def enhance_body_html(
     base_url: str,
     quick_links: list | None = None,
     lang: str = "en",
+    play_url: str | None = None,
 ) -> str:
-    """Wrap tables in .table-wrap and inject a hero CTA bar after the lead paragraph."""
+    """Wrap tables in .table-wrap and inject a hero CTA bar after the lead paragraph.
+
+    The hero bar carries both the calculator CTA and (when play_url is given) a
+    Google Play link, so the install path is on the first mobile screen instead
+    of only in the sidebar after the article.
+    """
     wrapped = re.sub(
         r"(<table\b[^>]*>.*?</table>)",
         r'<div class="table-wrap">\1</div>',
@@ -2701,10 +2707,23 @@ def enhance_body_html(
         if lang == "es"
         else "Free interactive tool &mdash; no sign-up"
     )
+    play_html = ""
+    if play_url:
+        play_label = (
+            "App Android gratis sin conexi&oacute;n en Google Play"
+            if lang == "es"
+            else "Free offline Android app on Google Play"
+        )
+        play_html = (
+            f'<a class="inline-cta-secondary" href="{html.escape(play_url)}" target="_blank" rel="noopener noreferrer" '
+            f'onclick="if(window.gtag)gtag(\'event\',\'google_play_click\',{{source:\'seo_page\'}});'
+            f'if(window.__ampTrack)window.__ampTrack(\'google_play_cta_clicked\',\'hero_play_cta\')">{play_label}</a>'
+        )
     hero_cta = (
         f'\n<div class="hero-cta-bar">'
         f'<span class="muted">{free_caption}</span>'
         f'<a class="hero-cta" href="{tool_url}" onclick="if(window.__ampTrack)window.__ampTrack(\'seo_landing_cta_clicked\',\'hero_cta\')">{html.escape(cta_label)} &rarr;</a>'
+        f'{play_html}'
         f'{quick_html}'
         f'</div>\n'
     )
@@ -2774,6 +2793,7 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
         base_url,
         page.get("quick_links"),
         lang,
+        build_play_url(page["slug"], "hero_play_cta"),
     )
     return PAGE_TEMPLATE.format(
         html_lang=lang,

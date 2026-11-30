@@ -10,6 +10,8 @@ export interface DownloadBannerCopy {
   subtitle: string;
   /** CTA 按钮文字 */
   button: string;
+  /** 手机窄屏只显示一行的短标题 */
+  mobileTitle: string;
 }
 
 /** Android 移动设备：强调 Google Play 离线版与配电房断网秒算 */
@@ -17,6 +19,7 @@ export const DOWNLOAD_BANNER_COPY: DownloadBannerCopy = {
   title: 'Conduit Bend Calc for Android',
   subtitle: 'Zero signal? Works 100% offline in electrical rooms & basements',
   button: 'GET APP',
+  mobileTitle: 'Get Android Offline App',
 };
 
 /** iOS 移动设备：引导添加到主屏幕作为离线 Web App 使用 */
@@ -24,14 +27,45 @@ export const DOWNLOAD_BANNER_COPY_IOS: DownloadBannerCopy = {
   title: 'Offline Calculator on iOS',
   subtitle: 'Tap Share ⎋ → "Add to Home Screen" to use offline on job sites',
   button: 'GOT IT',
+  mobileTitle: 'Add to Home Screen',
 };
 
-/** 桌面端：引导按快捷键加入书签离线使用 */
+/**
+ * 桌面端：同样引导去 Google Play（Play 网页版可直接把 App 装到用户的安卓手机上），
+ * 不再只提示加书签。
+ */
 export const DOWNLOAD_BANNER_COPY_DESKTOP: DownloadBannerCopy = {
-  title: 'Conduit Bend Calc',
-  subtitle: 'Press Cmd+D / Ctrl+D to bookmark. Fully works offline on job sites',
-  button: 'GOT IT',
+  title: 'Conduit Bend Calc for Android',
+  subtitle: 'Install free from Google Play to your phone. Works 100% offline on job sites',
+  button: 'GET APP',
+  mobileTitle: 'Get Android Offline App',
 };
+
+export const DOWNLOAD_BANNER_COPY_ES: DownloadBannerCopy = {
+  title: 'Conduit Bend Calc para Android',
+  subtitle: '¿Sin señal? Funciona 100% sin conexión en cuartos eléctricos y sótanos',
+  button: 'OBTENER',
+  mobileTitle: 'App Android sin conexión',
+};
+
+export const DOWNLOAD_BANNER_COPY_IOS_ES: DownloadBannerCopy = {
+  title: 'Calculadora sin conexión en iOS',
+  subtitle: 'Toca Compartir ⎋ → "Agregar a inicio" para usarla sin conexión en obra',
+  button: 'ENTENDIDO',
+  mobileTitle: 'Agregar a inicio',
+};
+
+export const DOWNLOAD_BANNER_COPY_DESKTOP_ES: DownloadBannerCopy = {
+  title: 'Conduit Bend Calc para Android',
+  subtitle: 'Instálala gratis desde Google Play en tu teléfono. Funciona 100% sin conexión en obra',
+  button: 'OBTENER',
+  mobileTitle: 'App Android sin conexión',
+};
+
+/** Android 与桌面的按钮跳 Google Play；iOS 只能「知道了」（没有 iOS 版）。 */
+export function bannerLinksToPlay(device: ClientDeviceType): boolean {
+  return device !== 'ios';
+}
 
 export type ClientDeviceType = 'android' | 'ios' | 'desktop';
 
@@ -47,15 +81,16 @@ export function detectClientDevice(userAgent?: string): ClientDeviceType {
   return 'desktop';
 }
 
-/** 获取对应设备类型的横幅文案 */
-export function getDownloadBannerCopy(device: ClientDeviceType): DownloadBannerCopy {
+/** 获取对应设备类型 + 语言的横幅文案 */
+export function getDownloadBannerCopy(device: ClientDeviceType, lang: 'en' | 'es' = 'en'): DownloadBannerCopy {
+  const es = lang === 'es';
   switch (device) {
     case 'android':
-      return DOWNLOAD_BANNER_COPY;
+      return es ? DOWNLOAD_BANNER_COPY_ES : DOWNLOAD_BANNER_COPY;
     case 'ios':
-      return DOWNLOAD_BANNER_COPY_IOS;
+      return es ? DOWNLOAD_BANNER_COPY_IOS_ES : DOWNLOAD_BANNER_COPY_IOS;
     case 'desktop':
-      return DOWNLOAD_BANNER_COPY_DESKTOP;
+      return es ? DOWNLOAD_BANNER_COPY_DESKTOP_ES : DOWNLOAD_BANNER_COPY_DESKTOP;
   }
 }
 

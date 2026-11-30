@@ -38,6 +38,7 @@ import {
   type IconProps,
 } from '../components/toolIcons';
 import WebQuickCalculator from '../components/webQuickCalculator';
+import { PlayStoreCtaCard } from '../components/playStoreCta';
 import {
   isWideDesktopViewport,
   workspaceMaxWidth,
@@ -106,11 +107,11 @@ export default function CalcHomeScreen({ navigation }: Props) {
   const { access, phase, pendingPurchase } = useProAccess();
   const [pendingTask, setPendingTask] = useState<PendingProTask | null>(null);
   const [recent, setRecent] = useState<HistoryEntry | null>(null);
-  const [quickOpen, setQuickOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [starter, setStarter] = useState<{ starterUsed: boolean; successfulCalcCount: number } | null>(null);
 
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
+  const mobileWeb = Platform.OS === 'web' && !isWideWeb;
   const containerMaxWidth = Platform.OS === 'web' ? workspaceMaxWidth(width) : 720;
 
   useFocusEffect(useCallback(() => {
@@ -145,7 +146,8 @@ export default function CalcHomeScreen({ navigation }: Props) {
     return () => { active = false; unsubscribe(); };
   }, []));
 
-  const showStarter = historyLoaded && starter !== null && shouldShowHomeStarter({
+  // 手机 Web 首屏已有带示例值的快速计算器，不再叠一张示例卡。
+  const showStarter = !mobileWeb && historyLoaded && starter !== null && shouldShowHomeStarter({
     hasRecentHistory: recent !== null,
     starterUsed: starter.starterUsed,
     successfulCalcCount: starter.successfulCalcCount,
@@ -205,6 +207,16 @@ export default function CalcHomeScreen({ navigation }: Props) {
 
   const mainColumn = (
     <View style={{ gap: theme.spacing.md, flex: isWideWeb ? 3 : undefined }}>
+      {mobileWeb ? (
+        <>
+          {/* 手机 Web 首屏：快速计算器直接展开，紧跟安装入口。 */}
+          <WebQuickCalculator
+            onOpenStub={() => navigation.navigate('Stub')}
+            onOpenOffset={() => navigation.navigate('Offset')}
+          />
+          <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="below_quick_calc" />
+        </>
+      ) : null}
       {(pendingPurchase || phase === 'purchasing' || (access === 'unlocked' && pendingTask)) ? (
         <Card style={{ gap: theme.spacing.sm }}>
           <Text style={{ color: theme.colors.textPrimary, fontSize: theme.fontSize.body, fontWeight: theme.fontWeight.semibold }}>
@@ -331,25 +343,10 @@ export default function CalcHomeScreen({ navigation }: Props) {
         </View>
       </View>
 
-      {Platform.OS === 'web' && !isWideWeb ? (
-        <BigButton
-          title={quickOpen ? t('home.quickCalcHide') : t('home.quickCalcOpen')}
-          variant="secondary"
-          expanded={quickOpen}
-          onPress={() => setQuickOpen((open) => !open)}
-        />
-      ) : null}
-
-      {Platform.OS === 'web' && !isWideWeb && quickOpen ? (
-        <WebQuickCalculator
-          onOpenStub={() => navigation.navigate('Stub')}
-          onOpenOffset={() => navigation.navigate('Offset')}
-        />
-      ) : null}
-
       {GROUPS.map((group) => (
         <View key={group.key} style={{ gap: theme.spacing.sm }}>
-          {group.key === 'bender' ? <RatingCard source="home" /> : null}
+          {/* Web 访客还没装 App，评分卡对他们没有意义；安装入口见首屏 / 右栏。 */}
+          {group.key === 'bender' && Platform.OS !== 'web' ? <RatingCard source="home" /> : null}
           <Text accessibilityRole="header" style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary, fontWeight: theme.fontWeight.semibold }}>
             {t(group.titleKey)}
           </Text>
@@ -444,11 +441,12 @@ export default function CalcHomeScreen({ navigation }: Props) {
         {isWideWeb ? (
           <View style={styles.wideColumns}>
             {mainColumn}
-            <View style={styles.stickySidebar}>
+            <View style={[styles.stickySidebar, { gap: theme.spacing.md }]}>
               <WebQuickCalculator
                 onOpenStub={() => navigation.navigate('Stub')}
                 onOpenOffset={() => navigation.navigate('Offset')}
               />
+              <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="sidebar" />
             </View>
           </View>
         ) : (

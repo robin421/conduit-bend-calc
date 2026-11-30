@@ -1,6 +1,8 @@
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -27,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppBrandBar from '../../components/appBrandBar';
 import CalculatorDrawer from '../../components/calculatorDrawer';
+import { PlayStoreInlineLink } from '../../components/playStoreCta';
 import LanguageSwitcher from '../../components/languageSwitcher';
 import { CopyIcon, MenuIcon } from '../../components/toolIcons';
 import { useI18n } from '../../i18n';
@@ -42,7 +45,7 @@ import { OFFSET_ANGLES, OFFSET_CONSTANTS, TAKE_UP_OPTIONS } from '../../constant
 import type { OffsetAngle } from '../../constants';
 import type { RootStackParamList } from '../../navigation/rootStack';
 import { SEO_TOOL_SCREENS, type SeoScreenName } from '../../navigation/seoRoutes';
-import { buildRelatedLinks, getRelatedCalculatorsTitle, type SeoToolKey, type SeoToolPageMeta } from '../../seo/toolPages';
+import { buildRelatedLinks, getRelatedCalculatorsTitle, getSeoToolPage, type SeoToolKey, type SeoToolPageMeta } from '../../seo/toolPages';
 import {
   trackEvent,
   trackInternalLinkClick,
@@ -100,6 +103,9 @@ const AnchorText = Text as unknown as ComponentType<
 /* ------------------------------------------------------------------ */
 
 /** 移动优先内容容器：maxWidth 720 居中，无阴影/渐变。 */
+/** 当前工具页 key：供 SeoCalcLayout 在结果下方渲染一行式 Play 入口。 */
+const SeoActiveToolContext = createContext<SeoToolKey | undefined>(undefined);
+
 export function SeoPage({
   children,
   activeTool,
@@ -196,7 +202,7 @@ export function SeoPage({
         // 抽屉打开时禁止背景滚动（Web 端另有 body overflow 兜底）。
         scrollEnabled={!drawerOpen}
       >
-        {children}
+        <SeoActiveToolContext.Provider value={activeTool}>{children}</SeoActiveToolContext.Provider>
         <SeoFooter />
       </ScrollView>
       {activeTool ? (
@@ -1174,13 +1180,24 @@ export function SeoCalcLayout({
 }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
+  const activeTool = useContext(SeoActiveToolContext);
   const wideDesktop = Platform.OS === 'web' && isWideDesktopViewport(width);
   const landscape = wideDesktop || (width > height && width >= 600);
+  // 结果正下方的一行式安装入口：桌面在右栏首屏内，手机紧跟结果卡（完整卡片仍在历史之后）。
+  const playLink = activeTool ? (
+    <PlayStoreInlineLink
+      source="seo_tool_inline"
+      pageSlug={getSeoToolPage(activeTool).slug}
+      medium="tool_cta"
+      placement="under_result"
+    />
+  ) : null;
   if (!landscape) {
     return (
       <>
         {input}
         {result}
+        {playLink}
       </>
     );
   }
@@ -1194,7 +1211,10 @@ export function SeoCalcLayout({
       <View style={{ flex: wideDesktop ? 11 : 1, gap: theme.spacing.sm }}>
         {input}
       </View>
-      <View style={{ flex: wideDesktop ? 9 : 1 }}>{result}</View>
+      <View style={{ flex: wideDesktop ? 9 : 1 }}>
+        {result}
+        {playLink}
+      </View>
     </View>
   );
 }

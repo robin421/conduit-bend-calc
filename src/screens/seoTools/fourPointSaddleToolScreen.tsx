@@ -4,8 +4,8 @@
  * 产品验证（T62 要求）：
  * 1) 比心算快多少？4 点 saddle 要算「每侧 mark 间距 = 高度 × multiplier」+
  *    「总 shrink = 2 × 单侧 shrink」+ 4 个 mark 相对中心的坐标，心算至少 20–30 秒
- *    且容易记错左右；本页输入长宽、点预设、Calculate，3 秒出全套坐标。
- * 2) 3 秒能看懂吗？能：引导句 "Enter height and width, pick an angle, tap Calculate"，
+ *    且容易记错左右；本页输入长宽、点预设即自动出结果，3 秒出全套坐标。
+ * 2) 3 秒能看懂吗？能：引导句 "Enter height and width, pick an angle — results update as you type"，
  *    两个输入框标签分别写明是障碍物的高与宽。
  *
  * 信息层级（T64）：L1 输入+结果工作区 / L2 单位·角度·历史 /
@@ -14,6 +14,7 @@
  * 首屏布局（390×844，T66 间距体系 16/24/32）：顶距 16 + 品牌栏 28（含汉堡）+ 16
  *   + 标题/引导约 44 + 16 + 高/宽输入卡约 444（角度选择 3 列 × 2 行 = 136pt）
  *   = 结果卡顶部约 588pt，落在 ~700pt 手机可视区内；L3/L4 全在结果之后且默认收起。
+ *   结果区正下方有一行式 Google Play 链接（SeoCalcLayout 统一渲染，约 44pt），不改变结果卡顶部位置。
  * 横屏用 SeoCalcLayout 左右分栏。
  */
 

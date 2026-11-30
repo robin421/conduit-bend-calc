@@ -76,7 +76,7 @@ export const en = {
   'placeholder.inch12': 'e.g. 12"',
 
   // /offset
-  'offset.hint': 'Enter height, pick an angle, tap Calculate.',
+  'offset.hint': 'Enter height and pick an angle — results update as you type.',
   'offset.heightLabel': 'Offset height (rise)',
   'offset.startLabel': 'Start of offset from conduit end (optional)',
   'offset.addStart': '+ Add start position (optional)',
@@ -88,7 +88,7 @@ export const en = {
   'offset.chartTitle': 'Offset multiplier and shrink chart',
 
   // /4-point-saddle
-  'saddle.hint': 'Enter height and width, pick an angle, tap Calculate.',
+  'saddle.hint': 'Enter height and width, pick an angle — results update as you type.',
   'saddle.heightLabel': 'Obstruction height',
   'saddle.widthLabel': 'Obstruction width',
   'saddle.markSpacing': 'Mark spacing (obstacle edge ↔ bend)',
@@ -99,7 +99,7 @@ export const en = {
   'saddle.chartTitle': 'Multiplier and shrink chart',
 
   // /shrink
-  'shrink.hint': 'Pick offset or saddle, enter the height, tap Calculate.',
+  'shrink.hint': 'Pick offset or saddle and enter the height — results update as you type.',
   'shrink.modeOffset': 'Offset',
   'shrink.modeSaddle': 'Saddle (4-point)',
   'shrink.heightLabel': 'Offset height (rise)',
@@ -112,7 +112,7 @@ export const en = {
   'shrink.chartTitle': 'Shrink chart',
 
   // /stub-up
-  'stub.hint': 'Pick the conduit size, enter the target height, tap Calculate.',
+  'stub.hint': 'Pick the conduit size and enter the target height — results update as you type.',
   'stub.heightLabel': 'Target stub height',
   'stub.markLocation': 'Mark location (from conduit end)',
   'stub.targetHeight': 'Target height',
@@ -125,7 +125,7 @@ export const en = {
   'stub.chartTitle': 'Take-up chart (hand benders, EMT)',
 
   // /3-point-saddle
-  'saddle3.seoHint': 'Enter obstacle height, pick 45° or 60° center bend, tap Save to history.',
+  'saddle3.seoHint': 'Enter obstacle height and pick a 45° or 60° center bend — results update as you type.',
   'saddle3.heightLabel': 'Obstacle height (OD)',
   'saddle3.preset45Hint': '22.5° sides · × 2.5',
   'saddle3.preset60Hint': '30° sides · × 2.0',
@@ -161,7 +161,7 @@ export const en = {
   'conduitFill.tableTrade': 'EMT size',
 
   // /rolling-offset
-  'rolling.seoHint': 'Enter rise and roll, pick a bend angle, tap Calculate.',
+  'rolling.seoHint': 'Enter rise and roll and pick a bend angle — results update as you type.',
   'rolling.riseLabel': 'Rise (vertical offset)',
   'rolling.rollLabel': 'Roll (horizontal shift)',
   'rolling.markSpacing': 'Mark spacing',
@@ -172,7 +172,7 @@ export const en = {
   'rolling.chartTitle': 'Rolling offset multiplier & shrink chart',
 
   // /kicked-90
-  'kicked90.seoHint': 'Pick conduit size, enter stub height and kick height, pick kick angle, tap Calculate.',
+  'kicked90.seoHint': 'Pick conduit size, enter stub and kick height, pick the kick angle — results update as you type.',
   'kicked90.stubHeightLabel': 'Target 90° stub height',
   'kicked90.kickHeightLabel': 'Kick height (elevation)',
   'kicked90.kickAngleLabel': 'Kick angle',
@@ -365,6 +365,22 @@ export const en = {
   'home.proCheckStatusButton': 'Check purchase status',
   'home.quickCalcOpen': 'Open quick calculator',
   'home.quickCalcHide': 'Hide quick calculator',
+  'webQuick.title': 'Instant Calculator',
+  'webQuick.modeStub': '90° Stub',
+  'webQuick.modeOffset': 'Offset',
+  'webQuick.emtSize': 'EMT size:',
+  'webQuick.presets': 'Presets:',
+  'webQuick.bendAngle': 'Bend angle:',
+  'webQuick.targetHeight': 'Target height',
+  'webQuick.offsetHeight': 'Offset height (rise)',
+  'webQuick.markLocation': 'Mark location (take-up {takeUp})',
+  'webQuick.stubTooShort': 'Target height must exceed take-up',
+  'webQuick.distance': 'Distance between marks',
+  'webQuick.shrink': 'Total shrink',
+  'webQuick.offsetEmpty': 'Enter offset height to see mark spacing',
+  'webQuick.openStub': 'Open the full 90° Stub calculator with diagram & calibration →',
+  'webQuick.openOffset': 'Open the full Offset calculator with diagram & cheat sheet →',
+  'appCta.inline': 'Free offline Android app on Google Play →',
 
   // 历史记录页
   'history.export': 'Export',
@@ -832,7 +848,7 @@ export const es: Record<TranslationKey, string> = {
   'placeholder.inch10': 'p. ej. 10"',
   'placeholder.inch12': 'p. ej. 12"',
 
-  'offset.hint': 'Ingrese la altura, elija un ángulo y pulse Calcular.',
+  'offset.hint': 'Ingresa la altura y elige un ángulo: el resultado se actualiza al escribir.',
   'offset.heightLabel': 'Altura del desplazamiento (subida)',
   'offset.startLabel':
     'Inicio del desplazamiento desde el extremo del conducto (opcional)',
@@ -846,7 +862,7 @@ export const es: Record<TranslationKey, string> = {
     'Tabla de multiplicador y contracción del desplazamiento',
 
   'saddle.hint':
-    'Ingrese la altura y el ancho, elija un ángulo y pulse Calcular.',
+    'Ingresa la altura y el ancho y elige un ángulo: el resultado se actualiza al escribir.',
   'saddle.heightLabel': 'Altura del obstáculo',
   'saddle.widthLabel': 'Ancho del obstáculo',
   'saddle.markSpacing': 'Distancia entre marcas (borde del obstáculo ↔ doblez)',
@@ -857,7 +873,7 @@ export const es: Record<TranslationKey, string> = {
   'saddle.chartTitle': 'Tabla de multiplicador y contracción',
 
   'shrink.hint':
-    'Elija desplazamiento o silla, ingrese la altura y pulse Calcular.',
+    'Elige desplazamiento o silla e ingresa la altura: el resultado se actualiza al escribir.',
   'shrink.modeOffset': 'Desplazamiento',
   'shrink.modeSaddle': 'Silla (4 puntos)',
   'shrink.heightLabel': 'Altura del desplazamiento (subida)',
@@ -870,7 +886,7 @@ export const es: Record<TranslationKey, string> = {
   'shrink.chartTitle': 'Tabla de contracción',
 
   'stub.hint':
-    'Elija el tamaño del conducto, ingrese la altura objetivo y pulse Calcular.',
+    'Elige el tamaño del conducto e ingresa la altura objetivo: el resultado se actualiza al escribir.',
   'stub.heightLabel': 'Altura objetivo de la subida',
   'stub.markLocation': 'Ubicación de la marca (desde el extremo del conducto)',
   'stub.targetHeight': 'Altura objetivo',
@@ -885,7 +901,7 @@ export const es: Record<TranslationKey, string> = {
   'stub.chartTitle': 'Tabla de recogida (dobladores manuales, EMT)',
 
   // /3-point-saddle
-  'saddle3.seoHint': 'Ingresa la altura del obstáculo, elige centro de 45° o 60° y guarda en el historial.',
+  'saddle3.seoHint': 'Ingresa la altura del obstáculo y elige centro de 45° o 60°: el resultado se actualiza al escribir.',
   'saddle3.heightLabel': 'Altura del obstáculo (DE)',
   'saddle3.preset45Hint': 'lados 22.5° · × 2.5',
   'saddle3.preset60Hint': 'lados 30° · × 2.0',
@@ -921,7 +937,7 @@ export const es: Record<TranslationKey, string> = {
   'conduitFill.tableTrade': 'Tamaño EMT',
 
   // /rolling-offset
-  'rolling.seoHint': 'Ingresa subida y avance lateral, elige un ángulo y pulsa Calcular.',
+  'rolling.seoHint': 'Ingresa subida y avance lateral y elige un ángulo: el resultado se actualiza al escribir.',
   'rolling.riseLabel': 'Subida (desplazamiento vertical)',
   'rolling.rollLabel': 'Avance lateral (roll)',
   'rolling.markSpacing': 'Distancia entre marcas',
@@ -932,7 +948,7 @@ export const es: Record<TranslationKey, string> = {
   'rolling.chartTitle': 'Tabla de multiplicador y contracción',
 
   // /kicked-90
-  'kicked90.seoHint': 'Elige el tamaño del conducto, ingresa altura de subida y del kick, ángulo y pulsa Calcular.',
+  'kicked90.seoHint': 'Elige el tamaño del conducto, ingresa altura de subida y del kick y el ángulo: el resultado se actualiza al escribir.',
   'kicked90.stubHeightLabel': 'Altura objetivo de subida de 90°',
   'kicked90.kickHeightLabel': 'Altura del kick (elevación)',
   'kicked90.kickAngleLabel': 'Ángulo del kick',
@@ -1126,6 +1142,22 @@ export const es: Record<TranslationKey, string> = {
   'home.proCheckStatusButton': 'Verificar estado de compra',
   'home.quickCalcOpen': 'Abrir calculadora rápida',
   'home.quickCalcHide': 'Ocultar calculadora rápida',
+  'webQuick.title': 'Calculadora instantánea',
+  'webQuick.modeStub': 'Subida de 90°',
+  'webQuick.modeOffset': 'Desplazamiento',
+  'webQuick.emtSize': 'Tamaño EMT:',
+  'webQuick.presets': 'Rápidos:',
+  'webQuick.bendAngle': 'Ángulo de doblado:',
+  'webQuick.targetHeight': 'Altura objetivo',
+  'webQuick.offsetHeight': 'Altura del desplazamiento (subida)',
+  'webQuick.markLocation': 'Ubicación de la marca (recogida {takeUp})',
+  'webQuick.stubTooShort': 'La altura objetivo debe ser mayor que la recogida',
+  'webQuick.distance': 'Distancia entre marcas',
+  'webQuick.shrink': 'Contracción total',
+  'webQuick.offsetEmpty': 'Ingresa la altura del desplazamiento para ver la distancia entre marcas',
+  'webQuick.openStub': 'Abrir la calculadora completa de subida de 90° con diagrama y calibración →',
+  'webQuick.openOffset': 'Abrir la calculadora completa de desplazamiento con diagrama y tabla →',
+  'appCta.inline': 'App Android gratis y sin conexión en Google Play →',
 
   // 历史记录页
   'history.export': 'Exportar',
