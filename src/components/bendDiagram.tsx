@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 
-import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
+import type { DiagramInput, DiagramLabels } from '../calculators/diagrams/diagrams.ts';
 import {
   DIAGRAM_LABEL_GAP,
   DIAGRAM_TICK_HALF,
   DIAGRAM_VALUE_GAP,
   buildBendDiagram,
 } from '../calculators/diagrams/diagrams.ts';
+import { useI18n } from '../i18n';
 import { useTheme } from '../theme.ts';
 
 interface BendDiagramProps {
@@ -31,6 +32,7 @@ const VALUE_GAP = DIAGRAM_VALUE_GAP;
  */
 export default function BendDiagram({ input, height = 140 }: BendDiagramProps) {
   const theme = useTheme();
+  const { t } = useI18n();
   const { width: windowWidth } = useWindowDimensions();
   /**
    * 图解宽度取所在容器的实测宽度，而非窗口宽度：
@@ -42,9 +44,20 @@ export default function BendDiagram({ input, height = 140 }: BendDiagramProps) {
     containerWidth > 0 ? containerWidth : windowWidth - theme.spacing.md * 2;
   const width = Math.max(240, measuredWidth);
 
+  const labels = useMemo<DiagramLabels>(
+    () => ({
+      shrink: t('diagram.shrink'),
+      rise: t('diagram.rise'),
+      roll: t('diagram.roll'),
+      rotation: t('diagram.rotation'),
+      totalGain: t('diagram.totalGain'),
+    }),
+    [t],
+  );
+
   const diagram = useMemo(
-    () => (input ? buildBendDiagram(input, width, height) : null),
-    [input, width, height],
+    () => (input ? buildBendDiagram({ ...input, labels: input.labels ?? labels }, width, height) : null),
+    [input, labels, width, height],
   );
 
   const lineColor =

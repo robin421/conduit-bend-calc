@@ -3,7 +3,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
+import { isHookDatum, resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
 import { calculateKicked90 } from '../calculators/kicked90/kicked90';
 import { kicked90Warnings } from '../calculators/warnings/warnings';
 import BenderRow from '../components/benderRow';
@@ -37,7 +37,7 @@ import { useFirebaseCalculationCompleted } from '../lib/firebase';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { useScreenMemory } from '../lib/screenMemory';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement } from '../lib/units';
+import { formatLength, formatMeasurement, formatTotalInchesHint } from '../lib/units';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -281,6 +281,10 @@ export default function Kicked90Screen({ route, navigation }: Props) {
           label: t('kicked90.totalGainHero'),
           value: gainMeasurement?.value,
           unit: gainMeasurement?.unit,
+          subvalue:
+            calibratedGain !== null
+              ? formatTotalInchesHint(calibratedGain, unit) ?? undefined
+              : undefined,
         }}
         hint={hint}
       />
@@ -296,8 +300,15 @@ export default function Kicked90Screen({ route, navigation }: Props) {
         }
       />
 
-      {diagramInput ? (
-        <BendGuide input={diagramInput} />
+      {diagramInput && result ? (
+        <BendGuide
+          input={diagramInput}
+          summary={t('kicked90.guideSummary', {
+            datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
+            distance: formatLength(result.marks[1]?.developedInches ?? 0, unit),
+            angle: result.kickAngleDeg,
+          })}
+        />
       ) : null}
 
       {result ? (

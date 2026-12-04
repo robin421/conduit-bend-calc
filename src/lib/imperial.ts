@@ -150,3 +150,28 @@ export function formatImperial(inches: number, denominator = 16): string {
   const body = [feetPart, ...inchesPart].filter(Boolean).join(' ');
   return `${sign}${body}`;
 }
+
+/**
+ * 将英寸数格式化为纯英寸分数（不进位成英尺），用于卷尺直接读数对照。
+ * 例：12 → `12"`；25.5 → `25-1/2"`；37.5 → `37-1/2"`；0.5 → `1/2"`。
+ */
+export function formatTotalInches(inches: number, denominator = 16): string {
+  if (!Number.isFinite(inches) || denominator <= 0) {
+    return '';
+  }
+
+  const sign = inches < 0 ? '-' : '';
+  const total = Math.abs(inches);
+  const totalUnits = Math.round(total * denominator);
+  const inchWhole = Math.floor(totalUnits / denominator);
+  const numerator = totalUnits - inchWhole * denominator;
+
+  if (numerator > 0) {
+    const divisor = gcd(numerator, denominator);
+    const num = numerator / divisor;
+    const den = denominator / divisor;
+    const wholePrefix = inchWhole > 0 ? `${inchWhole}-` : '';
+    return `${sign}${wholePrefix}${num}/${den}"`;
+  }
+  return `${sign}${inchWhole}"`;
+}

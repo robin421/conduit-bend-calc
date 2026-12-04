@@ -28,13 +28,15 @@ test('starter shows only to brand-new users', () => {
   assert.equal(shouldShowHomeStarter({ ...fresh, successfulCalcCount: 1 }), false);
 });
 
-test('starter example parses as a valid height in every unit', () => {
+test('starter example parses as a valid height and obstacle distance in every unit', () => {
   for (const unit of ['fractional', 'decimal', 'metric'] as const) {
     const params = homeStarterOffsetParams(unit);
     assert.equal(params.angle, 30);
     assert.equal(params.unit, unit);
     const inches = parseLength(params.heightText ?? '', unit);
     assert.ok(inches !== null && inches > 5 && inches < 7, `${unit} -> ${inches}`);
+    const obstacle = parseLength(params.obstacleDistanceText ?? '', unit);
+    assert.ok(obstacle !== null && obstacle > 35 && obstacle < 37, `${unit} obs -> ${obstacle}`);
   }
 });
 

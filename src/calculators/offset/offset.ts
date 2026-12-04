@@ -55,3 +55,42 @@ export function calculateOffset(
     geometry,
   };
 }
+
+export interface OffsetTapeMarks {
+  /** 靠近管端的起坡弯位置（英寸）= obstacleDistance + shrink − spacing；<= 0 表示管端空间不足。 */
+  markNearEnd: number;
+  /** 靠近障碍的折平弯位置（英寸）= obstacleDistance + shrink（已自动回补 shrink）。 */
+  markAtObstacle: number;
+  /** true 表示从管端到障碍不够放下一整段斜管，必须换更大角度或调整起点。 */
+  insufficientRun: boolean;
+}
+
+/**
+ * 根据「从管端到障碍物的距离」反推卷尺直接划线位置（面向障碍的标准弯法）。
+ * - 障碍侧弯点 = 障碍距离 + shrink（确保弯后恰好落平在障碍前沿）；
+ * - 管端侧弯点 = 障碍侧弯点 − 两标记间距；
+ * 非法输入返回 null，不抛异常。
+ */
+export function calculateOffsetMarks(
+  obstacleDistanceInches: number,
+  spacingInches: number,
+  shrinkInches: number,
+): OffsetTapeMarks | null {
+  if (
+    !Number.isFinite(obstacleDistanceInches) ||
+    obstacleDistanceInches <= 0 ||
+    !Number.isFinite(spacingInches) ||
+    spacingInches <= 0 ||
+    !Number.isFinite(shrinkInches) ||
+    shrinkInches < 0
+  ) {
+    return null;
+  }
+  const markAtObstacle = obstacleDistanceInches + shrinkInches;
+  const markNearEnd = markAtObstacle - spacingInches;
+  return {
+    markNearEnd,
+    markAtObstacle,
+    insufficientRun: markNearEnd <= 0,
+  };
+}

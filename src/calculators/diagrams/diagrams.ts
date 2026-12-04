@@ -9,8 +9,25 @@
  *   避免小 R 时弧看不见；标注文字只写计算值（spec §4）。
  * - 未验证公式沿用 geometry.ts 的 ⚠️ 注释规范。
  */
+import { formatTotalInches } from '../../lib/imperial.ts';
 import { formatLength } from '../../lib/units.ts';
 import type { UnitSystem } from '../../lib/units.ts';
+
+/** 图解内本地化标签（缺省英文，向后兼容既有调用与单测）。 */
+export interface DiagramLabels {
+  shrink?: string;
+  rise?: string;
+  roll?: string;
+  rotation?: string;
+  totalGain?: string;
+}
+
+function formatDiagramMark(inches: number, unit: UnitSystem): string {
+  if (unit === 'fractional') {
+    return formatTotalInches(inches);
+  }
+  return formatLength(inches, unit);
+}
 
 /**
  * 标注布局常量（SVG px）：组件层直接引用，不自建副本，
@@ -73,6 +90,8 @@ export interface BendDiagram {
 export type DiagramInput = {
   /** 单位系统：只影响标注文字（imperial 分数 / metric mm），几何仍走英寸。 */
   unit: UnitSystem;
+  /** 可选多语言标签；缺省回退英文。 */
+  labels?: DiagramLabels;
 } & (
   | {
       kind: 'offset';
@@ -80,6 +99,9 @@ export type DiagramInput = {
       thetaDeg: number;
       spacingDisplay: number;
       shrinkDisplay: number;
+      /** 可选：填了距障碍距离时在 M1（管端侧）/ M2（障碍侧）旁直接标注卷尺刻度。 */
+      mark1Inches?: number;
+      mark2Inches?: number;
     }
   | { kind: 'stub'; stubHeight: number; markPoint: number }
   | { kind: 'saddle3'; height: number; sideSpacingDisplay: number; thetaDeg: number }
@@ -239,6 +261,9 @@ function buildOffsetInch(
   spacingDisplay: number,
   shrinkDisplay: number,
   unit: UnitSystem,
+  labels?: DiagramLabels,
+  mark1Inches?: number,
+  mark2Inches?: number,
 ): InchDiagram | null {
   if (!isPositiveFinite(height) || !isPositiveFinite(spacingDisplay)) {
     return null;
@@ -267,11 +292,15 @@ function buildOffsetInch(
 
   const up: InchPt = { x: 0, y: 1 };
   const m = mid(M1, M2);
+  const hasTapeMarks = isPositiveFinite(mark1Inches ?? NaN) && isPositiveFinite(mark2Inches ?? NaN);
+  const m1Label = hasTapeMarks ? `M1 ${formatDiagramMark(mark1Inches!, unit)}` : 'M1';
+  const m2Label = hasTapeMarks ? `M2 ${formatDiagramMark(mark2Inches!, unit)}` : 'M2';
+  const shrinkLabel = labels?.shrink ?? 'shrink';
   return {
     path,
     marks: [
-      { point: M1, label: 'M1', valueText: null, tickDir: up },
-      { point: M2, label: 'M2', valueText: null, tickDir: up },
+      { point: M1, label: m1Label, valueText: null, tickDir: up },
+      { point: M2, label: m2Label, valueText: null, tickDir: up },
     ],
     dimensions: [offsetDim(M1, M2, formatLength(S, unit), -1)],
     angles: [
@@ -280,7 +309,7 @@ function buildOffsetInch(
     ],
     angleTexts: [`${thetaDeg}°`, `${thetaDeg}°`],
     notes: [add(m, { x: 0, y: 1.8 })],
-    noteTexts: [`shrink ${formatLength(shrinkDisplay, unit)}`],
+    noteTexts: [`${shrinkLabel} ${formatLength(shrinkDisplay, unit)}`],
   };
 }
 
@@ -448,6 +477,7 @@ function buildRollingInch(
   spacingDisplay: number,
   shrinkDisplay: number,
   unit: UnitSystem,
+  labels?: DiagramLabels,
 ): InchDiagram | null {
   if (
     !isPositiveFinite(rise) ||
@@ -457,19 +487,22 @@ function buildRollingInch(
   ) {
     return null;
   }
-  const base = buildOffsetInch(trueOffset, thetaDeg, spacingDisplay, shrinkDisplay, unit);
+  const base = buildOffsetInch(trueOffset, thetaDeg, spacingDisplay, shrinkDisplay, unit, labels);
   if (!base) {
     return null;
   }
   const m: InchPt = { x: spacingDisplay / 2, y: trueOffset / 2 };
   // M2 的角度标注挪到弯点右侧，避开 M2 的 mark 名（tick 朝上）
   base.angles[1] = add({ x: spacingDisplay, y: trueOffset }, { x: 2.2, y: 0.5 });
+  const riseLabel = labels?.rise ?? 'rise';
+  const rollLabel = labels?.roll ?? 'roll';
+  const rotationLabel = labels?.rotation ?? 'Rotation';
   base.notes.push(add(m, { x: 0, y: -4.2 }));
   base.noteTexts.push(
-    `rise ${formatLength(rise, unit)} · roll ${formatLength(roll, unit)}`,
+    `${riseLabel} ${formatLength(rise, unit)} · ${rollLabel} ${formatLength(roll, unit)}`,
   );
   base.notes.push(add(m, { x: 0, y: -6.8 }));
-  base.noteTexts.push(`Rotation ${rollAngleDeg.toFixed(1)}°`);
+  base.noteTexts.push(`${rotationLabel} ${rollAngleDeg.toFixed(1)}°`);
   return base;
 }
 
@@ -478,6 +511,7 @@ function buildKicked90Inch(
   straightLength: number,
   totalGain: number,
   unit: UnitSystem,
+  labels?: DiagramLabels,
 ): InchDiagram | null {
   if (!Number.isFinite(kickDeg) || kickDeg <= 0 || kickDeg >= 90) {
     return null;
@@ -503,6 +537,7 @@ function buildKicked90Inch(
   path.bend(M2, up, out, t2);
   path.lineTo(add(M2, scaleVec(out, t2 + ext)));
 
+  const totalGainLabel = labels?.totalGain ?? 'Total gain';
   return {
     path,
     marks: [
@@ -516,7 +551,7 @@ function buildKicked90Inch(
     ],
     angleTexts: ['90°', `${kickDeg}°`],
     notes: [add(M2, { x: 3.6, y: -0.8 })],
-    noteTexts: [`Total gain ${formatLength(totalGain, unit)}`],
+    noteTexts: [`${totalGainLabel} ${formatLength(totalGain, unit)}`],
   };
 }
 
@@ -741,7 +776,16 @@ export function buildBendDiagram(
   let inch: InchDiagram | null = null;
   switch (input.kind) {
     case 'offset':
-      inch = buildOffsetInch(input.height, input.thetaDeg, input.spacingDisplay, input.shrinkDisplay, input.unit);
+      inch = buildOffsetInch(
+        input.height,
+        input.thetaDeg,
+        input.spacingDisplay,
+        input.shrinkDisplay,
+        input.unit,
+        input.labels,
+        input.mark1Inches,
+        input.mark2Inches,
+      );
       break;
     case 'stub':
       inch = buildStubInch(input.stubHeight, input.markPoint, input.unit);
@@ -768,10 +812,17 @@ export function buildBendDiagram(
         input.spacingDisplay,
         input.shrinkDisplay,
         input.unit,
+        input.labels,
       );
       break;
     case 'kicked90':
-      inch = buildKicked90Inch(input.kickAngleDeg, input.straightLength, input.totalGain, input.unit);
+      inch = buildKicked90Inch(
+        input.kickAngleDeg,
+        input.straightLength,
+        input.totalGain,
+        input.unit,
+        input.labels,
+      );
       break;
     default:
       return null;

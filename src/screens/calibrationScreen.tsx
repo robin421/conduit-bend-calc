@@ -29,7 +29,14 @@ import {
 } from '../lib/pendingCalibrationDraftStore';
 import { normalizeProSource } from '../lib/proFlow';
 import { useProAccess } from '../lib/proStore';
-import { formatLength } from '../lib/units';
+import { formatTotalInches } from '../lib/imperial';
+import {
+  convertLengthInputText,
+  formatInputValueForUnit,
+  formatLength,
+  parseLength,
+  type UnitSystem,
+} from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -81,6 +88,21 @@ function SectionHint({ children }: { children: string }) {
 /** Full Fingerprint 默认废料长度（英寸），预填、用户可改。 */
 const DEFAULT_SCRAP_LENGTH = 24;
 
+function defaultScrapText(unit: UnitSystem): string {
+  return unit === 'metric'
+    ? formatInputValueForUnit(DEFAULT_SCRAP_LENGTH, 'metric')
+    : String(DEFAULT_SCRAP_LENGTH);
+}
+
+function defaultScrapLabel(unit: UnitSystem): string {
+  if (unit === 'metric') {
+    return `${defaultScrapText('metric')} mm`;
+  }
+  return unit === 'fractional'
+    ? formatTotalInches(DEFAULT_SCRAP_LENGTH)
+    : formatLength(DEFAULT_SCRAP_LENGTH, unit);
+}
+
 export default function CalibrationScreen({ route, navigation }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -89,8 +111,10 @@ export default function CalibrationScreen({ route, navigation }: Props) {
   const [spec, setSpec] = useState<BenderSpec>(() => defaultBenderSpec());
   const { specs: customSpecs, addSpec } = useCustomSpecs();
 
-  const [l0Text, setL0Text] = useState(String(DEFAULT_SCRAP_LENGTH));
-  const [l0, setL0] = useState<number | null>(DEFAULT_SCRAP_LENGTH);
+  const [l0Text, setL0Text] = useState(() => defaultScrapText(unit));
+  const [l0, setL0] = useState<number | null>(() =>
+    parseLength(defaultScrapText(unit), unit),
+  );
   const [legAText, setLegAText] = useState('');
   const [legA, setLegA] = useState<number | null>(null);
   const [legBText, setLegBText] = useState('');
@@ -102,8 +126,24 @@ export default function CalibrationScreen({ route, navigation }: Props) {
   const [actual, setActual] = useState<number | null>(null);
 
   const [name, setName] = useState('');
+  const nameTouchedRef = useRef(false);
+  const prevUnitRef = useRef(unit);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // 单位切换时换算所有已输入的物理长度，避免 24" 在公制下被误当 24 mm。
+  useEffect(() => {
+    const prev = prevUnitRef.current;
+    if (prev === unit) {
+      return;
+    }
+    prevUnitRef.current = unit;
+    setL0Text((text) => convertLengthInputText(text, prev, unit));
+    setLegAText((text) => convertLengthInputText(text, prev, unit));
+    setLegBText((text) => convertLengthInputText(text, prev, unit));
+    setTargetText((text) => convertLengthInputText(text, prev, unit));
+    setActualText((text) => convertLengthInputText(text, prev, unit));
+  }, [unit]);
 
   const startedRef = useRef(false);
   const previewedRef = useRef(false);
@@ -154,6 +194,29 @@ export default function CalibrationScreen({ route, navigation }: Props) {
       delta_bucket: deltaBucket(delta),
     });
   }, [entrySource, gainResult, spec.centerlineRadius, spec.takeUp, takeUpResult]);
+
+  const suggestedName = useMemo(() => {
+    const label = spec.conduit.trim();
+    return label
+      ? t('calibration.guided.defaultName', { label })
+      : t('calibration.guided.defaultNameFallback');
+  }, [spec.conduit, t]);
+
+  // 得出有效校准值后自动预填建议名称（与 Quick Check 一致，避免 Save 静默置灰）。
+  useEffect(() => {
+    if (
+      (gainResult !== null || takeUpResult !== null) &&
+      !nameTouchedRef.current &&
+      name.trim() === ''
+    ) {
+      setName(suggestedName);
+    }
+  }, [gainResult, name, suggestedName, takeUpResult]);
+
+  const gainInvalid =
+    l0 !== null && legA !== null && legB !== null && gainResult === null;
+  const takeUpInvalid =
+    target !== null && actual !== null && takeUpResult === null;
 
   const canSave =
     name.trim().length > 0 && (gainResult !== null || takeUpResult !== null);
@@ -240,8 +303,9 @@ export default function CalibrationScreen({ route, navigation }: Props) {
   ]);
 
   const handleClear = useCallback(() => {
-    setL0Text(String(DEFAULT_SCRAP_LENGTH));
-    setL0(DEFAULT_SCRAP_LENGTH);
+    const resetText = defaultScrapText(unit);
+    setL0Text(resetText);
+    setL0(parseLength(resetText, unit));
     setLegAText('');
     setLegA(null);
     setLegBText('');
@@ -250,10 +314,11 @@ export default function CalibrationScreen({ route, navigation }: Props) {
     setTarget(null);
     setActualText('');
     setActual(null);
+    nameTouchedRef.current = false;
     setName('');
     setSavedMessage(null);
     setSpec(defaultBenderSpec());
-  }, []);
+  }, [unit]);
 
   return (
     <WebCalcShell title={t('nav.fullFingerprint')} spacing="md" singleColumnMaxWidth={960}>
@@ -293,7 +358,7 @@ export default function CalibrationScreen({ route, navigation }: Props) {
         </Text>
         <SectionHint>
           {t('calibration.full.step2Hint', {
-            length: formatLength(DEFAULT_SCRAP_LENGTH, unit),
+            length: defaultScrapLabel(unit),
           })}
         </SectionHint>
         <ImperialInput
@@ -302,7 +367,7 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           onChangeText={setL0Text}
           onParsedChange={setL0}
           placeholder={t('calibration.full.placeholderExample', {
-            value: formatLength(DEFAULT_SCRAP_LENGTH, unit),
+            value: defaultScrapLabel(unit),
           })}
           unit={unit}
         />
@@ -334,6 +399,18 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           label={t('calibration.full.radiusRow')}
           value={gainResult ? formatLength(gainResult.radius, unit) : undefined}
         />
+        {gainInvalid ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: theme.colors.error,
+              fontSize: theme.fontSize.secondary,
+              lineHeight: 20,
+            }}
+          >
+            {t('calibration.full.gainError')}
+          </Text>
+        ) : null}
       </Card>
 
       <Card style={{ gap: theme.spacing.sm }}>
@@ -375,6 +452,18 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           label={t('calibration.full.calibratedTakeUp')}
           value={takeUpResult !== null ? formatLength(takeUpResult, unit) : undefined}
         />
+        {takeUpInvalid ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: theme.colors.error,
+              fontSize: theme.fontSize.secondary,
+              lineHeight: 20,
+            }}
+          >
+            {t('calibration.full.takeUpError')}
+          </Text>
+        ) : null}
       </Card>
 
       <Card style={{ gap: theme.spacing.sm }}>
@@ -390,7 +479,10 @@ export default function CalibrationScreen({ route, navigation }: Props) {
         <SectionHint>{t('calibration.full.step4Hint')}</SectionHint>
         <TextInput
           value={name}
-          onChangeText={setName}
+          onChangeText={(value) => {
+            nameTouchedRef.current = true;
+            setName(value);
+          }}
           placeholder={t('calibration.full.namePlaceholder')}
           placeholderTextColor={theme.colors.textSecondary}
           selectionColor={theme.colors.selection}

@@ -274,6 +274,71 @@ test('metric：kicked90 注释（Total gain）为 mm', () => {
   assert.ok(!note.text.includes('"'));
 });
 
+test('多语言 labels：西语图解不含硬编码英文 shrink / Rotation / Total gain', () => {
+  const esLabels = {
+    shrink: 'contracción',
+    rise: 'subida',
+    roll: 'desvío',
+    rotation: 'Rotación',
+    totalGain: 'Ganancia total',
+  };
+  const dOffset = buildBendDiagram(
+    {
+      unit: 'fractional',
+      kind: 'offset',
+      height: 6,
+      thetaDeg: 30,
+      spacingDisplay: 12,
+      shrinkDisplay: 1.5,
+      mark1Inches: 25.5,
+      mark2Inches: 37.5,
+      labels: esLabels,
+    },
+    W,
+    H,
+  );
+  assert.ok(dOffset);
+  assert.equal(dOffset.marks[0].label, 'M1 25-1/2"');
+  assert.equal(dOffset.marks[1].label, 'M2 37-1/2"');
+  assert.ok(dOffset.notes.some((n) => n.text.includes('contracción')));
+  assert.ok(!dOffset.notes.some((n) => n.text.includes('shrink')));
+
+  const dRolling = buildBendDiagram(
+    {
+      unit: 'fractional',
+      kind: 'rolling',
+      rise: 6,
+      roll: 8,
+      trueOffset: 10,
+      rollAngleDeg: 53.13,
+      thetaDeg: 30,
+      spacingDisplay: 20,
+      shrinkDisplay: 2.5,
+      labels: esLabels,
+    },
+    W,
+    H,
+  );
+  assert.ok(dRolling);
+  assert.ok(dRolling.notes.some((n) => n.text.includes('subida') && n.text.includes('desvío')));
+  assert.ok(dRolling.notes.some((n) => n.text.includes('Rotación')));
+
+  const dKick = buildBendDiagram(
+    {
+      unit: 'fractional',
+      kind: 'kicked90',
+      kickAngleDeg: 15,
+      straightLength: 10,
+      totalGain: 2.5,
+      labels: esLabels,
+    },
+    W,
+    H,
+  );
+  assert.ok(dKick);
+  assert.ok(dKick.notes.some((n) => n.text.includes('Ganancia total')));
+});
+
 test('非法输入返回 null，不抛异常', () => {
   const bad: DiagramInput[] = [
     { unit: 'fractional', kind: 'offset', height: 0, thetaDeg: 30, spacingDisplay: 12, shrinkDisplay: 1 },
@@ -318,6 +383,7 @@ test('非法输入返回 null，不抛异常', () => {
 test('标注避让：六种弯法 × 两种宽度，文字包围盒无重叠', () => {
   const inputs: [string, DiagramInput][] = [
     ['offset', { unit: 'fractional', kind: 'offset', height: 6, thetaDeg: 30, spacingDisplay: 12, shrinkDisplay: 1.5 }],
+    ['offset-marks', { unit: 'fractional', kind: 'offset', height: 6, thetaDeg: 30, spacingDisplay: 12, shrinkDisplay: 1.5, mark1Inches: 25.5, mark2Inches: 37.5 }],
     ['stub', { unit: 'fractional', kind: 'stub', stubHeight: 12, markPoint: 7 }],
     ['saddle3', { unit: 'fractional', kind: 'saddle3', height: 4, sideSpacingDisplay: 10, thetaDeg: 30 }],
     ['saddle4', { unit: 'fractional', kind: 'saddle4', height: 6, thetaDeg: 30, legSpacingDisplay: 12, flatWidth: 8 }],

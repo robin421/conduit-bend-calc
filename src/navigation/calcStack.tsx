@@ -27,7 +27,7 @@ import type { ProIntent } from '../lib/proFlow';
 
 export type CalcStackParamList = {
   CalcHome: undefined;
-  Offset: { backfill?: HistoryParams } | undefined;
+  Offset: { backfill?: HistoryParams; expandDiagram?: boolean } | undefined;
   Stub: { backfill?: HistoryParams } | undefined;
   ThreePointSaddle: { backfill?: HistoryParams } | undefined;
   FourPointSaddle: { backfill?: HistoryParams } | undefined;

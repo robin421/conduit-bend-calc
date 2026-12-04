@@ -12,6 +12,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { Circle, Line, Path, Polygon, Svg, Text as SvgText } from 'react-native-svg';
+
+import BenderRow from '../components/benderRow';
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
 import ImperialInput from '../components/imperialInput';
@@ -25,12 +28,16 @@ import {
   buildGuidedProfile,
   canAdvanceGuidedStep,
   computeGuidedCalibration,
+  diagnoseGuidedStubInput,
+  expectedGuidedStubInches,
   guidedStepProgress,
+  guidedStubReadingPresets,
   nextGuidedStep,
   prevGuidedStep,
   type GuidedStep,
 } from '../lib/guidedCalibrationFlow';
 import {
+  activeSpec,
   setActiveProfile,
   upsertProfile,
   useBenderProfiles,
@@ -44,10 +51,20 @@ import {
 } from '../lib/pendingCalibrationDraftStore';
 import { normalizeProSource } from '../lib/proFlow';
 import { useProAccess } from '../lib/proStore';
-import { displayProfileName } from '../lib/profile';
 import { trackGrowthEvent } from '../lib/growth';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement, type UnitSystem } from '../lib/units';
+import { formatTotalInches } from '../lib/imperial';
+import {
+  formatLength,
+  formatMeasurement,
+  formatTotalInchesHint,
+  type UnitSystem,
+} from '../lib/units';
+
+/** 试弯标尺读数：分数英寸模式下直接用总英寸（12" / 17"），避免把 12" 写成 1' 引起误读。 */
+function formatTapeLength(inches: number, unit: UnitSystem): string {
+  return unit === 'fractional' ? formatTotalInches(inches) : formatLength(inches, unit);
+}
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
 
@@ -94,45 +111,179 @@ function BodyText({ children }: { children: string }) {
   );
 }
 
-function DiagramBox({ children }: { children: string }) {
+function GuidedStepDiagram({
+  kind,
+  markLabel,
+  datumLabel,
+  expectedLabel,
+}: {
+  kind: 'mark' | 'bend' | 'measure';
+  markLabel: string;
+  datumLabel: string;
+  expectedLabel: string;
+}) {
   const theme = useTheme();
+  const { t } = useI18n();
+  const pipe = theme.colors.textPrimary;
+  const muted = theme.colors.textSecondary;
+  const accent = theme.colors.accentText;
+  const dot = theme.colors.accent;
+  const endLabel = t('calibration.guided.diagramEnd');
+  const markCallout = t('calibration.guided.diagramMark', { mark: markLabel });
+  const backLabel = t('calibration.guided.diagramBack');
+  const measureSLabel = t('calibration.guided.diagramMeasureS');
+
   return (
     <View
       style={[
         styles.diagram,
-        { borderColor: theme.colors.border, borderRadius: theme.radius },
+        {
+          borderColor: theme.colors.border,
+          borderRadius: theme.radius,
+          backgroundColor: theme.colors.background,
+        },
       ]}
     >
-      <Text
-        style={{
-          color: theme.colors.textPrimary,
-          fontSize: theme.fontSize.body,
-          fontVariant: ['tabular-nums'],
-        }}
-      >
-        {children}
-      </Text>
+      <Svg width="100%" height={116} viewBox="0 0 320 116">
+        {kind === 'mark' ? (
+          <>
+            {/* 管端到标记尺寸线 */}
+            <Line x1={38} y1={32} x2={188} y2={32} stroke={accent} strokeWidth={1.5} />
+            <Line x1={38} y1={26} x2={38} y2={48} stroke={muted} strokeWidth={1} strokeDasharray="3,3" />
+            <Line x1={188} y1={26} x2={188} y2={48} stroke={accent} strokeWidth={1} strokeDasharray="3,3" />
+            <Polygon points="38,32 45,28 45,36" fill={accent} />
+            <Polygon points="188,32 181,28 181,36" fill={accent} />
+            <SvgText
+              x={113}
+              y={22}
+              fill={accent}
+              fontSize={13}
+              fontWeight="700"
+              textAnchor="middle"
+            >
+              {markLabel}
+            </SvgText>
+            {/* 直线导管 */}
+            <Line x1={38} y1={66} x2={284} y2={66} stroke={pipe} strokeWidth={6} strokeLinecap="round" />
+            <Line x1={38} y1={54} x2={38} y2={78} stroke={muted} strokeWidth={2} />
+            {/* 划线标记点 */}
+            <Line x1={188} y1={52} x2={188} y2={80} stroke={accent} strokeWidth={2} />
+            <Circle cx={188} cy={66} r={5.5} fill={dot} stroke={pipe} strokeWidth={1.5} />
+            <SvgText x={38} y={98} fill={muted} fontSize={12} textAnchor="middle">
+              {endLabel}
+            </SvgText>
+            <SvgText x={188} y={98} fill={accent} fontSize={12} fontWeight="600" textAnchor="middle">
+              {markCallout}
+            </SvgText>
+          </>
+        ) : kind === 'bend' ? (
+          <>
+            {/* 地面参考线 */}
+            <Line x1={40} y1={96} x2={284} y2={96} stroke={muted} strokeWidth={1} strokeDasharray="4,4" />
+            {/* 90° 弯管立管 */}
+            <Path
+              d="M 96 20 L 96 68 Q 96 92 120 92 L 272 92"
+              fill="none"
+              stroke={pipe}
+              strokeWidth={6}
+              strokeLinecap="round"
+            />
+            {/* 基准点对齐指示 */}
+            <Circle cx={96} cy={56} r={5.5} fill={dot} stroke={pipe} strokeWidth={1.5} />
+            <Line x1={104} y1={56} x2={132} y2={56} stroke={accent} strokeWidth={1.5} />
+            <Polygon points="102,56 109,52 109,60" fill={accent} />
+            <SvgText x={138} y={60} fill={accent} fontSize={12} fontWeight="700" textAnchor="start">
+              {datumLabel}
+            </SvgText>
+            {/* 90° 标注 */}
+            <Path
+              d="M 96 76 L 112 76 L 112 92"
+              fill="none"
+              stroke={muted}
+              strokeWidth={1.25}
+            />
+            <SvgText x={120} y={84} fill={pipe} fontSize={12} fontWeight="700" textAnchor="start">
+              90°
+            </SvgText>
+            <SvgText x={84} y={24} fill={muted} fontSize={12} textAnchor="end">
+              {endLabel}
+            </SvgText>
+          </>
+        ) : (
+          <>
+            {/* 顶部与弯背延伸参考线 */}
+            <Line x1={96} y1={18} x2={152} y2={18} stroke={muted} strokeWidth={1} strokeDasharray="3,3" />
+            <Line x1={96} y1={95} x2={286} y2={95} stroke={muted} strokeWidth={1} strokeDasharray="4,4" />
+            {/* 垂直测量尺寸 S（管端至 90° 弯背/地面） */}
+            <Line x1={108} y1={18} x2={108} y2={95} stroke={accent} strokeWidth={2} />
+            <Polygon points="108,18 104,25 112,25" fill={accent} />
+            <Polygon points="108,95 104,88 112,88" fill={accent} />
+            <SvgText x={96} y={52} fill={accent} fontSize={13} fontWeight="700" textAnchor="end">
+              {measureSLabel}
+            </SvgText>
+            <SvgText x={96} y={70} fill={muted} fontSize={12} textAnchor="end">
+              {`~${expectedLabel}`}
+            </SvgText>
+            {/* 90° 弯管立管 */}
+            <Path
+              d="M 152 18 L 152 68 Q 152 92 176 92 L 280 92"
+              fill="none"
+              stroke={pipe}
+              strokeWidth={6}
+              strokeLinecap="round"
+            />
+            <SvgText x={164} y={22} fill={muted} fontSize={12} textAnchor="start">
+              {endLabel}
+            </SvgText>
+            <SvgText x={164} y={110} fill={muted} fontSize={12} textAnchor="start">
+              {backLabel}
+            </SvgText>
+          </>
+        )}
+      </Svg>
     </View>
   );
 }
 
-function ValueRow({ label, value }: { label: string; value: string | undefined }) {
+function ValueRow({
+  label,
+  value,
+  subvalue,
+}: {
+  label: string;
+  value: string | undefined;
+  subvalue?: string;
+}) {
   const theme = useTheme();
   return (
     <View style={styles.valueRow}>
       <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
         {label}
       </Text>
-      <Text
-        style={{
-          color: theme.colors.textPrimary,
-          fontSize: theme.fontSize.body,
-          fontWeight: theme.fontWeight.semibold,
-          fontVariant: ['tabular-nums'],
-        }}
-      >
-        {value ?? '—'}
-      </Text>
+      <View style={styles.valueRight}>
+        <Text
+          style={{
+            color: theme.colors.textPrimary,
+            fontSize: theme.fontSize.body,
+            fontWeight: theme.fontWeight.semibold,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {value ?? '—'}
+        </Text>
+        {subvalue ? (
+          <Text
+            style={{
+              color: theme.colors.textSecondary,
+              fontSize: 12,
+              fontVariant: ['tabular-nums'],
+              marginLeft: 6,
+            }}
+          >
+            {subvalue}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -260,7 +411,7 @@ function DiagnosisComparisonBlock({
       >
         <Text style={{ color: theme.colors.resultLabel, fontSize: 12, lineHeight: 16 }}>
           {t('calibration.guided.markCompareLabel', {
-            target: formatLength(comparison.targetStub, unit),
+            target: formatTapeLength(comparison.targetStub, unit),
           })}
         </Text>
         <Text
@@ -385,7 +536,7 @@ function DialInChooser({
         badge={t('calibration.chooser.quickBadge')}
         title={t('calibration.chooser.quickTitle')}
         body={t('calibration.chooser.quickBody', {
-          mark: formatLength(TEST_BEND_MARK, unit),
+          mark: formatTapeLength(TEST_BEND_MARK, unit),
         })}
         buttonTitle={t('calibration.chooser.quickCta')}
         onPress={onStartQuick}
@@ -393,7 +544,7 @@ function DialInChooser({
       <PathCard
         title={t('calibration.chooser.fullTitle')}
         body={t('calibration.chooser.fullBody', {
-          length: formatLength(FULL_FINGERPRINT_SCRAP_LENGTH, unit),
+          length: formatTapeLength(FULL_FINGERPRINT_SCRAP_LENGTH, unit),
         })}
         buttonTitle={t('calibration.chooser.fullCta')}
         onPress={() =>
@@ -437,11 +588,18 @@ function QuickCheckWizard({
 
   // 被校准的基准 = 当前选中的 bender（工程参数只进 profile，不上界面）。
   const base = activeProfile;
+  const baseSpec = useMemo(() => activeSpec(base), [base]);
   const baseTakeUp = base.nominalDeduct ?? base.takeUp;
+  const expectedStub = expectedGuidedStubInches(base);
+  const readingPresets = useMemo(
+    () => guidedStubReadingPresets(base, unit),
+    [base, unit],
+  );
   const result = useMemo(
     () => computeGuidedCalibration(measuredInches, base),
     [base, measuredInches],
   );
+  const inputDiagnosis = diagnoseGuidedStubInput(measuredText, measuredInches);
   const deltaInches = result ? result.actualDeduct - baseTakeUp : null;
 
   const suggestedName = useMemo(() => {
@@ -567,8 +725,12 @@ function QuickCheckWizard({
 
   const stubMeasurement =
     measuredInches !== null ? formatMeasurement(measuredInches, unit) : undefined;
+  const stubTotalHint =
+    measuredInches !== null ? formatTotalInchesHint(measuredInches, unit) ?? undefined : undefined;
   const deductMeasurement = result ? formatMeasurement(result.actualDeduct, unit) : undefined;
-  const markLabel = formatLength(TEST_BEND_MARK, unit);
+  const markLabel = formatTapeLength(TEST_BEND_MARK, unit);
+  const expectedLabel = formatTapeLength(expectedStub, unit);
+  const exampleLabel = readingPresets[2]?.label ?? formatTapeLength(expectedStub + 0.25, unit);
   const datumLabel =
     base.datum === 'hook' ? t('stub.datumHook') : t('stub.datumArrow');
 
@@ -582,6 +744,7 @@ function QuickCheckWizard({
           width: '100%',
           maxWidth: wideWeb ? 960 : 720,
           alignSelf: 'center',
+          gap: 4,
         }}
       >
         <Text
@@ -597,16 +760,20 @@ function QuickCheckWizard({
             title: t(STEP_TITLE_KEYS[step]),
           })}
         </Text>
-        <Text
-          numberOfLines={1}
+        <View
           style={{
-            color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.secondary,
-            marginTop: 2,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: theme.colors.border,
+            borderRadius: theme.radius,
+            backgroundColor: theme.colors.card,
+            paddingHorizontal: theme.spacing.xs,
           }}
         >
-          {t('calibration.guided.calibrating', { name: displayProfileName(base) })}
-        </Text>
+          <BenderRow
+            spec={baseSpec}
+            onPress={() => navigation.navigate('Bender')}
+          />
+        </View>
       </View>
 
       <ScrollView
@@ -627,9 +794,12 @@ function QuickCheckWizard({
               {t('calibration.guided.step1Heading', { mark: markLabel })}
             </StepHeading>
             <BodyText>{t('calibration.guided.step1Body')}</BodyText>
-            <DiagramBox>
-              {t('calibration.guided.step1Diagram', { mark: markLabel })}
-            </DiagramBox>
+            <GuidedStepDiagram
+              kind="mark"
+              markLabel={markLabel}
+              datumLabel={datumLabel}
+              expectedLabel={expectedLabel}
+            />
             <SkipToMeasureLink onPress={jumpToMeasure} />
           </Card>
         ) : null}
@@ -640,9 +810,12 @@ function QuickCheckWizard({
             <BodyText>
               {t('calibration.guided.step2Body', { datum: datumLabel })}
             </BodyText>
-            <DiagramBox>
-              {t('calibration.guided.step2Diagram', { datum: datumLabel })}
-            </DiagramBox>
+            <GuidedStepDiagram
+              kind="bend"
+              markLabel={markLabel}
+              datumLabel={datumLabel}
+              expectedLabel={expectedLabel}
+            />
             <SkipToMeasureLink onPress={jumpToMeasure} />
           </Card>
         ) : null}
@@ -651,19 +824,119 @@ function QuickCheckWizard({
           <Card style={{ gap: theme.spacing.md }}>
             <StepHeading>{t('calibration.guided.step3Heading')}</StepHeading>
             <BodyText>{t('calibration.guided.step3Body')}</BodyText>
+            <GuidedStepDiagram
+              kind="measure"
+              markLabel={markLabel}
+              datumLabel={datumLabel}
+              expectedLabel={expectedLabel}
+            />
             <ImperialInput
               label={t('calibration.guided.stubInputLabel')}
               value={measuredText}
               onChangeText={setMeasuredText}
               onParsedChange={setMeasuredInches}
               unit={unit}
-              keyboardType="numeric"
-              placeholder={
-                unit === 'metric'
-                  ? t('calibration.guided.stubPlaceholderMetric')
-                  : t('calibration.guided.stubPlaceholderImperial')
-              }
+              placeholder={t('calibration.full.placeholderExample', {
+                value: exampleLabel,
+              })}
             />
+            <Text
+              style={{
+                color: theme.colors.textSecondary,
+                fontSize: theme.fontSize.secondary,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {t('calibration.guided.expectedHint', {
+                takeUp: formatLength(baseTakeUp, unit),
+                expected: expectedLabel,
+              })}
+            </Text>
+            <View style={styles.presetRow}>
+              <Text
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: theme.fontWeight.medium,
+                }}
+              >
+                {t('calibration.guided.commonReadings')}
+              </Text>
+              {readingPresets.map((preset) => {
+                const selected =
+                  measuredInches !== null &&
+                  Math.abs(measuredInches - preset.inches) < 0.02;
+                return (
+                  <Pressable
+                    key={preset.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setMeasuredText(preset.inputText);
+                      setMeasuredInches(preset.inches);
+                    }}
+                    android_ripple={{ color: theme.colors.pressFeedback }}
+                    style={({ pressed }) => [
+                      styles.presetChip,
+                      {
+                        borderRadius: theme.radius,
+                        borderColor: selected
+                          ? theme.colors.accentText
+                          : theme.colors.border,
+                        backgroundColor: selected
+                          ? theme.colors.selection
+                          : pressed && Platform.OS !== 'android'
+                            ? theme.colors.pressFeedback
+                            : theme.colors.background,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selected
+                          ? theme.colors.accentText
+                          : theme.colors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: selected
+                          ? theme.fontWeight.semibold
+                          : theme.fontWeight.medium,
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {inputDiagnosis === 'too_short' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{
+                  color: theme.colors.error,
+                  fontSize: theme.fontSize.secondary,
+                  lineHeight: 20,
+                }}
+              >
+                {t('calibration.guided.tooShortError', {
+                  mark: markLabel,
+                  expected: expectedLabel,
+                })}
+              </Text>
+            ) : inputDiagnosis === 'invalid' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{
+                  color: theme.colors.error,
+                  fontSize: theme.fontSize.secondary,
+                  lineHeight: 20,
+                }}
+              >
+                {t('calibration.guided.invalidError', {
+                  example: exampleLabel,
+                })}
+              </Text>
+            ) : null}
             <ValueRow
               label={t('calibration.guided.finishedHeightRow')}
               value={
@@ -671,6 +944,7 @@ function QuickCheckWizard({
                   ? `${stubMeasurement.value}${stubMeasurement.unit ? ` ${stubMeasurement.unit}` : ''}`
                   : undefined
               }
+              subvalue={stubTotalHint}
             />
             <ValueRow
               label={t('calibration.guided.deductRow', { mark: markLabel })}
@@ -785,9 +1059,18 @@ function QuickCheckWizard({
 }
 
 export default function GuidedCalibrationScreen({ route, navigation }: Props) {
-  const [mode, setMode] = useState<'choose' | 'quick'>('choose');
+  const directQuick = route.params?.entrySource === 'paywall_try_free';
+  const [mode, setMode] = useState<'choose' | 'quick'>(() =>
+    directQuick ? 'quick' : 'choose',
+  );
   const startQuick = useCallback(() => setMode('quick'), []);
-  const exitQuick = useCallback(() => setMode('choose'), []);
+  const exitQuick = useCallback(() => {
+    if (directQuick && navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    setMode('choose');
+  }, [directQuick, navigation]);
   if (mode === 'quick') {
     return (
       <QuickCheckWizard
@@ -821,12 +1104,33 @@ const styles = StyleSheet.create({
   },
   diagram: {
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
   },
   valueRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  valueRight: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  presetChip: {
+    minHeight: 44,
+    minWidth: 64,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   diagnosisHeader: {
     flexDirection: 'row',

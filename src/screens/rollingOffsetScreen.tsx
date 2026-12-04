@@ -3,7 +3,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
+import { isHookDatum, resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
 import { calculateRollingOffset } from '../calculators/rollingOffset/rollingOffset';
 import { offsetWarnings } from '../calculators/warnings/warnings';
 import BenderRow from '../components/benderRow';
@@ -38,7 +38,7 @@ import { useFirebaseCalculationCompleted } from '../lib/firebase';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { useScreenMemory } from '../lib/screenMemory';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement } from '../lib/units';
+import { formatLength, formatMeasurement, formatTotalInchesHint } from '../lib/units';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -288,6 +288,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
           label: t('rolling.markSpacing'),
           value: spacingMeasurement?.value,
           unit: spacingMeasurement?.unit,
+          subvalue: calibratedSpacing !== null ? formatTotalInchesHint(calibratedSpacing, unit) ?? undefined : undefined,
         }}
         rows={
           result
@@ -296,6 +297,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
                   label: t('rolling.trueOffsetShort'),
                   value: trueOffsetMeasurement?.value,
                   unit: trueOffsetMeasurement?.unit,
+                  subvalue: formatTotalInchesHint(result.trueOffset, unit) ?? undefined,
                 },
                 {
                   label: t('rolling.benderRotationShort'),
@@ -325,7 +327,20 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
       />
 
       {diagramInput ? (
-        <BendGuide input={diagramInput} />
+        <BendGuide
+          input={diagramInput}
+          summary={
+            feasibility?.status !== 'impossible' && result !== null && calibratedSpacing !== null
+              ? t('rolling.guideSummary', {
+                  distance: formatLength(calibratedSpacing, unit),
+                  trueOffset: formatLength(result.trueOffset, unit),
+                  datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
+                  angle,
+                  rotation: formatDeg(result.rollAngleDeg),
+                })
+              : undefined
+          }
+        />
       ) : null}
 
       {result ? (

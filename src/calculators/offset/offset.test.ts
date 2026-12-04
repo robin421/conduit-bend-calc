@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { calculateOffset } from './offset.ts';
+import { calculateOffset, calculateOffsetMarks } from './offset.ts';
 import { OFFSET_ANGLES } from '../../constants.ts';
 
 test('calculateOffset: PRD AC1 6" @30° → 间距 12"、shrink 1.5"', () => {
@@ -57,4 +57,31 @@ test('T15 回归：不同 R 下显示值与 v1.0.0 一致（允差 ±1/16"）', 
       }
     }
   }
+});
+
+test('calculateOffsetMarks: 6" @30° 障碍在 36" → M2=37-1/2"（含 shrink）、M1=25-1/2"', () => {
+  const offset = calculateOffset(6, 30);
+  assert.ok(offset);
+  const marks = calculateOffsetMarks(36, offset.distanceBetweenBends, offset.shrink);
+  assert.ok(marks);
+  assert.equal(marks.insufficientRun, false);
+  assert.equal(marks.markAtObstacle, 37.5);
+  assert.equal(marks.markNearEnd, 25.5);
+  assert.equal(marks.markAtObstacle - marks.markNearEnd, 12);
+});
+
+test('calculateOffsetMarks: 障碍距离过近（M1 <= 0）返回 insufficientRun=true', () => {
+  const marks = calculateOffsetMarks(10, 12, 1.5);
+  assert.ok(marks);
+  assert.equal(marks.markAtObstacle, 11.5);
+  assert.equal(marks.markNearEnd, -0.5);
+  assert.equal(marks.insufficientRun, true);
+});
+
+test('calculateOffsetMarks: 非法参数返回 null，不抛异常', () => {
+  assert.equal(calculateOffsetMarks(0, 12, 1.5), null);
+  assert.equal(calculateOffsetMarks(-5, 12, 1.5), null);
+  assert.equal(calculateOffsetMarks(36, 0, 1.5), null);
+  assert.equal(calculateOffsetMarks(36, 12, -1), null);
+  assert.equal(calculateOffsetMarks(Number.NaN, 12, 1.5), null);
 });

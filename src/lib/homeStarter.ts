@@ -11,9 +11,14 @@ import type { UnitSystem } from './units.ts';
 
 export const HOME_STARTER_STORAGE_KEY = 'bendcalc:homeStarter:v1';
 
-/** 示例：越过 6"（公制 150 mm）障碍的 30° offset，最常见的现场场景。 */
+/** 示例：越过距管端 36"（公制 900 mm）处 6"（150 mm）障碍的 30° offset，最常见的现场场景。 */
 export function homeStarterOffsetParams(unit: UnitSystem): HistoryParams {
-  return { unit, heightText: unit === 'metric' ? '150' : '6', angle: 30 };
+  return {
+    unit,
+    heightText: unit === 'metric' ? '150' : '6',
+    obstacleDistanceText: unit === 'metric' ? '900' : '36',
+    angle: 30,
+  };
 }
 
 export function homeStarterHeightLabel(unit: UnitSystem): string {

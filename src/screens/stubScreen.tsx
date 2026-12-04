@@ -53,7 +53,7 @@ import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { buildStubCopyText } from '../lib/copyResult';
 import { useScreenMemory } from '../lib/screenMemory';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement } from '../lib/units';
+import { formatLength, formatMeasurement, formatTotalInchesHint } from '../lib/units';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -386,6 +386,7 @@ export default function StubScreen({ route, navigation }: Props) {
           label: t('stub.markLocationShort'),
           value: markMeasurement?.value,
           unit: markMeasurement?.unit,
+          subvalue: calibratedMark !== null ? formatTotalInchesHint(calibratedMark, unit) ?? undefined : undefined,
         }}
         rows={[{ label: t('stub.takeUp'), value: takeUpMeasurement.value, unit: takeUpMeasurement.unit }]}
         hint={hint}

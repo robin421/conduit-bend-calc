@@ -7,6 +7,8 @@ export interface ResultItem {
   label: string;
   value?: string;
   unit?: string;
+  /** 可选副值对照（例如 `= 12"` 连续英寸直读），保持等宽柔和字色。 */
+  subvalue?: string;
 }
 
 interface ResultGroupProps {
@@ -73,6 +75,21 @@ export default function ResultGroup({ hero, rows = [], hint, style }: ResultGrou
             {hero.unit}
           </Text>
         ) : null}
+        {!heroEmpty && hero.subvalue ? (
+          <Text
+            style={{
+              color: theme.colors.resultLabel,
+              fontSize: theme.fontSize.body,
+              fontWeight: theme.fontWeight.medium,
+              fontVariant: ['tabular-nums'],
+              marginLeft: theme.spacing.sm,
+              marginBottom: 4,
+              includeFontPadding: false,
+            }}
+          >
+            {hero.subvalue}
+          </Text>
+        ) : null}
       </View>
       {heroEmpty && hint ? (
         <Text
@@ -110,22 +127,36 @@ export default function ResultGroup({ hero, rows = [], hint, style }: ResultGrou
             >
               {row.label}
             </Text>
-            <Text
-              style={{
-                color: theme.colors.resultText,
-                fontSize: theme.fontSize.title,
-                fontWeight: theme.fontWeight.semibold,
-                fontVariant: ['tabular-nums'],
-                includeFontPadding: false,
-              }}
-            >
-              {rowEmpty ? '—' : row.value}
-              {!rowEmpty && row.unit ? (
-                <Text style={{ color: theme.colors.accent }}>
-                  {formatResultUnit(row.unit)}
+            <View style={styles.rowValueWrap}>
+              <Text
+                style={{
+                  color: theme.colors.resultText,
+                  fontSize: theme.fontSize.title,
+                  fontWeight: theme.fontWeight.semibold,
+                  fontVariant: ['tabular-nums'],
+                  includeFontPadding: false,
+                }}
+              >
+                {rowEmpty ? '—' : row.value}
+                {!rowEmpty && row.unit ? (
+                  <Text style={{ color: theme.colors.accent }}>
+                    {formatResultUnit(row.unit)}
+                  </Text>
+                ) : null}
+              </Text>
+              {!rowEmpty && row.subvalue ? (
+                <Text
+                  style={{
+                    color: theme.colors.resultLabel,
+                    fontSize: theme.fontSize.secondary,
+                    fontVariant: ['tabular-nums'],
+                    includeFontPadding: false,
+                  }}
+                >
+                  {row.subvalue}
                 </Text>
               ) : null}
-            </Text>
+            </View>
           </View>
         );
       })}
@@ -149,5 +180,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  rowValueWrap: {
+    alignItems: 'flex-end',
+    gap: 2,
   },
 });

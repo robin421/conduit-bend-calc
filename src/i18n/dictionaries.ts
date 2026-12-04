@@ -559,6 +559,16 @@ export const en = {
   'calibration.guided.stubInputLabel': 'Finished stub height (S)',
   'calibration.guided.stubPlaceholderMetric': 'e.g. 440 mm',
   'calibration.guided.stubPlaceholderImperial': 'e.g. 17 3/8"',
+  'calibration.guided.expectedHint': 'Expected with standard {takeUp} take-up: {expected}',
+  'calibration.guided.commonReadings': 'Common readings:',
+  'calibration.guided.tooShortError':
+    'Enter the full finished stub height from the end of the conduit — it must be greater than {mark} (around {expected} for this bender).',
+  'calibration.guided.invalidError':
+    'Enter a valid finished stub height (e.g. {example}).',
+  'calibration.guided.diagramEnd': 'End',
+  'calibration.guided.diagramMark': 'Mark {mark}',
+  'calibration.guided.diagramBack': 'Back of 90°',
+  'calibration.guided.diagramMeasureS': 'Measure S',
   'calibration.guided.finishedHeightRow': 'Finished height (S)',
   'calibration.guided.deductRow': 'Deduct (S − {mark})',
   'calibration.guided.diagnosisTitle': 'Your bender diagnosis',
@@ -601,6 +611,10 @@ export const en = {
   'calibration.full.savedMessage':
     'Saved "{name}": R={radius}, take-up={takeUp} — now selected as the bender for all calculators and available in every bender picker.',
   'calibration.full.placeholderExample': 'e.g. {value}',
+  'calibration.full.gainError':
+    'Leg A + Leg B must be greater than scrap length L₀.',
+  'calibration.full.takeUpError':
+    'Actual height gives a non-positive take-up — double-check target and actual measurements.',
 
   // 核心计算器公共与 4 大高频计算器
   'calc.bender': 'Bender',
@@ -620,6 +634,17 @@ export const en = {
   'calc.markLayoutSpan': 'Mark layout · total span {span}',
   'offset.guideSummary':
     'Space the two marks {distance} apart. Align each mark with the arrow and bend {angle}° in opposite directions.',
+  'offset.obstacleDistanceLabel': 'Distance to obstacle from conduit end (optional)',
+  'offset.addObstacleDistance': '+ Find exact tape marks (distance to obstacle)',
+  'offset.hideObstacleDistance': '− Hide distance to obstacle',
+  'offset.mark1NearEnd': 'Mark 1 (near end)',
+  'offset.mark2AtObstacle': 'Mark 2 (at obstacle, +shrink)',
+  'offset.insufficientRun':
+    'Not enough straight pipe before the obstacle ({distance}) for {spacing} spacing. Try a steeper angle (45° or 60°).',
+  'offset.guideWithDatum':
+    'Space the two marks {distance} apart (add {shrink} shrink when measuring to an obstacle). Align Mark 1 with the {datum}, bend {angle}°, rotate conduit 180°, align Mark 2 with the {datum} and bend {angle}° back.',
+  'offset.guideWithMarks':
+    'Measure from the conduit end: Mark 1 at {mark1} and Mark 2 at {mark2} (includes {shrink} shrink). Align each mark with the {datum}, bend {angle}°, rotate conduit 180°, and bend {angle}° back.',
   'stub.quickEmtPresets': 'Quick EMT Size Presets',
   'stub.markLocationShort': 'Mark location',
   'stub.mustExceedTakeUp': 'Target height must exceed take-up',
@@ -631,9 +656,20 @@ export const en = {
   'saddle3.bendSpacing': 'Bend spacing (center ↔ sides)',
   'saddle3.centerMarkShrink': 'Center mark shrink',
   'saddle3.addToCenterMark': 'Add to the center mark',
+  'saddle3.guideSummary':
+    'Add {shrink} shrink to the obstacle center mark. Align the center mark with the rim notch (star) and bend {centerAngle}°, then align each side mark ({spacing} out) with the {datum} and bend {sideAngle}° back.',
   'saddle4.bendSpacing': 'Bend spacing (edge ↔ bend)',
   'saddle4.totalSpan': 'Mark 1 → Mark 4 (total span)',
   'saddle4.totalShrink': 'Total shrink (from a fixed point)',
+  'saddle4.guideSummary':
+    'Align each mark with the {datum}. Bend Mark 1 & Mark 2 ({angle}° each, rotate 180° between bends) to climb, then Mark 3 & Mark 4 in reverse to return.',
+  'rolling.guideSummary':
+    'Space the two marks {distance} apart (true offset {trueOffset}). Align each mark with the {datum}, bend {angle}°, rotate conduit 180°, and bend {angle}° back; roll {rotation}° into plane.',
+  'diagram.shrink': 'shrink',
+  'diagram.rise': 'rise',
+  'diagram.roll': 'roll',
+  'diagram.rotation': 'Rotation',
+  'diagram.totalGain': 'Total gain',
   'saddle4.clearanceNote':
     'Leave about {clearance} past the inner marks so the conduit clears the obstacle.',
   'saddle4.fixedPointNote':
@@ -781,6 +817,8 @@ export const en = {
     'Tangent start of the kick bend: measure developed length from Mark 1',
   'kicked90.layoutNote':
     'Bend 90° first, measure {distance} along the conduit from Mark 1 to Mark 2, then bend {angle}°',
+  'kicked90.guideSummary':
+    'Align Mark 1 with the {datum} for the 90° bend, measure {distance} along the conduit to Mark 2, then bend the {angle}° kick.',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1343,6 +1381,16 @@ export const es: Record<TranslationKey, string> = {
   'calibration.guided.stubInputLabel': 'Altura final de la subida (S)',
   'calibration.guided.stubPlaceholderMetric': 'p. ej. 440 mm',
   'calibration.guided.stubPlaceholderImperial': 'p. ej. 17 3/8"',
+  'calibration.guided.expectedHint': 'Esperado con recogida estándar de {takeUp}: {expected}',
+  'calibration.guided.commonReadings': 'Lecturas típicas:',
+  'calibration.guided.tooShortError':
+    'Ingresa la altura final completa desde el extremo del conducto — debe ser mayor que {mark} (cerca de {expected} para este doblador).',
+  'calibration.guided.invalidError':
+    'Ingresa una altura final válida (p. ej. {example}).',
+  'calibration.guided.diagramEnd': 'Extremo',
+  'calibration.guided.diagramMark': 'Marca {mark}',
+  'calibration.guided.diagramBack': 'Lomo 90°',
+  'calibration.guided.diagramMeasureS': 'Mide S',
   'calibration.guided.finishedHeightRow': 'Altura final (S)',
   'calibration.guided.deductRow': 'Recogida (S − {mark})',
   'calibration.guided.diagnosisTitle': 'Diagnóstico de tu doblador',
@@ -1389,6 +1437,10 @@ export const es: Record<TranslationKey, string> = {
   'calibration.full.savedMessage':
     'Guardado "{name}": R={radius}, recogida={takeUp} — seleccionado para todas las calculadoras y disponible en el selector de dobladores.',
   'calibration.full.placeholderExample': 'p. ej. {value}',
+  'calibration.full.gainError':
+    'Lado A + Lado B debe ser mayor que el largo sobrante L₀.',
+  'calibration.full.takeUpError':
+    'La altura real da una recogida no positiva — revisa la altura objetivo y la real.',
 
   // 核心计算器公共与 4 大高频计算器
   'calc.bender': 'Doblador',
@@ -1409,6 +1461,17 @@ export const es: Record<TranslationKey, string> = {
   'calc.markLayoutSpan': 'Trazado de marcas · largo total {span}',
   'offset.guideSummary':
     'Separa las dos marcas {distance}. Alinea cada marca con la flecha y dobla {angle}° en direcciones opuestas.',
+  'offset.obstacleDistanceLabel': 'Distancia al obstáculo desde el extremo (opcional)',
+  'offset.addObstacleDistance': '+ Calcular marcas exactas en la cinta (distancia al obstáculo)',
+  'offset.hideObstacleDistance': '− Ocultar distancia al obstáculo',
+  'offset.mark1NearEnd': 'Marca 1 (lado extremo)',
+  'offset.mark2AtObstacle': 'Marca 2 (en obstáculo, +contracción)',
+  'offset.insufficientRun':
+    'No alcanza el tramo recto antes del obstáculo ({distance}) para una separación de {spacing}. Prueba un ángulo mayor (45° o 60°).',
+  'offset.guideWithDatum':
+    'Separa las dos marcas {distance} (suma {shrink} de contracción al medir hasta un obstáculo). Alinea Marca 1 con {datum}, dobla {angle}°, gira el conducto 180°, alinea Marca 2 con {datum} y dobla {angle}° de regreso.',
+  'offset.guideWithMarks':
+    'Mide desde el extremo del conducto: Marca 1 en {mark1} y Marca 2 en {mark2} (incluye {shrink} de contracción). Alinea cada marca con {datum}, dobla {angle}°, gira el conducto 180° y dobla {angle}° de regreso.',
   'stub.quickEmtPresets': 'Tamaños EMT rápidos',
   'stub.markLocationShort': 'Ubicación de la marca',
   'stub.mustExceedTakeUp': 'La altura objetivo debe superar la recogida',
@@ -1420,9 +1483,20 @@ export const es: Record<TranslationKey, string> = {
   'saddle3.bendSpacing': 'Distancia entre dobleces (centro ↔ lados)',
   'saddle3.centerMarkShrink': 'Contracción de la marca central',
   'saddle3.addToCenterMark': 'Sumar a la marca central',
+  'saddle3.guideSummary':
+    'Suma {shrink} de contracción a la marca central del obstáculo. Alinea el centro con la muesca del borde (estrella) y dobla {centerAngle}°; luego alinea cada marca lateral (a {spacing}) con {datum} y dobla {sideAngle}° de regreso.',
   'saddle4.bendSpacing': 'Distancia entre dobleces (borde ↔ doblez)',
   'saddle4.totalSpan': 'Marca 1 → Marca 4 (separación total)',
   'saddle4.totalShrink': 'Contracción total (desde un punto fijo)',
+  'saddle4.guideSummary':
+    'Alinea cada marca con {datum}. Dobla Marca 1 y Marca 2 ({angle}° cada una, girando 180° entre dobleces) para subir, y Marca 3 y Marca 4 al inverso para bajar.',
+  'rolling.guideSummary':
+    'Separa las dos marcas {distance} (desplazamiento real {trueOffset}). Alinea cada marca con {datum}, dobla {angle}°, gira el conducto 180° y dobla {angle}° de regreso; rota {rotation}° en el plano.',
+  'diagram.shrink': 'contracción',
+  'diagram.rise': 'subida',
+  'diagram.roll': 'desvío',
+  'diagram.rotation': 'Rotación',
+  'diagram.totalGain': 'Ganancia total',
   'saddle4.clearanceNote':
     'Deja aproximadamente {clearance} después de las marcas interiores para que el conducto libre el obstáculo.',
   'saddle4.fixedPointNote':
@@ -1571,6 +1645,8 @@ export const es: Record<TranslationKey, string> = {
     'Inicio tangente del doblez kick: mide la longitud desarrollada desde Marca 1',
   'kicked90.layoutNote':
     'Dobla primero 90°, mide {distance} a lo largo del conducto desde Marca 1 hasta Marca 2 y luego dobla {angle}°',
+  'kicked90.guideSummary':
+    'Alinea la Marca 1 con {datum} para el doblez de 90°, mide {distance} a lo largo del conducto hasta la Marca 2 y dobla el kick de {angle}°.',
 };
 
 export const DICTIONARIES: Record<Lang, Record<TranslationKey, string>> = {

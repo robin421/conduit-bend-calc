@@ -40,7 +40,12 @@ import {
 } from '../../lib/analytics';
 import { buildOffsetCopyText } from '../../lib/copyResult';
 import { createSeoHistoryEntry, type SeoHistoryEntry } from '../../lib/seoHistory';
-import { convertLengthInputText, parseLength, type UnitSystem } from '../../lib/units';
+import {
+  convertLengthInputText,
+  formatTotalInchesHint,
+  parseLength,
+  type UnitSystem,
+} from '../../lib/units';
 import { useUnitSystem } from '../../lib/unitStore';
 import { useSeoHistory } from '../../lib/useSeoHistory';
 import { getSeoToolPage, getSeoToolPageCopy } from '../../seo/toolPages';
@@ -158,10 +163,15 @@ export default function OffsetToolScreen() {
     [activeInput],
   );
 
+  const spacing = result ? result.distanceBetweenBends : null;
+  const mark1 = activeInput ? (activeInput.startInches ?? 0) : 0;
+  const mark2 = spacing !== null ? mark1 + spacing : null;
+
   const diagramInput = useMemo<DiagramInput | null>(() => {
     if (!result || !activeInput) {
       return null;
     }
+    const hasStart = activeInput.startInches !== null && activeInput.startInches > 0;
     return {
       kind: 'offset',
       unit,
@@ -169,12 +179,10 @@ export default function OffsetToolScreen() {
       thetaDeg: activeInput.angle,
       spacingDisplay: result.distanceBetweenBends,
       shrinkDisplay: result.shrink,
+      mark1Inches: hasStart ? mark1 : undefined,
+      mark2Inches: hasStart && mark2 !== null ? mark2 : undefined,
     };
-  }, [activeInput, result, unit]);
-
-  const spacing = result ? result.distanceBetweenBends : null;
-  const mark1 = activeInput ? (activeInput.startInches ?? 0) : 0;
-  const mark2 = spacing !== null ? mark1 + spacing : null;
+  }, [activeInput, mark1, mark2, result, unit]);
 
   const committedSignature = committed
     ? `${committed.heightInches}|${committed.startInches ?? ''}|${committed.angle}`
@@ -358,6 +366,11 @@ export default function OffsetToolScreen() {
               headline={t('offset.markSpacing')}
               headlineValue={
                 spacing !== null ? formatSeoLength(spacing, unit) : undefined
+              }
+              headlineSubvalue={
+                spacing !== null
+                  ? formatTotalInchesHint(spacing, unit) ?? undefined
+                  : undefined
               }
               rows={[
                 {

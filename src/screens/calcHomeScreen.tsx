@@ -157,7 +157,10 @@ export default function CalcHomeScreen({ navigation }: Props) {
     trackGrowthEvent('home_starter_tapped', { source: 'home', tool_name: 'offset', unit_mode: unit });
     setStarter((prev) => (prev ? { ...prev, starterUsed: true } : prev));
     void markHomeStarterUsed(AsyncStorage);
-    navigation.navigate('Offset', { backfill: homeStarterOffsetParams(unit) });
+    navigation.navigate('Offset', {
+      backfill: homeStarterOffsetParams(unit),
+      expandDiagram: true,
+    });
   };
 
   const handleUnitChange = (next: UnitSystem) => {

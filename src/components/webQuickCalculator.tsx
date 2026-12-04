@@ -13,7 +13,12 @@ import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from '../lib/ampl
 import { normalizeToolName, useCalculatorAnalytics, type CalculatorSlug } from '../lib/analytics';
 import { useDebouncedCalculationCompleted } from '../lib/useDebouncedCalculationCompleted';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatInputValueForUnit, formatLength, formatMeasurement } from '../lib/units';
+import {
+  formatInputValueForUnit,
+  formatLength,
+  formatMeasurement,
+  formatTotalInchesHint,
+} from '../lib/units';
 import { useTheme } from '../theme';
 
 interface Props {
@@ -345,6 +350,10 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
               label: t('webQuick.markLocation', { takeUp: formatLength(stubSpec.takeUp, unit) }),
               value: stubMarkMeasurement?.value,
               unit: stubMarkMeasurement?.unit,
+              subvalue:
+                stubMark !== null
+                  ? formatTotalInchesHint(stubMark, unit) ?? undefined
+                  : undefined,
             }}
             hint={
               stubMark === null
@@ -507,6 +516,9 @@ export default function WebQuickCalculator({ onOpenStub, onOpenOffset }: Props) 
               label: t('webQuick.distance'),
               value: offsetResult
                 ? formatLength(offsetResult.distanceBetweenBends, unit)
+                : undefined,
+              subvalue: offsetResult
+                ? formatTotalInchesHint(offsetResult.distanceBetweenBends, unit) ?? undefined
                 : undefined,
             }}
             rows={[

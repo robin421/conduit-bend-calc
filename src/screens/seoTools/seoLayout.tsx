@@ -862,11 +862,14 @@ export function SeoResultRow({
 export function SeoResultCard({
   headline,
   headlineValue,
+  headlineSubvalue,
   rows,
   diagram,
 }: {
   headline: string;
   headlineValue?: string;
+  /** 英制分数模式下 ≥12" 时附带纯英寸对照（如 `= 12"`）。 */
+  headlineSubvalue?: string;
   rows: readonly { label: string; value: string }[];
   /** v2 示意区：由调用方传入示意图插槽，缺省渲染空插槽。 */
   diagram?: ReactNode;
@@ -889,17 +892,31 @@ export function SeoResultCard({
       >
         {headline}
       </Text>
-      <Text
-        style={{
-          color: theme.colors.resultText,
-          fontSize: theme.fontSize.result,
-          fontWeight: theme.fontWeight.semibold,
-          fontVariant: ['tabular-nums'],
-          marginTop: 2,
-        }}
-      >
-        {isEmpty ? '—' : headlineValue}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+        <Text
+          style={{
+            color: theme.colors.resultText,
+            fontSize: theme.fontSize.result,
+            fontWeight: theme.fontWeight.semibold,
+            fontVariant: ['tabular-nums'],
+            marginTop: 2,
+          }}
+        >
+          {isEmpty ? '—' : headlineValue}
+        </Text>
+        {!isEmpty && headlineSubvalue ? (
+          <Text
+            style={{
+              color: theme.colors.resultLabel,
+              fontSize: theme.fontSize.body,
+              fontWeight: theme.fontWeight.medium,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {headlineSubvalue}
+          </Text>
+        ) : null}
+      </View>
       {isEmpty ? (
         <Text
           style={{

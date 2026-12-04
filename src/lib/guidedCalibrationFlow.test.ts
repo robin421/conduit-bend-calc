@@ -11,11 +11,15 @@ import {
   buildGuidedProfile,
   canAdvanceGuidedStep,
   computeGuidedCalibration,
+  diagnoseGuidedStubInput,
+  expectedGuidedStubInches,
   guidedStepProgress,
+  guidedStubReadingPresets,
   isGuidedStep,
   nextGuidedStep,
   prevGuidedStep,
 } from './guidedCalibrationFlow.ts';
+import { parseLength } from './units.ts';
 
 const BASE = standardProfiles()[0];
 
@@ -89,4 +93,62 @@ test('buildGuidedProfile: 空名称或缺失结果返回 null', () => {
   const result = computeGuidedCalibration(17.375, BASE);
   assert.equal(buildGuidedProfile(BASE, '   ', result, 1), null);
   assert.equal(buildGuidedProfile(BASE, 'ok', null, 1), null);
+});
+
+test('expectedGuidedStubInches: 随弯管器标准扣量变化（1/2"→17", 3/4"→18", 1"→20"）', () => {
+  const profiles = standardProfiles();
+  assert.equal(expectedGuidedStubInches(BASE), 12 + (BASE.nominalDeduct ?? BASE.takeUp));
+  const threeQuarter = profiles.find((p) => p.takeUp === 6);
+  assert.ok(threeQuarter);
+  assert.equal(expectedGuidedStubInches(threeQuarter), 18);
+  const oneInch = profiles.find((p) => p.takeUp === 8);
+  assert.ok(oneInch);
+  assert.equal(expectedGuidedStubInches(oneInch), 20);
+});
+
+test('guidedStubReadingPresets: 三种单位均可被 parseLength 解析且全部产出有效校准结果', () => {
+  const frac = guidedStubReadingPresets(BASE, 'fractional');
+  assert.equal(frac.length, 4);
+  assert.deepEqual(
+    frac.map((p) => p.label),
+    ['16-3/4"', '17"', '17-1/4"', '17-3/8"'],
+  );
+  for (const preset of frac) {
+    const parsed = parseLength(preset.inputText, 'fractional');
+    assert.ok(parsed !== null && Math.abs(parsed - preset.inches) < 1e-6);
+    assert.ok(computeGuidedCalibration(preset.inches, BASE) !== null);
+  }
+
+  const dec = guidedStubReadingPresets(BASE, 'decimal');
+  assert.equal(dec.length, 4);
+  assert.deepEqual(
+    dec.map((p) => p.inputText),
+    ['16.75', '17', '17.25', '17.375'],
+  );
+  for (const preset of dec) {
+    assert.equal(parseLength(preset.inputText, 'decimal'), preset.inches);
+    assert.ok(computeGuidedCalibration(preset.inches, BASE) !== null);
+  }
+
+  const metric = guidedStubReadingPresets(BASE, 'metric');
+  assert.equal(metric.length, 4);
+  assert.deepEqual(
+    metric.map((p) => p.label),
+    ['427 mm', '432 mm', '437 mm', '442 mm'],
+  );
+  for (const preset of metric) {
+    const parsed = parseLength(preset.inputText, 'metric');
+    assert.ok(parsed !== null && Math.abs(parsed - preset.inches) < 1e-6);
+    assert.ok(computeGuidedCalibration(preset.inches, BASE) !== null);
+  }
+});
+
+test('diagnoseGuidedStubInput: 区分空态、非法、≤12" 误填与合法读数', () => {
+  assert.equal(diagnoseGuidedStubInput('', null), 'empty');
+  assert.equal(diagnoseGuidedStubInput('   ', null), 'empty');
+  assert.equal(diagnoseGuidedStubInput('abc', null), 'invalid');
+  assert.equal(diagnoseGuidedStubInput('0', 0), 'invalid');
+  assert.equal(diagnoseGuidedStubInput('5', 5), 'too_short');
+  assert.equal(diagnoseGuidedStubInput('12', 12), 'too_short');
+  assert.equal(diagnoseGuidedStubInput('17 1/4', 17.25), 'valid');
 });

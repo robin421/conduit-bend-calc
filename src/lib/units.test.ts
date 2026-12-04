@@ -7,6 +7,7 @@ import {
   formatLength,
   formatMeasurement,
   formatMetric,
+  formatTotalInchesHint,
   inchesToMm,
   mmToInches,
   parseLength,
@@ -116,4 +117,15 @@ test('convertLengthInputText: inch ↔ metric 物理长度换算', () => {
   assert.equal(convertLengthInputText('', 'fractional', 'metric'), '');
   assert.equal(convertLengthInputText('6"', 'fractional', 'fractional'), '6"');
   assert.equal(formatInputValueForUnit(12, 'metric'), '305');
+});
+
+test('formatTotalInchesHint: 仅英制分数 >= 12" 显示纯英寸对照，避免 1\' 误读', () => {
+  assert.equal(formatTotalInchesHint(12, 'fractional'), '= 12"');
+  assert.equal(formatTotalInchesHint(25.5, 'fractional'), '= 25-1/2"');
+  assert.equal(formatTotalInchesHint(37.5, 'fractional'), '= 37-1/2"');
+  assert.equal(formatTotalInchesHint(11.5, 'fractional'), null);
+  assert.equal(formatTotalInchesHint(6, 'fractional'), null);
+  assert.equal(formatTotalInchesHint(12, 'decimal'), null);
+  assert.equal(formatTotalInchesHint(12, 'metric'), null);
+  assert.equal(formatTotalInchesHint(Number.NaN, 'fractional'), null);
 });

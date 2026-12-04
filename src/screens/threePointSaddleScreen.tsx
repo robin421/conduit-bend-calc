@@ -7,7 +7,7 @@ import { calculateThreePointSaddle } from '../calculators/saddle/saddle';
 import {
   threePointSaddleWarnings,
 } from '../calculators/warnings/warnings';
-import { resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
+import { isHookDatum, resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
 import BenderRow from '../components/benderRow';
 import BenderStatusBanner from '../components/benderStatusBanner';
 import BigButton from '../components/bigButton';
@@ -43,7 +43,7 @@ import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { buildThreePointSaddleCopyText } from '../lib/copyResult';
 import { useScreenMemory } from '../lib/screenMemory';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement, type UnitSystem } from '../lib/units';
+import { formatLength, formatMeasurement, formatTotalInchesHint, type UnitSystem } from '../lib/units';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -285,6 +285,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
           label: t('saddle3.bendSpacing'),
           value: spacingMeasurement?.value,
           unit: spacingMeasurement?.unit,
+          subvalue: calibratedSpacing !== null ? formatTotalInchesHint(calibratedSpacing, unit) ?? undefined : undefined,
         }}
         rows={[
           {
@@ -309,7 +310,20 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
       />
 
       {diagramInput ? (
-        <BendGuide input={diagramInput} />
+        <BendGuide
+          input={diagramInput}
+          summary={
+            feasibility?.status !== 'impossible' && result !== null && calibratedSpacing !== null
+              ? t('saddle3.guideSummary', {
+                  shrink: formatLength(result.shrinkInches ?? 0, unit),
+                  centerAngle: angle,
+                  sideAngle: angle / 2,
+                  spacing: formatLength(calibratedSpacing, unit),
+                  datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
+                })
+              : undefined
+          }
+        />
       ) : null}
 
       {result ? (

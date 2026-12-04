@@ -32,6 +32,8 @@ export interface HistoryParams {
   /** v1.1 Kicked 90°：kick 角 / 直段输入 */
   kickText?: string;
   lengthText?: string;
+  /** Offset 可选：从管端到障碍物的距离（用于直接给出卷尺 M1/M2 绝对位置） */
+  obstacleDistanceText?: string;
 }
 
 export interface HistoryEntry {

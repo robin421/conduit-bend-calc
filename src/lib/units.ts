@@ -5,7 +5,12 @@
  * 纯 TypeScript，无任何运行时导入，可被 node --test 直接 import。
  */
 
-import { formatDecimalInches, formatImperial, parseImperial } from './imperial.ts';
+import {
+  formatDecimalInches,
+  formatImperial,
+  formatTotalInches,
+  parseImperial,
+} from './imperial.ts';
 
 export type UnitSystem = 'fractional' | 'decimal' | 'metric';
 
@@ -128,6 +133,22 @@ export function formatMeasurement(inches: number, unit: UnitSystem): Measurement
     return { value: formatDecimalInches(inches), unit: '"' };
   }
   return { value: formatImperial(inches), unit: '' };
+}
+
+/**
+ * 英制分数模式下当长度 ≥ 12" 时返回纯英寸对照（如 `12"`、`25-1/2"`、`37-1/2"`），
+ * 方便现场卷尺直接读总英寸，避免把 `1'` 误读成 1 英寸。
+ * 小于 12"、小数英寸或公制模式返回 null。
+ */
+export function formatTotalInchesHint(inches: number, unit: UnitSystem): string | null {
+  if (unit !== 'fractional' || !Number.isFinite(inches)) {
+    return null;
+  }
+  if (Math.abs(inches) < 12) {
+    return null;
+  }
+  const text = formatTotalInches(inches);
+  return text ? `= ${text}` : null;
 }
 
 /**

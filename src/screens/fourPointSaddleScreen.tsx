@@ -7,7 +7,7 @@ import { calculateFourPointSaddle } from '../calculators/saddle/saddle';
 import {
   fourPointSaddleWarnings,
 } from '../calculators/warnings/warnings';
-import { resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
+import { isHookDatum, resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
 import BenderRow from '../components/benderRow';
 import BenderStatusBanner from '../components/benderStatusBanner';
 import BigButton from '../components/bigButton';
@@ -43,7 +43,7 @@ import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { buildSaddleCopyText } from '../lib/copyResult';
 import { useScreenMemory } from '../lib/screenMemory';
 import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement, type UnitSystem } from '../lib/units';
+import { formatLength, formatMeasurement, formatTotalInchesHint, type UnitSystem } from '../lib/units';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -317,9 +317,15 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
           label: t('saddle4.bendSpacing'),
           value: spacingMeasurement?.value,
           unit: spacingMeasurement?.unit,
+          subvalue: calibratedSpacing !== null ? formatTotalInchesHint(calibratedSpacing, unit) ?? undefined : undefined,
         }}
         rows={[
-          { label: t('saddle4.totalSpan'), value: spanMeasurement?.value, unit: spanMeasurement?.unit },
+          {
+            label: t('saddle4.totalSpan'),
+            value: spanMeasurement?.value,
+            unit: spanMeasurement?.unit,
+            subvalue: result ? formatTotalInchesHint(result.spanInches, unit) ?? undefined : undefined,
+          },
           { label: t('saddle4.totalShrink'), value: totalShrinkMeasurement?.value, unit: totalShrinkMeasurement?.unit },
           { label: t('table.multiplier'), value: result ? `× ${result.multiplier.toFixed(1)}` : undefined },
         ]}
@@ -338,7 +344,17 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
       />
 
       {diagramInput ? (
-        <BendGuide input={diagramInput} />
+        <BendGuide
+          input={diagramInput}
+          summary={
+            feasibility?.status !== 'impossible' && result !== null
+              ? t('saddle4.guideSummary', {
+                  datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
+                  angle,
+                })
+              : undefined
+          }
+        />
       ) : null}
 
       {result ? (
