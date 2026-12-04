@@ -836,9 +836,13 @@ function QuickCheckWizard({
               onChangeText={setMeasuredText}
               onParsedChange={setMeasuredInches}
               unit={unit}
-              placeholder={t('calibration.full.placeholderExample', {
-                value: exampleLabel,
-              })}
+              placeholder={
+                unit === 'fractional'
+                  ? String(Math.floor(expectedStub))
+                  : t('calibration.full.placeholderExample', {
+                      value: exampleLabel,
+                    })
+              }
             />
             <Text
               style={{

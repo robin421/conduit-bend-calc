@@ -366,9 +366,13 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           value={l0Text}
           onChangeText={setL0Text}
           onParsedChange={setL0}
-          placeholder={t('calibration.full.placeholderExample', {
-            value: defaultScrapLabel(unit),
-          })}
+          placeholder={
+            unit === 'fractional'
+              ? String(DEFAULT_SCRAP_LENGTH)
+              : t('calibration.full.placeholderExample', {
+                  value: defaultScrapLabel(unit),
+                })
+          }
           unit={unit}
         />
         <ImperialInput
@@ -376,9 +380,13 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           value={legAText}
           onChangeText={setLegAText}
           onParsedChange={setLegA}
-          placeholder={t('calibration.full.placeholderExample', {
-            value: formatLength(13, unit),
-          })}
+          placeholder={
+            unit === 'fractional'
+              ? '13'
+              : t('calibration.full.placeholderExample', {
+                  value: formatLength(13, unit),
+                })
+          }
           unit={unit}
         />
         <ImperialInput
@@ -386,9 +394,13 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           value={legBText}
           onChangeText={setLegBText}
           onParsedChange={setLegB}
-          placeholder={t('calibration.full.placeholderExample', {
-            value: formatLength(12.5, unit),
-          })}
+          placeholder={
+            unit === 'fractional'
+              ? '12'
+              : t('calibration.full.placeholderExample', {
+                  value: formatLength(12.5, unit),
+                })
+          }
           unit={unit}
         />
         <InfoRow
@@ -429,9 +441,13 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           value={targetText}
           onChangeText={setTargetText}
           onParsedChange={setTarget}
-          placeholder={t('calibration.full.placeholderExample', {
-            value: formatLength(12, unit),
-          })}
+          placeholder={
+            unit === 'fractional'
+              ? '12'
+              : t('calibration.full.placeholderExample', {
+                  value: formatLength(12, unit),
+                })
+          }
           unit={unit}
         />
         <ImperialInput
@@ -439,9 +455,13 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           value={actualText}
           onChangeText={setActualText}
           onParsedChange={setActual}
-          placeholder={t('calibration.full.placeholderExample', {
-            value: formatLength(12.5, unit),
-          })}
+          placeholder={
+            unit === 'fractional'
+              ? '12'
+              : t('calibration.full.placeholderExample', {
+                  value: formatLength(12.5, unit),
+                })
+          }
           unit={unit}
         />
         <InfoRow
