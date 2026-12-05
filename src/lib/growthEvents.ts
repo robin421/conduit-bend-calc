@@ -9,13 +9,19 @@ export type GrowthEvent =
   | 'history_saved' | 'history_exported' | 'history_reused' | 'bender_calibrated' | 'result_copied'
   | 'feedback_opened' | 'feedback_submitted' | 'feedback_submit_failed'
   | 'cross_promo_tapped'
-  | 'home_starter_tapped';
+  | 'home_starter_tapped'
+  | 'bend_tab_switched' | 'bend_tab_order_changed'
+  | 'bender_sheet_opened' | 'bender_changed'
+  | 'fraction_keypad_used' | 'diagram_expanded' | 'feasibility_badge_tapped'
+  | 'bottom_tab_switched';
 export interface GrowthEventParams {
   source?: string;
   outcome?: string;
   scene?: string;
   action?: string;
   mode?: string;
+  from?: string;
+  to?: string;
   delta_bucket?: string;
   has_personal_data?: boolean;
   has_hidden_history?: boolean;

@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { useI18n } from '../i18n';
+import {
+  parseLength,
+  sanitizeInputForUnit,
+  type UnitSystem,
+} from '../lib/units';
+import { useTheme } from '../theme';
+import { stepMeasurementText } from './fractionKeypadHelpers';
+import FractionKeypadSheet from './fractionKeypadSheet';
+
+interface FractionFieldProps {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  onParsedChange?: (inches: number | null) => void;
+  unit: UnitSystem;
+  placeholder?: string;
+  /** 角度输入模式（如 Kicked 90° 的 kick 角 1–89°） */
+  angleMode?: boolean;
+  /** 右侧单位提示角标，默认按 unit 自动显示 INCHES / MM / DEG */
+  unitHint?: string;
+  /** 所属计算器标识，透传给分数键盘用于会话结束汇总埋点 */
+  toolName?: string;
+}
+
+/**
+ * 单框高效率工地数值输入组件（彻底告别 3 框分数地狱）：
+ * - Native 端：点数值框弹自定义 1/16" 分数键盘底盘（不弹系统键盘遮挡图解）；
+ * - Web 端：保留单框实体键盘直输 + 右侧 `−` / `+` 步进微调；
+ * - 所有非法输入仅红框提示，永不抛异常。
+ */
+export default function FractionField({
+  label,
+  value,
+  onChangeText,
+  onParsedChange,
+  unit,
+  placeholder,
+  angleMode = false,
+  unitHint,
+  toolName,
+}: FractionFieldProps) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const [keypadOpen, setKeypadOpen] = useState(false);
+
+  // 单位切换时自动清理不匹配的旧单位符号
+  const prevUnitRef = useRef(unit);
+  useEffect(() => {
+    if (angleMode) return;
+    if (prevUnitRef.current !== unit) {
+      prevUnitRef.current = unit;
+      const sanitized = sanitizeInputForUnit(value, unit);
+      if (sanitized !== value) {
+        onChangeText(sanitized);
+      }
+    }
+  }, [angleMode, onChangeText, unit, value]);
+
+  const parsed = useMemo(() => {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (angleMode) {
+      const n = Number(trimmed.replace(/°$/, ''));
+      return Number.isFinite(n) && n > 0 && n < 90 ? n : null;
+    }
+    const inches = parseLength(trimmed, unit);
+    return inches !== null && Number.isFinite(inches) && inches > 0 ? inches : null;
+  }, [angleMode, unit, value]);
+
+  const isError = value.trim() !== '' && parsed === null;
+
+  useEffect(() => {
+    onParsedChange?.(parsed);
+  }, [onParsedChange, parsed]);
+
+  const resolvedUnitHint =
+    unitHint ??
+    (angleMode
+      ? t('workbench.unitsHintDeg')
+      : unit === 'metric'
+        ? t('workbench.unitsHintMm')
+        : t('workbench.unitsHintInches'));
+
+  const unitSuffix = angleMode ? '°' : unit === 'metric' ? 'mm' : 'in';
+
+  const handleStep = (dir: -1 | 1) => {
+    if (angleMode) {
+      const cur = Number(value.trim().replace(/°$/, '')) || 0;
+      const next = Math.max(5, Math.min(85, cur + dir * 5));
+      onChangeText(String(next));
+      return;
+    }
+    onChangeText(stepMeasurementText(value, unit, dir));
+  };
+
+  const c = theme.colors;
+  const borderColor = isError
+    ? c.error
+    : keypadOpen
+      ? c.accent
+      : c.chipBorder;
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.labelRow}>
+        <Text numberOfLines={1} style={[styles.label, { color: c.textPrimary }]}>
+          {label}
+        </Text>
+        <Text style={[styles.unitHint, { color: c.textSecondary }]}>
+          {resolvedUnitHint}
+        </Text>
+      </View>
+
+      <View style={styles.inputRow}>
+        {Platform.OS === 'web' ? (
+          <View
+            style={[
+              styles.fieldBox,
+              {
+                backgroundColor: c.card,
+                borderColor,
+                borderWidth: isError || keypadOpen ? 1.5 : 1,
+              },
+            ]}
+          >
+            <TextInput
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={placeholder ?? t('workbench.tapToEnter')}
+              placeholderTextColor={c.textSecondary}
+              keyboardType={angleMode || unit === 'decimal' ? 'decimal-pad' : 'default'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel={label}
+              style={[styles.webInput, { color: c.textPrimary }]}
+            />
+            <Text style={[styles.suffix, { color: c.textSecondary }]}>{unitSuffix}</Text>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${value || placeholder || ''}`}
+            onPress={() => setKeypadOpen(true)}
+            style={({ pressed }) => [
+              styles.fieldBox,
+              {
+                backgroundColor: c.card,
+                borderColor,
+                borderWidth: isError || keypadOpen ? 1.5 : 1,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.valueText,
+                { color: value.trim() ? c.textPrimary : c.textSecondary },
+              ]}
+            >
+              {value.trim() || placeholder || t('workbench.tapToEnter')}
+            </Text>
+            <Text style={[styles.suffix, { color: c.textSecondary }]}>{unitSuffix}</Text>
+          </Pressable>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} decrease`}
+          onPress={() => handleStep(-1)}
+          style={({ pressed }) => [
+            styles.stepBtn,
+            {
+              backgroundColor: pressed ? c.surfaceElevated : c.chipBackground,
+              borderColor: c.chipBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.stepText, { color: c.textPrimary }]}>−</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} increase`}
+          onPress={() => handleStep(1)}
+          style={({ pressed }) => [
+            styles.stepBtn,
+            {
+              backgroundColor: pressed ? c.surfaceElevated : c.chipBackground,
+              borderColor: c.chipBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.stepText, { color: c.textPrimary }]}>+</Text>
+        </Pressable>
+      </View>
+
+      {isError ? (
+        <Text style={{ color: c.error, fontSize: 11.5, marginTop: 3 }}>
+          {angleMode
+            ? t('kicked90.kickAngleError')
+            : unit === 'metric'
+              ? t('input.invalidMetric')
+              : t('input.invalidImperial')}
+        </Text>
+      ) : null}
+
+      {Platform.OS !== 'web' ? (
+        <FractionKeypadSheet
+          visible={keypadOpen}
+          label={label}
+          value={value}
+          unit={unit}
+          angleMode={angleMode}
+          toolName={toolName}
+          onChangeText={onChangeText}
+          onClose={() => setKeypadOpen(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    width: '100%',
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  unitHint: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  fieldBox: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  valueText: {
+    fontSize: 19,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  webInput: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 6,
+    minWidth: 0,
+  },
+  suffix: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  stepBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: {
+    fontSize: 20,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+});

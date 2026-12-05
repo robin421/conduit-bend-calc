@@ -118,3 +118,18 @@
 ## 10. 应用身份与图标主题（T85）
 
 首页、工具页和抽屉页头统一使用真实应用图标 + Conduit Bend Calc，不显示 WattFlow 字标或闪电替代图形。浅/深主题均以现有图标的深蓝/黄色为基础；底部选中导航、输入焦点、按钮和结果区同步使用主题令牌。产品名和原有路由保持不变。
+
+## 11. v2.0 工地单屏工作台与高频/低频重组（Stitch 方案 A + C）
+
+- **4 Tab 信息架构（Native）**：`Bend`（冷启动直达上次使用的弯管工作台，默认 Offset）/ `Reference`（顶部收拢 3 个 NEC 电气计算器，下方为角度倍数与 Take-up 速查表）/ `History`（历史记录与一键复算）/ `Settings`（集中收容 Units、Language、My Bender & Calibration、Pro、Rating、Feedback、Trade Tools）。Web 端首页继续保留 `CalcHome` 与 SEO 着陆页结构。
+- **顶部工作台控制栏**：48pt 品牌栏右侧常驻单行全局弯管器胶囊（如 `Ideal 3/4" EMT ▾`），点击弹 `Active Bender Setup` Bottom Sheet，2 步切换管材（EMT / Rigid）、管径（1/2"–2"）与预设/已校准型号；下方 36pt 横向快切条一键切换 6 大弯形，彻底移除各页内叠床架屋的 Units / Conduit Material / BenderRow 与底部 56pt 校准推广条。
+- **单屏三段式布局（390×844 一屏闭环）**：
+  1. **顶部遥测读数卡（FieldTelemetryCard）**：深蓝（方案 A 亮色 `#0E2038`）/ 炭蓝（方案 C 暗色 `#131D2A`）高对比仪表，主数字单行不折行（`adjustsFontSizeToFit`），内嵌 `Feasible / Tight / Impossible` 状态徽章（点击看可行性详情）、一键复制与 `1/16"` 微型卷尺直读条；
+  2. **中央常驻双视图 CAD 图解（BendGuide + BendDiagram）**：默认常驻展开，上层为带障碍物与双壁管体的成品工程图，下层为 `0"` 管口直管打点下尺条（含 `SHOE UP / ROTATE 180° / ARROW / HOOK / NOTCH` 朝向符号），支持右上角全屏放大查看分步说明；
+  3. **底部拇指输入区**：单框数值显示（告别 3 框分数输入）+ `−` / `+` 步进微调；Native 点击数值框弹内置大按键数字 & `1/16"` 分数键盘底盘（不弹系统键盘遮挡图解）；6 角度压为单行 44pt 预警条，预计算每个角度可行性并标示琥珀/红点。
+
+## 12. v2.1 顶部 Tab 使用引导排序、底栏精修动效与图标升级
+
+- **顶部弯形 Tab 可排序与智能引导（不破坏肌肉记忆）**：`BendWorkbenchHeader` 按 `bendTabOrderStore` 动态渲染 6 弯形顺序，末尾提供 `⇅` 排序图标且任意胶囊支持长按直达 `BendTabOrderSheet`（同步在 Settings 页提供入口），支持 `↑` / `↓` / 置顶 / 一键按使用频次重排 / 恢复默认。仅当排在第 4–6 位的弯形真实有效计算 ≥ 3 次且跃居前排高频时，才在顶条下方展示 36pt 单行轻提示引导前移（点 `×` 冷却 14 天，最多提醒 2 次，永不静默跳动）。
+- **底部导航栏选中态与克制功能微动效（方案 A）**：采用自研 `AnimatedTabBar`（零新增依赖，纯 RN `Animated` GPU `useNativeDriver: true`），保持 64pt 紧凑高度 0 挤压首屏；顶部 30×3pt 精密滑块随 Tab 切换弹性平移（~200ms 弹簧反馈），选中项展示克制柔光胶囊（亮色深蓝 9% / 深色安全黄 15%）、图标微抬起并加粗轻填充、按压 0.92 弹性回弹。属于服务空间定位的克制功能性微动效，零循环装饰动画，且自动遵循系统 Reduce Motion 无障碍设置降级为瞬时切换。
+- **应用图标精修（方案 1 — CAD 双壁导管 + 30° 量角弧）**：严格沿用 `brandPalette` 深海蓝 `#0F2B46` + 安全黄 `#F4C317`，通过 `scripts/generate-app-icons.py`（纯矢量 `rsvg-convert` + `magick`）统一产出完整版 `assets/icon.png`（1024×1024）与纯透明底前景 `assets/adaptive-icon.png` / `splash-icon.png` 及全套 5 密度 Android `mipmap-*/ic_launcher*.webp`；前景主体严格收束在中心 60% Android 安全圆内，圆形/方圆桌面蒙版零裁切。

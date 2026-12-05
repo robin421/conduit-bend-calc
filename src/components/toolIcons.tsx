@@ -4,6 +4,8 @@ import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 export interface IconProps {
   size?: number;
   color?: string;
+  /** 选中/活跃态：适当加粗线宽并带柔和内填充，提升底栏主次层次。 */
+  active?: boolean;
 }
 
 const DEFAULT_SIZE = 20;
@@ -58,24 +60,38 @@ export function CalculateIcon({ size = 22, color = DEFAULT_COLOR }: IconProps) {
 }
 
 /** 速查表 / 表格尺规图标 */
-export function ReferenceIcon({ size = 22, color = DEFAULT_COLOR }: IconProps) {
+export function ReferenceIcon({ size = 22, color = DEFAULT_COLOR, active = false }: IconProps) {
+  const sw = active ? 2.15 : STROKE_PROPS.strokeWidth;
   return (
     <WireframeSvg size={size}>
-      <Rect x="3" y="4" width="18" height="16" rx="2" stroke={color} {...STROKE_PROPS} />
-      <Line x1="3" y1="9.5" x2="21" y2="9.5" stroke={color} {...STROKE_PROPS} />
-      <Line x1="9.5" y1="9.5" x2="9.5" y2="20" stroke={color} {...STROKE_PROPS} />
-      <Line x1="3" y1="14.75" x2="21" y2="14.75" stroke={color} {...STROKE_PROPS} />
+      <Rect
+        x="3"
+        y="4"
+        width="18"
+        height="16"
+        rx="2"
+        stroke={color}
+        {...STROKE_PROPS}
+        strokeWidth={sw}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.14 : 0}
+      />
+      <Line x1="3" y1="9.5" x2="21" y2="9.5" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Line x1="9.5" y1="9.5" x2="9.5" y2="20" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Line x1="3" y1="14.75" x2="21" y2="14.75" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
     </WireframeSvg>
   );
 }
 
 /** 历史 / 时钟回溯图标 */
-export function HistoryIcon({ size = 22, color = DEFAULT_COLOR }: IconProps) {
+export function HistoryIcon({ size = 22, color = DEFAULT_COLOR, active = false }: IconProps) {
+  const sw = active ? 2.15 : STROKE_PROPS.strokeWidth;
   return (
     <WireframeSvg size={size}>
-      <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.01L3.5 8.5" stroke={color} {...STROKE_PROPS} />
-      <Polyline points="3.5 4 3.5 8.5 8 8.5" stroke={color} {...STROKE_PROPS} />
-      <Polyline points="12 7.5 12 12 15 13.75" stroke={color} {...STROKE_PROPS} />
+      {active ? <Circle cx="12" cy="12" r="8.5" fill={color} fillOpacity={0.12} /> : null}
+      <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.01L3.5 8.5" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Polyline points="3.5 4 3.5 8.5 8 8.5" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Polyline points="12 7.5 12 12 15 13.75" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
     </WireframeSvg>
   );
 }
@@ -223,6 +239,160 @@ export function MenuIcon({ size = 20, color = '#FFFFFF' }: IconProps) {
       <Line x1="4" y1="7" x2="20" y2="7" stroke={color} {...STROKE_PROPS} />
       <Line x1="4" y1="12" x2="20" y2="12" stroke={color} {...STROKE_PROPS} />
       <Line x1="4" y1="17" x2="20" y2="17" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 弯管工作台底栏图标（标尺） */
+export function BendRulerIcon({ size = 22, color = DEFAULT_COLOR, active = false }: IconProps) {
+  const sw = active ? 2.15 : STROKE_PROPS.strokeWidth;
+  return (
+    <WireframeSvg size={size}>
+      <Rect
+        x="3"
+        y="6.5"
+        width="18"
+        height="11"
+        rx="2"
+        stroke={color}
+        {...STROKE_PROPS}
+        strokeWidth={sw}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.15 : 0}
+      />
+      <Line x1="7.5" y1="6.5" x2="7.5" y2="11" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Line x1="12" y1="6.5" x2="12" y2="12.5" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+      <Line x1="16.5" y1="6.5" x2="16.5" y2="11" stroke={color} {...STROKE_PROPS} strokeWidth={sw} />
+    </WireframeSvg>
+  );
+}
+
+/** 设置齿轮图标 */
+export function SettingsIcon({ size = 22, color = DEFAULT_COLOR, active = false }: IconProps) {
+  const sw = active ? 2.1 : STROKE_PROPS.strokeWidth;
+  return (
+    <WireframeSvg size={size}>
+      <Circle
+        cx="12"
+        cy="12"
+        r="3"
+        stroke={color}
+        {...STROKE_PROPS}
+        strokeWidth={sw}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.22 : 0}
+      />
+      <Path
+        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+        stroke={color}
+        {...STROKE_PROPS}
+        strokeWidth={sw}
+      />
+    </WireframeSvg>
+  );
+}
+
+/** 扳手图标（用于顶栏弯管器胶囊） */
+export function WrenchIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Path
+        d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5 5 0 0 1-6.9 6.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a5 5 0 0 1 6.9-6.9l-3.1 3.1Z"
+        stroke={color}
+        {...STROKE_PROPS}
+      />
+    </WireframeSvg>
+  );
+}
+
+/** 下拉细线箭头 */
+export function ChevronDownIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="6 9 12 15 18 9" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 勾选图标 */
+export function CheckIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="5 12.5 10 17.5 19.5 7.5" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 关闭 X 图标 */
+export function CloseIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Line x1="6" y1="6" x2="18" y2="18" stroke={color} {...STROKE_PROPS} />
+      <Line x1="18" y1="6" x2="6" y2="18" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 放大全屏预览图标 */
+export function ExpandIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="15 4 20 4 20 9" stroke={color} {...STROKE_PROPS} />
+      <Polyline points="9 20 4 20 4 15" stroke={color} {...STROKE_PROPS} />
+      <Line x1="20" y1="4" x2="14" y2="10" stroke={color} {...STROKE_PROPS} />
+      <Line x1="4" y1="20" x2="10" y2="14" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 退格删除图标 */
+export function BackspaceIcon({ size = 20, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12.5" y1="9.5" x2="17.5" y2="14.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="17.5" y1="9.5" x2="12.5" y2="14.5" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 排序双向图标（顶部 Tab 末尾排序入口） */
+export function ReorderIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="4 8 7 5 10 8" stroke={color} {...STROKE_PROPS} />
+      <Line x1="7" y1="5" x2="7" y2="19" stroke={color} {...STROKE_PROPS} />
+      <Polyline points="14 16 17 19 20 16" stroke={color} {...STROKE_PROPS} />
+      <Line x1="17" y1="5" x2="17" y2="19" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 上移箭头 */
+export function ArrowUpIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="6 14 12 8 18 14" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 下移箭头 */
+export function ArrowDownIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Polyline points="6 10 12 16 18 10" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 置顶图标 */
+export function PinTopIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Line x1="5" y1="5" x2="19" y2="5" stroke={color} {...STROKE_PROPS} />
+      <Polyline points="7 14 12 9 17 14" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="9" x2="12" y2="19" stroke={color} {...STROKE_PROPS} />
     </WireframeSvg>
   );
 }

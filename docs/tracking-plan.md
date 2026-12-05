@@ -20,9 +20,21 @@
 | `calculator_open` | 计算器屏挂载 | `tool_name`, `bend_type`, `platform` | Android + Web（1.12.5 起） |
 | `calculation_completed` | 结果签名变化，1000ms 防抖 | `tool_name`, `unit_system`, `unit_mode`, `platform` | 全部 |
 | `activation_completed` | 设备首次 `calculation_completed` | 同上 | 全部 |
-| `result_copied` | 点 Copy result | `tool_name` / `calculator` | 全部 |
+| `result_copied` | 点 Copy result | `tool_name`（已统一归一化为 `offset`/`stub`/`three_point_saddle`/`four_point_saddle`/`rolling_offset`/`kicked_90`） / `source` | 全部 |
 | `unit_system_changed` | 切换单位 | `from`, `to` | 全部 |
-| `home_starter_tapped` | 首页「Start here」示例 | `tool_name`, `unit_mode` | Android |
+| `home_starter_tapped` | 首页「Start here」示例（v2.0 起 Native 直达工作台，仅 Web 触发） | `tool_name`, `unit_mode` | Web only (v2.0+) |
+
+### 1.5 v2.0 / v2.1 工作台与个性化交互
+| 事件 | 触发 | 关键属性 | 平台 |
+|---|---|---|---|
+| `bend_tab_switched` | 点击顶部弯形快切条切换弯形 | `from`, `to`, `source='top_strip'`, `action='pos_0..pos_5'` | Android / Mobile |
+| `bend_tab_order_changed` | 智能排序引导曝光/采纳/关闭、手动调序、按频次一键排序、恢复默认 | `action` (`prompt_shown`/`prompt_accepted`/`prompt_dismissed`/`manual_move`/`pin_first`/`auto_sort`/`reset_default`), `source` (`strip_banner`/`strip_button`/`strip_long_press`/`settings`), `tool_name` | 全部 |
+| `bender_sheet_opened` | 打开全局弯管器设置底盘 | `source` (`workbench_header`/`settings`) | 全部 |
+| `bender_changed` | 切换弯管器预设、已校准档案、自定义档案或 Stub 快捷管径 | `source` (`workbench_sheet`/`settings_sheet`/`stub_quick`), `mode` (`EMT`/`Rigid`), `action` (`preset`/`calibrated`/`custom`) | 全部 |
+| `fraction_keypad_used` | 关闭内置 1/16" 分数键盘且发生过有效编辑（单次会话聚合 1 条，绝不每键上报） | `tool_name`, `unit_mode`, `action` (`digits_only`/`with_fraction`/`with_16ths`/`with_nudge`) | Android / iOS |
+| `diagram_expanded` | 点击常驻双视图 CAD 图解右上角放大全屏按钮 | `tool_name`, `bend_type` | 全部 |
+| `feasibility_badge_tapped` | 点击遥测卡 `Feasible`/`Tight`/`Impossible` 状态徽章打开详情 | `tool_name`, `outcome` | 全部 |
+| `bottom_tab_switched` | 底部 4 个主 Tab 之间切换 | `from`, `to` (`Bend`/`Reference`/`History`/`Settings`) | Android / Mobile |
 
 ### 2. 复用
 | 事件 | 触发 | 关键属性 |
@@ -70,7 +82,7 @@
 安装归因：App 端没有读取 Install Referrer，需要用 Play Console「获取 → 来源」按 `utm_campaign` 查看。
 
 ### 6. 其它
-`review_request_*`, `feedback_*`, `cross_promo_tapped`（Billin 卡，已冻结，30 天后按点击数据决定是否移除）, `language_changed`。
+`review_request_*`（v2.1 起 Native 空闲触发 `source` 新增 `workbench_switch` / `tab_idle` / `copy_result`，且弹窗打开时自动阻塞不打扰）、`review_store_open`（`source` 支持 `home` / `reference` / `settings`）、`feedback_*`、`cross_promo_tapped`（`source` 支持 `home` / `reference` / `settings`）、`language_changed`。
 
 ## User properties
 `is_pro`, `unit_system`, `app_lang`（白名单 `ALLOWED_USER_PROPERTY_KEYS`）。`app_version` 和 `platform` 随每个事件上报。

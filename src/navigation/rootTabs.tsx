@@ -5,7 +5,7 @@ import {
   type NavigationProp,
   type NavigatorScreenParams,
 } from '@react-navigation/native';
-import { useState, type ComponentType } from 'react';
+import { useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -14,29 +14,28 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import AnimatedTabBar from '../components/animatedTabBar';
 import AppBrandBar from '../components/appBrandBar';
-import {
-  CalculateIcon,
-  HistoryIcon,
-  ReferenceIcon,
-  type IconProps,
-} from '../components/toolIcons';
 import { useI18n, type TranslationKey } from '../i18n';
+import { trackGrowthEvent } from '../lib/growth';
+import { scheduleWorkbenchReviewCheck } from '../lib/inAppReview';
+import { getCachedLastBendRoute } from '../lib/lastBendStore';
 import HistoryScreen from '../screens/historyScreen';
 import LookupScreen from '../screens/lookupScreen';
+import SettingsScreen from '../screens/settingsScreen';
 import { isMobileNavViewport, workspaceMaxWidth } from '../seo/calculatorNav';
-import { Theme, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import CalcStack from './calcStack';
 import type { CalcStackParamList } from './calcStack';
-import { handleCalcTabPress } from './calcTabReset';
+import { CALC_HOME_ROUTE, handleCalcTabPress } from './calcTabReset';
 import type { RootStackParamList } from './rootStackTypes';
 
 export type RootTabParamList = {
   CalcHome: NavigatorScreenParams<CalcStackParamList>;
   Lookup: undefined;
   History: undefined;
+  Settings: undefined;
 };
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -45,45 +44,23 @@ const DESKTOP_TAB_ITEMS: ReadonlyArray<{
   key: keyof RootTabParamList;
   labelKey: TranslationKey;
 }> = [
-  { key: 'CalcHome', labelKey: 'tabs.calculate' },
+  { key: 'CalcHome', labelKey: 'tabs.bend' },
   { key: 'Lookup', labelKey: 'tabs.reference' },
   { key: 'History', labelKey: 'tabs.history' },
+  { key: 'Settings', labelKey: 'tabs.settings' },
 ];
 
-function tabIcon(IconComponent: ComponentType<IconProps>, theme: Theme) {
-  return function TabIcon({ color, focused }: { color: string; focused: boolean }) {
-    if (Platform.OS === 'android') {
-      const pillBg = focused ? theme.colors.controlAccent : 'transparent';
-
-      return (
-        <View
-          style={{
-            width: 64,
-            height: 32,
-            borderRadius: 16,
-            backgroundColor: pillBg,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 4,
-          }}
-        >
-          <IconComponent
-            size={20}
-            color={focused ? theme.colors.onControlAccent : color}
-          />
-        </View>
-      );
-    }
-
-    return <IconComponent size={22} color={color} />;
-  };
-}
+const TAB_ANALYTICS_NAME: Record<string, string> = {
+  CalcHome: 'Bend',
+  Lookup: 'Reference',
+  History: 'History',
+  Settings: 'Settings',
+};
 
 export default function RootTabs() {
   const theme = useTheme();
   const { t } = useI18n();
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const rootNavigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [activeTab, setActiveTab] = useState<keyof RootTabParamList>('CalcHome');
 
@@ -91,6 +68,18 @@ export default function RootTabs() {
   const mobileNav = isMobileNavViewport(width);
   const desktopWebNav = isWeb && !mobileNav;
   const maxWidth = workspaceMaxWidth(width);
+
+  const handleBottomTabSwitched = (fromRoute: string, toRoute: string) => {
+    if (fromRoute === toRoute) return;
+    trackGrowthEvent('bottom_tab_switched', {
+      from: TAB_ANALYTICS_NAME[fromRoute] ?? fromRoute,
+      to: TAB_ANALYTICS_NAME[toRoute] ?? toRoute,
+    });
+    if (toRoute !== 'CalcHome') {
+      // 用户完成弯管计算后切换到 Reference / History / Settings 属于理想空闲节点
+      scheduleWorkbenchReviewCheck('tab_idle', 450);
+    }
+  };
 
   const handleDesktopSelect = (tabKey: keyof RootTabParamList) => {
     setActiveTab(tabKey);
@@ -106,7 +95,16 @@ export default function RootTabs() {
 
   const tabNavigator = (
     <Tab.Navigator
-      tabBar={desktopWebNav ? () => null : undefined}
+      tabBar={
+        desktopWebNav
+          ? () => null
+          : (props) => (
+              <AnimatedTabBar
+                {...props}
+                onTabSwitched={handleBottomTabSwitched}
+              />
+            )
+      }
       screenListeners={{
         state: (event) => {
           const state = event.data?.state;
@@ -126,39 +124,8 @@ export default function RootTabs() {
           fontSize: 20,
           fontWeight: '600',
         },
-        tabBarActiveTintColor: theme.colors.accentText,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
         tabBarHideOnKeyboard: true,
-        tabBarStyle: desktopWebNav
-          ? { display: 'none' }
-          : {
-              backgroundColor: theme.colors.card,
-              borderTopColor: theme.colors.border,
-              height:
-                Platform.OS === 'android'
-                  ? 80
-                  : isWeb
-                    ? 66 + insets.bottom
-                    : 56,
-              paddingBottom:
-                Platform.OS === 'android'
-                  ? 12
-                  : Math.max(6, isWeb ? insets.bottom : 6),
-              paddingTop: Platform.OS === 'android' ? 10 : isWeb ? 4 : 6,
-            },
-        tabBarItemStyle: isWeb
-          ? { justifyContent: 'center', alignItems: 'center', paddingVertical: 2, height: 54 }
-          : undefined,
-        tabBarIconStyle: isWeb
-          ? { width: 22, height: 22, marginTop: 0, marginBottom: 2 }
-          : undefined,
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
-          letterSpacing: 0.3,
-          lineHeight: 14,
-          marginBottom: isWeb ? 2 : 0,
-        },
+        tabBarStyle: desktopWebNav ? { display: 'none' } : undefined,
         sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
@@ -166,15 +133,26 @@ export default function RootTabs() {
         name="CalcHome"
         component={CalcStack}
         options={({ route }) => ({
-          title: t('tabs.calculate'),
+          title: t('tabs.bend'),
           headerShown: false,
-          tabBarIcon: tabIcon(CalculateIcon, theme),
           ...(getFocusedRouteNameFromRoute(route) === 'Paywall'
             ? { tabBarStyle: { display: 'none' as const } }
             : {}),
         })}
         listeners={({ navigation }) => ({
-          tabPress: (event) => handleCalcTabPress(navigation, event),
+          tabPress: (event) => {
+            if (activeTab !== 'CalcHome') {
+              handleBottomTabSwitched(activeTab, 'CalcHome');
+            }
+            if (isWeb) {
+              handleCalcTabPress(navigation, event);
+            } else {
+              event.preventDefault();
+              navigation.navigate(CALC_HOME_ROUTE, {
+                screen: getCachedLastBendRoute(),
+              });
+            }
+          },
         })}
       />
       <Tab.Screen
@@ -183,7 +161,6 @@ export default function RootTabs() {
         options={{
           title: t('tabs.reference'),
           headerShown: !desktopWebNav,
-          tabBarIcon: tabIcon(ReferenceIcon, theme),
         }}
       />
       <Tab.Screen
@@ -192,7 +169,14 @@ export default function RootTabs() {
         options={{
           title: t('tabs.history'),
           headerShown: !desktopWebNav,
-          tabBarIcon: tabIcon(HistoryIcon, theme),
+        }}
+      />
+      <Tab.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          title: t('tabs.settings'),
+          headerShown: !desktopWebNav,
         }}
       />
     </Tab.Navigator>

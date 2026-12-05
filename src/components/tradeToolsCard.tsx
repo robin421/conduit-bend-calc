@@ -7,7 +7,7 @@ import { useTheme } from '../theme';
 import Card from './card';
 import { ChevronRightIcon } from './toolIcons';
 
-export default function TradeToolsCard({ source }: { source: 'home' | 'reference' }) {
+export default function TradeToolsCard({ source }: { source: 'home' | 'reference' | 'settings' }) {
   const theme = useTheme();
   const { t } = useI18n();
 

@@ -1,185 +1,167 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import {
+  threePointSaddleFeasibility,
+  type FeasibilityStatus,
+} from '../calculators/feasibility/feasibility';
+import {
+  isHookDatum,
+  resolveSpecKey,
+  specKey,
+} from '../calculators/geometry/benderSpecs';
 import { calculateThreePointSaddle } from '../calculators/saddle/saddle';
-import {
-  threePointSaddleWarnings,
-} from '../calculators/warnings/warnings';
-import { isHookDatum, resolveSpecKey, specKey } from '../calculators/geometry/benderSpecs';
-import BenderRow from '../components/benderRow';
-import BenderStatusBanner from '../components/benderStatusBanner';
-import BigButton from '../components/bigButton';
-import Card from '../components/card';
-import ConduitTypeToggle from '../components/conduitTypeToggle';
-import BendGuide from '../components/bendGuide';
+import { threePointSaddleWarnings } from '../calculators/warnings/warnings';
 import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
-import ExpectedActualFeedback from '../components/expectedActualFeedback';
-import FeasibilityPanel from '../components/feasibilityPanel';
-import ImperialInput from '../components/imperialInput';
-import QuickUnitToggle from '../components/quickUnitToggle';
-import ResultActions from '../components/resultActions';
-import ResultGroup from '../components/resultGroup';
+import AngleBar from '../components/angleBar';
+import BendGuide from '../components/bendGuide';
+import BendWorkbenchShell from '../components/bendWorkbenchShell';
+import Card from '../components/card';
+import FieldTelemetryCard from '../components/fieldTelemetryCard';
+import FractionField from '../components/fractionField';
 import WarningBar from '../components/warningBar';
-import WebCalcShell from '../components/webCalcShell';
-import { OffsetAngle, OFFSET_ANGLES } from '../constants';
-import { threePointSaddleFeasibility } from '../calculators/feasibility/feasibility';
+import { OFFSET_ANGLES, type OffsetAngle } from '../constants';
 import { useI18n } from '../i18n';
-import { useBenderSpec } from '../lib/benderSpecStore';
+import { useCalculatorAnalytics } from '../lib/analytics';
 import { useBenderProfiles } from '../lib/benderProfileStore';
-import { useProAccess } from '../lib/proStore';
-import {
-  applyCalibrationOffset,
-  findFirstSpecByConduitType,
-  matchesConduitType,
-} from '../lib/profile';
-import type { ConduitType } from '../lib/profile';
-import { useCustomSpecs } from '../lib/customSpecs';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
-import { trackEvent, useCalculatorAnalytics } from '../lib/analytics';
-import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
+import { useBenderSpec } from '../lib/benderSpecStore';
 import { buildThreePointSaddleCopyText } from '../lib/copyResult';
-import { useScreenMemory } from '../lib/screenMemory';
-import { useUnitSystem } from '../lib/unitStore';
-import { formatLength, formatMeasurement, formatTotalInchesHint, type UnitSystem } from '../lib/units';
+import { useCustomSpecs } from '../lib/customSpecs';
+import { useFirebaseCalculationCompleted } from '../lib/firebase';
+import { createHistoryId, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
+import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
+import { saveLastBendRoute } from '../lib/lastBendStore';
+import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
+import { applyCalibrationOffset } from '../lib/profile';
+import { useProAccess } from '../lib/proStore';
+import { useScreenMemory } from '../lib/screenMemory';
+import {
+  formatLength,
+  formatMeasurement,
+  formatTotalInchesHint,
+} from '../lib/units';
+import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<CalcStackParamList, 'ThreePointSaddle'>;
 
 const DEFAULT_ANGLE: OffsetAngle = 45;
-
-function formatFromCenter(value: number, unit: UnitSystem, centerLabel: string): string {
-  if (value === 0) {
-    return centerLabel;
-  }
-  const abs = formatLength(Math.abs(value), unit);
-  return value < 0 ? `${centerLabel} −${abs}` : `${centerLabel} +${abs}`;
-}
+const IMPERIAL_PRESETS = ['2', '3', '4', '6', '8'] as const;
+const METRIC_PRESETS = ['50', '75', '100', '150', '200'] as const;
 
 export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
+
   const [memory, setMemory] = useScreenMemory('threePointSaddle', {
-    heightText: '',
+    heightText: unit === 'metric' ? '100' : '4"',
     angle: DEFAULT_ANGLE,
   });
   const { heightText, angle } = memory;
   const [heightInches, setHeightInches] = useState<number | null>(null);
-  const { spec, setSpec, loaded: specLoaded } = useBenderSpec();
+  const [userTouched, setUserTouched] = useState<boolean>(
+    () => Boolean(route.params?.backfill),
+  );
+
+  const { spec, setSpec } = useBenderSpec();
   const { specs: customSpecs, ready: customSpecsReady } = useCustomSpecs();
   const { activeProfile } = useBenderProfiles();
   const { access } = useProAccess();
 
-  /** 材质跟随已保存的弯管器，约束本屏规格选择。 */
-  const [conduitType, setConduitType] = useState<ConduitType>(() => matchesConduitType(spec.conduit, 'Rigid') ? 'Rigid' : 'EMT');
-  const materialInitialized = useRef(false);
+  useEffect(() => {
+    if (focused) {
+      saveLastBendRoute('ThreePointSaddle');
+    }
+  }, [focused]);
 
   const setHeightText = useCallback(
-    (text: string) => setMemory((prev) => ({ ...prev, heightText: text })),
+    (text: string) => {
+      setUserTouched(true);
+      setMemory((prev) => ({ ...prev, heightText: text }));
+    },
     [setMemory],
   );
   const setAngle = useCallback(
-    (value: OffsetAngle) => setMemory((prev) => ({ ...prev, angle: value })),
+    (value: OffsetAngle) => {
+      setUserTouched(true);
+      setMemory((prev) => ({ ...prev, angle: value }));
+    },
     [setMemory],
   );
 
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
-  // 材质与当前全局规格不一致时，自动切到该材质的第一个预设规格。
-  useEffect(() => {
-    if (!focused) {
-      materialInitialized.current = false;
-      return;
-    }
-    if (!specLoaded) return;
-    if (!materialInitialized.current) {
-      materialInitialized.current = true;
-      setConduitType(matchesConduitType(spec.conduit, 'Rigid') ? 'Rigid' : 'EMT');
-      return;
-    }
-    if (matchesConduitType(spec.conduit, conduitType)) {
-      return;
-    }
-    const next = findFirstSpecByConduitType(conduitType);
-    if (next) {
-      setSpec(next);
-    }
-  }, [conduitType, spec, setSpec, specLoaded, focused]);
-
-  const handleConduitTypeChange = useCallback((next: ConduitType) => {
-    setConduitType(next);
-  }, []);
-
   useEffect(() => {
     if (!focused || !backfill || !customSpecsReady || appliedBackfill.current === backfill) {
       return;
     }
     appliedBackfill.current = backfill;
+    setUserTouched(true);
     noteReviewInteraction.reset();
     if (backfill.heightText !== undefined) {
-      setHeightText(backfill.heightText);
+      setMemory((prev) => ({ ...prev, heightText: backfill.heightText ?? prev.heightText }));
     }
     if (backfill.angle !== undefined) {
-      setAngle(backfill.angle);
+      setMemory((prev) => ({ ...prev, angle: backfill.angle ?? prev.angle }));
     }
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
-      if (resolved) {
-        setConduitType(matchesConduitType(resolved.conduit, 'Rigid') ? 'Rigid' : 'EMT');
-        setSpec(resolved);
-      }
+      if (resolved) setSpec(resolved);
     }
-  }, [backfill, customSpecs, customSpecsReady, focused]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
 
   const result = useMemo(() => {
-    if (heightInches === null) {
-      return null;
-    }
-    return calculateThreePointSaddle(
-      heightInches,
-      angle,
-      spec.centerlineRadius,
-    );
+    if (heightInches === null) return null;
+    return calculateThreePointSaddle(heightInches, angle, spec.centerlineRadius);
   }, [angle, heightInches, spec]);
 
-  const diagramInput = useMemo<DiagramInput | null>(() => {
-    if (!result || heightInches === null) {
-      return null;
-    }
-    return {
-      kind: 'saddle3',
-      unit,
-      height: heightInches,
-      sideSpacingDisplay: result.markSpacingInches,
-      thetaDeg: angle,
-    };
-  }, [result, heightInches, angle, unit]);
-
-  const warnings = useMemo(() => {
-    if (!result) {
-      return [];
-    }
-    return threePointSaddleWarnings(result.markSpacingInches, angle, spec);
-  }, [angle, result, spec]);
+  const calibratedSpacing =
+    result !== null ? applyCalibrationOffset(result.markSpacingInches, activeProfile) : null;
 
   const feasibility = useMemo(() => {
-    if (!result) {
-      return null;
-    }
+    if (!result) return null;
     return threePointSaddleFeasibility(result.markSpacingInches, angle, spec, unit);
   }, [angle, result, spec, unit]);
 
-  const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!result || heightInches === null) {
-      return null;
+  const feasibilityByAngle = useMemo(() => {
+    if (heightInches === null) return undefined;
+    const map: Partial<Record<OffsetAngle, FeasibilityStatus>> = {};
+    for (const a of OFFSET_ANGLES) {
+      const r = calculateThreePointSaddle(heightInches, a, spec.centerlineRadius);
+      if (r) {
+        map[a] = threePointSaddleFeasibility(r.markSpacingInches, a, spec, unit).status;
+      }
     }
+    return map;
+  }, [heightInches, spec, unit]);
+
+  const diagramInput = useMemo<DiagramInput | null>(() => {
+    if (!result || heightInches === null) return null;
+    return {
+      kind: 'saddle3',
+      unit,
+      datum: isHookDatum(spec) ? 'hook' : 'arrow',
+      height: heightInches,
+      sideSpacingDisplay: calibratedSpacing ?? result.markSpacingInches,
+      thetaDeg: angle,
+      shrinkDisplay: result.shrinkInches,
+    };
+  }, [result, heightInches, angle, unit, spec, calibratedSpacing]);
+
+  const warnings = useMemo(() => {
+    if (!result) return [];
+    return threePointSaddleWarnings(result.markSpacingInches, angle, spec);
+  }, [angle, result, spec]);
+
+  const historyEntry = useMemo<HistoryEntry | null>(() => {
+    if (!userTouched || !result || heightInches === null) return null;
     return {
       id: createHistoryId(),
       kind: 'threePointSaddle',
@@ -190,245 +172,202 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
       params: { heightText, angle, specKey: specKey(spec), unit },
       signature: `three-point-saddle|${heightInches}|${angle}|${specKey(spec)}|${unit}`,
     };
-  }, [angle, heightInches, heightText, result, spec, unit]);
+  }, [userTouched, angle, heightInches, heightText, result, spec, unit]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
-  const activeSignature = focused ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused);
+  const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
+  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
+  useWorkbenchTracking({
+    route: 'ThreePointSaddle',
+    focused,
+    specKeyValue: specKey(spec),
+    activeSignature,
+    onUserTouched: () => setUserTouched(true),
+    onReviewInteraction: noteReviewInteraction,
+  });
   useCalculatorAnalytics('saddle3', activeSignature, { unitSystem });
   useFirebaseCalculationCompleted('saddle3', activeSignature, { unitSystem, unitMode: unit });
 
-  const handleClear = useCallback(() => {
-    setMemory({ heightText: '', angle: DEFAULT_ANGLE });
-    setHeightInches(null);
-  }, [setMemory]);
-
-  const hint = result ? undefined : t('calc.enterValuesHint');
-
-  const calibratedSpacing =
-    result !== null ? applyCalibrationOffset(result.markSpacingInches, activeProfile) : null;
   const spacingMeasurement =
     calibratedSpacing !== null ? formatMeasurement(calibratedSpacing, unit) : undefined;
   const shrinkMeasurement =
     result && result.shrinkInches !== undefined
       ? formatMeasurement(result.shrinkInches, unit)
       : undefined;
-  const copyText = result && calibratedSpacing !== null
-    ? buildThreePointSaddleCopyText({
-        centerAngle: angle,
-        sideSpacing: calibratedSpacing,
-        span: result.spanInches,
-        shrink: result.shrinkInches ?? 0,
-        unit,
-      })
-    : null;
+  const copyText =
+    result && calibratedSpacing !== null
+      ? buildThreePointSaddleCopyText({
+          centerAngle: angle,
+          sideSpacing: calibratedSpacing,
+          span: result.spanInches,
+          shrink: result.shrinkInches ?? 0,
+          unit,
+        })
+      : null;
 
-  const leftColumn = (
-    <Card style={{ padding: theme.spacing.sm }}>
-      <QuickUnitToggle />
-      <View style={{ marginTop: theme.spacing.xs }}>
-        <BenderRow
-          spec={spec}
-          onPress={() =>
-            navigation.navigate('Bender', { conduitTypeFilter: conduitType })
-          }
-        />
-      </View>
-      <View style={{ marginTop: theme.spacing.sm }}>
-        <ConduitTypeToggle
-          value={conduitType}
-          onChange={(next) => { noteReviewInteraction(); handleConduitTypeChange(next); }}
-        />
-      </View>
-      <View style={{ marginTop: theme.spacing.sm }}>
-        <ImperialInput
-          label={t('calc.obstacleHeight')}
-          value={heightText}
-          onChangeText={(text) => { noteReviewInteraction(); setHeightText(text); }}
-          onParsedChange={setHeightInches}
-          unit={unit}
-          placeholder={unit === 'metric' ? t('placeholder.mm150') : t('placeholder.inch6')}
-        />
-      </View>
+  const sideAng = angle / 2;
+  const sideLabel = calibratedSpacing !== null ? formatLength(calibratedSpacing, unit) : '—';
+  const presets = unit === 'metric' ? METRIC_PRESETS : IMPERIAL_PRESETS;
+  const c = theme.colors;
 
-      <Text
-        style={{
-          color: theme.colors.textSecondary,
-          fontSize: theme.fontSize.secondary,
-          marginTop: theme.spacing.sm,
-          marginBottom: theme.spacing.sm,
+  const telemetry = (
+    <FieldTelemetryCard
+      heroLabel={t('workbench.sideSpacing')}
+      heroValue={spacingMeasurement?.value}
+      heroUnit={spacingMeasurement?.unit}
+      heroSubvalue={
+        calibratedSpacing !== null
+          ? formatTotalInchesHint(calibratedSpacing, unit) ?? undefined
+          : undefined
+      }
+      secondary={[
+        {
+          label: t('workbench.centerShrink'),
+          value: shrinkMeasurement?.value,
+          unit: shrinkMeasurement?.unit,
+          accent: true,
+        },
+        {
+          label: t('workbench.anglesShort'),
+          value: `${sideAng}°/${angle}°/${sideAng}°`,
+          accent: false,
+        },
+      ]}
+      feasibility={feasibility}
+      isPro={access === 'unlocked'}
+      unit={unit}
+      onUnlockProFeasibility={() =>
+        navigation.navigate('Paywall', {
+          triggerSource: 'three_point_saddle_feasibility',
+          intent: { kind: 'feasibility', screen: 'ThreePointSaddle' },
+        })
+      }
+      marksRow={
+        calibratedSpacing !== null
+          ? [
+              { tag: 'M1', value: `−${sideLabel}` },
+              { tag: 'M2', value: t('calc.center'), accent: true },
+              { tag: 'M3', value: `+${sideLabel}` },
+            ]
+          : []
+      }
+      rulerInches={calibratedSpacing}
+      copyText={copyText}
+      toolName="saddle3"
+      emptyHint={t('calc.enterValuesHint')}
+    />
+  );
+
+  const diagram = diagramInput ? (
+    <BendGuide
+      input={diagramInput}
+      height={208}
+      toolName="saddle3"
+      summary={
+        feasibility?.status !== 'impossible' && result !== null && calibratedSpacing !== null
+          ? t('saddle3.guideSummary', {
+              shrink: formatLength(result.shrinkInches ?? 0, unit),
+              centerAngle: angle,
+              sideAngle: sideAng,
+              spacing: formatLength(calibratedSpacing, unit),
+              datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
+            })
+          : undefined
+      }
+    />
+  ) : null;
+
+  const controls = (
+    <Card style={styles.controlCard}>
+      <FractionField
+        label={t('calc.obstacleHeight')}
+        value={heightText}
+        toolName="saddle3"
+        onChangeText={(text) => {
+          noteReviewInteraction();
+          setHeightText(text);
         }}
-      >
-        {t('calc.bendAngle')}
-      </Text>
-      <View style={styles.angleRow}>
-        {OFFSET_ANGLES.map((value) => (
-          <BigButton
-            key={value}
-            title={`${value}°`}
-            variant="option"
-            size="selection"
-            selected={angle === value}
-            onPress={() => { noteReviewInteraction(); setAngle(value); }}
-            style={styles.angleButton}
-          />
-        ))}
+        onParsedChange={setHeightInches}
+        unit={unit}
+        placeholder={unit === 'metric' ? t('placeholder.mm100') : t('placeholder.inch4')}
+      />
+
+      <View style={styles.presetRow}>
+        {presets.map((h) => {
+          const clean = heightText.trim().replace(/["\s]|mm$/g, '');
+          const isSelected = clean === h;
+          return (
+            <Pressable
+              key={h}
+              accessibilityRole="button"
+              onPress={() => {
+                noteReviewInteraction();
+                setHeightText(unit === 'metric' ? h : `${h}"`);
+              }}
+              style={[
+                styles.chip,
+                isSelected
+                  ? { backgroundColor: `${c.accent}2E`, borderColor: c.accent }
+                  : { backgroundColor: c.chipBackground, borderColor: c.chipBorder },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: c.textPrimary, fontWeight: isSelected ? '700' : '600' },
+                ]}
+              >
+                {unit === 'metric' ? `${h}mm` : `${h}"`}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
+
+      <AngleBar
+        value={angle}
+        onChange={(next) => {
+          noteReviewInteraction();
+          setAngle(next);
+        }}
+        feasibilityByAngle={feasibilityByAngle}
+      />
     </Card>
   );
 
-  const rightColumn = (
-    <>
-      <ResultGroup
-        hero={{
-          label: t('saddle3.bendSpacing'),
-          value: spacingMeasurement?.value,
-          unit: spacingMeasurement?.unit,
-          subvalue: calibratedSpacing !== null ? formatTotalInchesHint(calibratedSpacing, unit) ?? undefined : undefined,
-        }}
-        rows={[
-          {
-            label: t('saddle3.centerMarkShrink'),
-            value: shrinkMeasurement?.value,
-            unit: shrinkMeasurement?.unit,
-          },
-          { label: t('table.multiplier'), value: result ? `× ${result.multiplier.toFixed(1)}` : undefined },
-        ]}
-        hint={hint}
-      />
-
-      <WarningBar warnings={warnings} />
-
-      <FeasibilityPanel
-        result={feasibility}
-        isPro={access === 'unlocked'}
-        unit={unit}
-        onCheckFeasibility={() =>
-          navigation.navigate('Paywall', { triggerSource: 'three_point_saddle_feasibility', intent: { kind: 'feasibility', screen: 'ThreePointSaddle' } })
-        }
-      />
-
-      {diagramInput ? (
-        <BendGuide
-          input={diagramInput}
-          summary={
-            feasibility?.status !== 'impossible' && result !== null && calibratedSpacing !== null
-              ? t('saddle3.guideSummary', {
-                  shrink: formatLength(result.shrinkInches ?? 0, unit),
-                  centerAngle: angle,
-                  sideAngle: angle / 2,
-                  spacing: formatLength(calibratedSpacing, unit),
-                  datum: isHookDatum(spec) ? t('stub.datumHook') : t('stub.datumArrow'),
-                })
-              : undefined
-          }
-        />
-      ) : null}
-
-      {result ? (
-        <Text
-          style={{
-            color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.secondary,
-          }}
-        >
-          {t('saddle3.addToCenterMark')}
-        </Text>
-      ) : null}
-
-      {result ? (
-        <Card style={{ gap: theme.spacing.md }}>
-          <Text
-            style={{
-              color: theme.colors.textSecondary,
-              fontSize: theme.fontSize.secondary,
-            }}
-          >
-            {t('calc.markLayoutSpan', { span: formatLength(result.spanInches, unit) })}
-          </Text>
-          {result.marks.map((mark) => {
-            const label =
-              mark.id === 2
-                ? t('saddle3.mark2Label')
-                : t('calc.markNumber', { n: mark.id });
-            const instructionKey =
-              mark.id === 1
-                ? 'saddle3.mark1Instruction'
-                : mark.id === 2
-                  ? 'saddle3.mark2Instruction'
-                  : 'saddle3.mark3Instruction';
-            return (
-              <View key={mark.id} style={styles.markRow}>
-                <Text
-                  style={{
-                    color: theme.colors.textPrimary,
-                    fontSize: theme.fontSize.body,
-                    fontWeight: theme.fontWeight.semibold,
-                  }}
-                >
-                  {label}
-                </Text>
-                <Text
-                  style={{
-                    color: theme.colors.primaryText,
-                    fontSize: theme.fontSize.body,
-                    fontWeight: theme.fontWeight.semibold,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {formatFromCenter(mark.fromCenterInches, unit, t('calc.center'))}
-                </Text>
-                <Text
-                  style={{
-                    color: theme.colors.textSecondary,
-                    fontSize: theme.fontSize.secondary,
-                    marginTop: theme.spacing.xs,
-                  }}
-                >
-                  {t(instructionKey)}
-                </Text>
-              </View>
-            );
-          })}
-        </Card>
-      ) : null}
-
-      <BenderStatusBanner
-        profile={activeProfile}
-        isPro={access === 'unlocked'}
-        showCalibrateCta={result !== null}
-        onCalibrate={() => {
-          trackEvent('calibration_cta_click', { source: 'three_point_saddle_result' });
-          navigation.navigate('GuidedCalibration', { entrySource: 'three_point_saddle_calibration' });
-        }}
-      />
-      <ExpectedActualFeedback
-        profile={activeProfile}
-        expectedInches={calibratedSpacing}
-        label={t('calc.bendSpacing')}
-        unit={unit}
-      />
-
-      <ResultActions copyText={copyText} toolName="saddle3" onClear={handleClear} />
-    </>
+  return (
+    <BendWorkbenchShell
+      activeRoute="ThreePointSaddle"
+      title={t('home.tool.saddle3.name')}
+      telemetry={telemetry}
+      warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
+      diagram={diagram}
+      controls={controls}
+    />
   );
-
-  return <WebCalcShell title={t('home.tool.saddle3.name')} left={leftColumn} right={rightColumn} />;
 }
 
 const styles = StyleSheet.create({
-  angleRow: {
+  controlCard: {
+    padding: 11,
+    gap: 9,
+  },
+  presetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
-  angleButton: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    minHeight: 64,
+  chip: {
+    minHeight: 33,
+    paddingHorizontal: 10,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  markRow: {
-    width: '100%',
+  chipText: {
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
 });

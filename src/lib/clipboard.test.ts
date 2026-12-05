@@ -40,6 +40,28 @@ test('copyToClipboard：复制成功时触发 result_copied 携带 source 与 to
     assert.deepEqual(events, [
       { name: 'result_copied', params: { source: 'seo_tool', tool_name: 'offset' } },
     ]);
+
+    const normalizedEvents: Array<{ name: string; params: Record<string, unknown> }> = [];
+    await copyToClipboard('Saddle 3-pt', {
+      source: 'calculator',
+      toolName: 'saddle3',
+      onEvent: (name, params) => { normalizedEvents.push({ name, params: { ...params } }); },
+    });
+    await copyToClipboard('Rolling offset', {
+      source: 'calculator',
+      toolName: 'rolling',
+      onEvent: (name, params) => { normalizedEvents.push({ name, params: { ...params } }); },
+    });
+    await copyToClipboard('Kicked 90', {
+      source: 'calculator',
+      toolName: 'kicked90',
+      onEvent: (name, params) => { normalizedEvents.push({ name, params: { ...params } }); },
+    });
+    assert.deepEqual(normalizedEvents, [
+      { name: 'result_copied', params: { source: 'calculator', tool_name: 'three_point_saddle' } },
+      { name: 'result_copied', params: { source: 'calculator', tool_name: 'rolling_offset' } },
+      { name: 'result_copied', params: { source: 'calculator', tool_name: 'kicked_90' } },
+    ]);
   } finally {
     if (prevDescriptor) {
       Object.defineProperty(globalThis, 'navigator', prevDescriptor);

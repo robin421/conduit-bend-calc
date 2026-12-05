@@ -1,16 +1,48 @@
-import { useState } from 'react';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { useState, type ComponentType } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import Card from '../components/card';
-import RatingCard from '../components/ratingCard';
-import TradeToolsCard from '../components/tradeToolsCard';
-import FeedbackCard from '../components/feedbackCard';
+import {
+  ChevronRightIcon,
+  ConduitFillIcon,
+  VoltageDropIcon,
+  WireSizeIcon,
+  type IconProps,
+} from '../components/toolIcons';
 import { OFFSET_ANGLES, OFFSET_CONSTANTS, TAKE_UP_OPTIONS } from '../constants';
-import { useI18n } from '../i18n';
+import { useI18n, type TranslationKey } from '../i18n';
 import { formatLength } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
+import type { RootTabParamList } from '../navigation/rootTabs';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { Theme, useTheme } from '../theme';
+
+const ELECTRICAL_TOOLS: ReadonlyArray<{
+  screen: 'ConduitFill' | 'VoltageDrop' | 'WireSize';
+  Icon: ComponentType<IconProps>;
+  nameKey: TranslationKey;
+  descKey: TranslationKey;
+}> = [
+  {
+    screen: 'ConduitFill',
+    Icon: ConduitFillIcon,
+    nameKey: 'home.tool.conduitFill.name',
+    descKey: 'home.tool.conduitFill.desc',
+  },
+  {
+    screen: 'VoltageDrop',
+    Icon: VoltageDropIcon,
+    nameKey: 'home.tool.voltageDrop.name',
+    descKey: 'home.tool.voltageDrop.desc',
+  },
+  {
+    screen: 'WireSize',
+    Icon: WireSizeIcon,
+    nameKey: 'home.tool.wireSize.name',
+    descKey: 'home.tool.wireSize.desc',
+  },
+];
 
 function Section({
   title,
@@ -124,6 +156,7 @@ export default function LookupScreen() {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const { unit } = useUnitSystem();
+  const navigation = useNavigation<NavigationProp<RootTabParamList>>();
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const maxWidth = isWideWeb ? workspaceMaxWidth(width) : 720;
 
@@ -135,7 +168,53 @@ export default function LookupScreen() {
         { maxWidth, padding: isWideWeb ? 24 : 16 },
       ]}
     >
-      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>{t('lookup.title')}</Text>
+      {/* 电气计算器收拢入口（T2 低频离线计算） */}
+      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
+        {t('lookup.electricalSection')}
+      </Text>
+      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+        {t('lookup.electricalSubtitle')}
+      </Text>
+      <View style={styles.elecList}>
+        {ELECTRICAL_TOOLS.map((tool) => (
+          <Card
+            key={tool.screen}
+            accessibilityRole="button"
+            onPress={() =>
+              navigation.navigate('CalcHome', { screen: tool.screen } as never)
+            }
+            style={styles.elecCard}
+          >
+            <View
+              style={[
+                styles.elecIconBox,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <tool.Icon size={18} color={theme.colors.primaryText} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' }}>
+                {t(tool.nameKey)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 }}
+              >
+                {t(tool.descKey)}
+              </Text>
+            </View>
+            <ChevronRightIcon size={16} color={theme.colors.textSecondary} />
+          </Card>
+        ))}
+      </View>
+
+      <Text style={[styles.title, { color: theme.colors.textPrimary, marginTop: 18 }]}>
+        {t('lookup.title')}
+      </Text>
       <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
         {t('lookup.subtitle')}
       </Text>
@@ -194,12 +273,6 @@ export default function LookupScreen() {
             </Text>
           </Section>
         </View>
-
-        <View style={[isWideWeb ? styles.wideCell : undefined, { gap: theme.spacing.md }]}>
-          <RatingCard source="reference" />
-          <TradeToolsCard source="reference" />
-          <FeedbackCard />
-        </View>
       </View>
     </ScrollView>
   );
@@ -232,4 +305,8 @@ const styles = StyleSheet.create({
   headerCell: { fontSize: 13, fontWeight: '600' },
   note: { fontSize: 13, marginTop: 12, lineHeight: 20 },
   body: { fontSize: 15, lineHeight: 24 },
+  groupTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 4 },
+  elecList: { gap: 8, marginBottom: 4 },
+  elecCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, gap: 10 },
+  elecIconBox: { width: 34, height: 34, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

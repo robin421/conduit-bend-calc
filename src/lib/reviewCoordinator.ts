@@ -63,7 +63,10 @@ export function createReviewCoordinator(
         return true;
       });
     },
-    requestWhenIdle(isIdle: () => boolean): Promise<ReviewRequestResult> {
+    requestWhenIdle(
+      isIdle: () => boolean,
+      source = 'calculator_home',
+    ): Promise<ReviewRequestResult> {
       return serialize(async () => {
         const current = await load();
         if (attemptedThisSession || !newCalculation || !shouldRequestInAppReview(current, now())) return 'ineligible';
@@ -78,7 +81,7 @@ export function createReviewCoordinator(
           if (!isIdle()) { state = previous; await persist(); return 'blocked'; }
           attemptedThisSession = true;
           newCalculation = false;
-          emit('review_request_attempted', { source: 'calculator_home' });
+          emit('review_request_attempted', { source });
           await gateway.request();
           emit('review_request_result', { outcome: 'request_returned' });
           return 'attempted'; // The API does not report whether the card was shown.

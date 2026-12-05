@@ -47,6 +47,32 @@ export interface ThemeColors {
   resultLabel: string;
   /** 黄底上的深蓝文字 */
   onAccent: string;
+  /** v2.0 工地工作台 & 双视图 CAD 工程图纸专用语义色（方案 A 亮色 + 方案 C 暗色） */
+  surfaceElevated: string;
+  chipBackground: string;
+  chipBorder: string;
+  diagramCanvas: string;
+  diagramGrid: string;
+  diagramConduitStroke: string;
+  diagramConduitFill: string;
+  diagramArcPrimary: string;
+  diagramArcSecondary: string;
+  diagramObstacleFill: string;
+  diagramObstacleStroke: string;
+  diagramBadgeBg: string;
+  diagramBadgeBorder: string;
+  diagramBadgeText: string;
+  diagramDimLine: string;
+  diagramMark: string;
+  feasibleBg: string;
+  feasibleBorder: string;
+  feasibleText: string;
+  tightBg: string;
+  tightBorder: string;
+  tightText: string;
+  impossibleBg: string;
+  impossibleBorder: string;
+  impossibleText: string;
 }
 
 export const lightColors: ThemeColors = {
@@ -56,39 +82,89 @@ export const lightColors: ThemeColors = {
   primaryText: brandPalette.navy,
   accent: brandPalette.yellow,
   accentText: brandPalette.goldText,
-  background: '#F5F8FB',
+  background: '#F4F7FA',
   card: '#FFFFFF',
-  textPrimary: brandPalette.navy,
+  textPrimary: '#0E1C2F',
   textSecondary: '#52677B',
   onPrimary: '#FFFFFF',
   success: '#16A34A',
   error: '#DC2626',
-  border: '#D9E2EB',
-  resultBackground: brandPalette.navy,
+  border: '#D5DFE9',
+  resultBackground: '#0E2038',
   resultText: '#FFFFFF',
-  resultLabel: '#BED0DF',
+  resultLabel: '#B9CCE0',
   onAccent: brandPalette.navy,
+  surfaceElevated: '#EEF3F8',
+  chipBackground: '#F7FAFC',
+  chipBorder: '#CBD6E2',
+  diagramCanvas: '#FFFFFF',
+  diagramGrid: '#E6EEF5',
+  diagramConduitStroke: '#1E2D3D',
+  diagramConduitFill: '#CBD5E1',
+  diagramArcPrimary: '#16A34A',
+  diagramArcSecondary: '#D97706',
+  diagramObstacleFill: '#E5EDF5',
+  diagramObstacleStroke: '#64748B',
+  diagramBadgeBg: '#FFFFFF',
+  diagramBadgeBorder: '#CBD5E1',
+  diagramBadgeText: '#0E1C2F',
+  diagramDimLine: '#475569',
+  diagramMark: '#DC2626',
+  feasibleBg: '#0F3B24',
+  feasibleBorder: '#22C55E',
+  feasibleText: '#4ADE80',
+  tightBg: '#422B06',
+  tightBorder: '#F59E0B',
+  tightText: '#FCD34D',
+  impossibleBg: '#451218',
+  impossibleBorder: '#EF4444',
+  impossibleText: '#FCA5A5',
 };
 
 export const darkColors: ThemeColors = {
   ...interactionColors,
   selection: `${brandPalette.yellow}40`,
-  primary: brandPalette.navy,
-  primaryText: '#F3F6FA',
+  primary: '#111923',
+  primaryText: '#F1F5F9',
   accent: brandPalette.yellow,
   accentText: brandPalette.yellow,
-  background: '#091D30',
-  card: '#15334F',
-  textPrimary: '#F3F6FA',
-  textSecondary: '#AEC0D1',
+  background: '#0F151D',
+  card: '#18212C',
+  textPrimary: '#F1F5F9',
+  textSecondary: '#94A8BE',
   onPrimary: '#FFFFFF',
   success: '#4ADE80',
   error: '#F87171',
-  border: '#2B4862',
-  resultBackground: brandPalette.navy,
+  border: '#2A3747',
+  resultBackground: '#131D2A',
   resultText: '#FFFFFF',
-  resultLabel: '#BED0DF',
+  resultLabel: '#9CB2C9',
   onAccent: brandPalette.navy,
+  surfaceElevated: '#1F2A38',
+  chipBackground: '#1C2633',
+  chipBorder: '#324154',
+  diagramCanvas: '#131B25',
+  diagramGrid: '#1F2C3B',
+  diagramConduitStroke: '#E2E8F0',
+  diagramConduitFill: '#475569',
+  diagramArcPrimary: '#4ADE80',
+  diagramArcSecondary: '#F4C317',
+  diagramObstacleFill: '#1E2D3E',
+  diagramObstacleStroke: '#64748B',
+  diagramBadgeBg: '#16202C',
+  diagramBadgeBorder: '#37485E',
+  diagramBadgeText: '#F1F5F9',
+  diagramDimLine: '#94A8BE',
+  diagramMark: '#F87171',
+  feasibleBg: '#0F3320',
+  feasibleBorder: '#22C55E',
+  feasibleText: '#4ADE80',
+  tightBg: '#3D2705',
+  tightBorder: '#F59E0B',
+  tightText: '#FCD34D',
+  impossibleBg: '#3F1216',
+  impossibleBorder: '#F87171',
+  impossibleText: '#FCA5A5',
 };
 
 /** 圆角 8pt */

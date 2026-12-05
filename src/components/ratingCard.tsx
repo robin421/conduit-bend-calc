@@ -6,7 +6,7 @@ import { useTheme } from '../theme';
 import Card from './card';
 import BigButton from './bigButton';
 
-export default function RatingCard({ source }: { source: 'home' | 'reference' }) {
+export default function RatingCard({ source }: { source: 'home' | 'reference' | 'settings' }) {
   const theme = useTheme();
   const { t } = useI18n();
   const [error, setError] = useState(false);

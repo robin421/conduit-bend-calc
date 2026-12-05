@@ -592,3 +592,58 @@ test('createAmplitudeClient：defaultEventProperties 抛异常时静默降级', 
   assert.equal(ok, true);
   assert.deepEqual(payloads[0].events[0].event_properties, { calculator: 'stub-up' });
 });
+
+test('buildAmplitudeHttpBody：v2.1 新增工作台交互事件属性全部命中白名单且零 PII', () => {
+  const cases = [
+    {
+      eventType: 'bend_tab_switched',
+      props: { from: 'offset', to: 'rolling_offset', source: 'top_strip', action: 'pos_4', secret: 'drop' },
+      expected: { from: 'offset', to: 'rolling_offset', source: 'top_strip', action: 'pos_4' },
+    },
+    {
+      eventType: 'bend_tab_order_changed',
+      props: { action: 'prompt_accepted', source: 'strip_banner', tool_name: 'rolling_offset' },
+      expected: { action: 'prompt_accepted', source: 'strip_banner', tool_name: 'rolling_offset' },
+    },
+    {
+      eventType: 'bender_changed',
+      props: { source: 'workbench_sheet', mode: 'EMT', action: 'calibrated' },
+      expected: { source: 'workbench_sheet', mode: 'EMT', action: 'calibrated' },
+    },
+    {
+      eventType: 'fraction_keypad_used',
+      props: { tool_name: 'three_point_saddle', unit_mode: 'fractional', action: 'with_16ths', raw_value: '4-3/16' },
+      expected: { tool_name: 'three_point_saddle', unit_mode: 'fractional', action: 'with_16ths' },
+    },
+    {
+      eventType: 'diagram_expanded',
+      props: { tool_name: 'offset', bend_type: 'offset' },
+      expected: { tool_name: 'offset', bend_type: 'offset' },
+    },
+    {
+      eventType: 'feasibility_badge_tapped',
+      props: { tool_name: 'offset', outcome: 'tight' },
+      expected: { tool_name: 'offset', outcome: 'tight' },
+    },
+    {
+      eventType: 'bottom_tab_switched',
+      props: { from: 'Bend', to: 'Settings' },
+      expected: { from: 'Bend', to: 'Settings' },
+    },
+  ];
+
+  for (const item of cases) {
+    const body = buildAmplitudeHttpBody({
+      apiKey: DEFAULT_AMPLITUDE_API_KEY,
+      deviceId: 'anon-v21',
+      sessionId: 1700000000000,
+      eventType: item.eventType,
+      time: 1700000001000,
+      platform: 'android',
+      appVersion: '2.1.0',
+      language: 'en-US',
+      eventProperties: item.props,
+    });
+    assert.deepEqual(body.events[0].event_properties, item.expected);
+  }
+});

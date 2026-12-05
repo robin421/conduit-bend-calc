@@ -9,6 +9,30 @@
 
 import type { GrowthEvent, GrowthEventParams } from './growthEvents.ts';
 
+function normalizeCopiedToolName(raw: string): string {
+  switch (raw) {
+    case 'saddle3':
+    case 'threePointSaddle':
+      return 'three_point_saddle';
+    case 'saddle4':
+    case 'fourPointSaddle':
+      return 'four_point_saddle';
+    case 'rolling':
+    case 'rollingOffset':
+      return 'rolling_offset';
+    case 'kicked90':
+      return 'kicked_90';
+    case 'conduitFill':
+      return 'conduit_fill';
+    case 'voltageDrop':
+      return 'voltage_drop';
+    case 'wireSize':
+      return 'wire_sizing';
+    default:
+      return raw;
+  }
+}
+
 export interface CopyToClipboardOptions {
   source?: string;
   toolName?: string;
@@ -76,7 +100,7 @@ export async function copyToClipboard(
   if (ok) {
     const params: GrowthEventParams = {
       source: options?.source ?? 'clipboard',
-      ...(options?.toolName ? { tool_name: options.toolName } : {}),
+      ...(options?.toolName ? { tool_name: normalizeCopiedToolName(options.toolName) } : {}),
     };
     try {
       if (options?.onEvent) {

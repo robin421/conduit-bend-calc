@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initAmplitude, logAmplitudeScreenView, setAmplitudeUserProperties } from './src/lib/amplitude';
 import { configureAsyncLangStorage, getLang, hydrateStoredLang } from './src/i18n';
+import { loadBendTabOrderState } from './src/lib/bendTabOrderStore';
 import { loadUnitSystem } from './src/lib/unitStore';
 import {
   applyWebDocumentTitle,
@@ -45,6 +46,7 @@ export default function App() {
         .catch(() => undefined);
     }
     void loadUnitSystem().catch(() => undefined);
+    void loadBendTabOrderState().catch(() => undefined);
     void initAmplitude().catch(() => undefined);
     // Web 端注册 service worker：首屏关键资源离线缓存（工地断网也能开）。
     registerServiceWorker(Platform.OS === 'web');
@@ -70,15 +72,22 @@ export default function App() {
         linking={Platform.OS === 'web' ? rootLinking : undefined}
         documentTitle={{ enabled: false }}
         onReady={() => {
-          currentRouteRef.current = navigationRef.getCurrentRoute()?.name;
-          if (currentRouteRef.current) {
-            logFirebaseScreenView(currentRouteRef.current);
-            logAmplitudeScreenView(currentRouteRef.current);
+          const initial = navigationRef.getCurrentRoute()?.name;
+          // Native 冷启动等待 CalcStack 异步恢复上次弯形时，容器名暂为 CalcHome；
+          // 跳过占位 screen_view，待真实弯形屏（Offset 等）渲染后由 onStateChange 准确上报。
+          if (!initial || (Platform.OS !== 'web' && initial === 'CalcHome')) {
+            return;
           }
+          currentRouteRef.current = initial;
+          logFirebaseScreenView(initial);
+          logAmplitudeScreenView(initial);
         }}
         onStateChange={() => {
           const next = navigationRef.getCurrentRoute()?.name;
-          if (next && next !== currentRouteRef.current) {
+          if (!next || (Platform.OS !== 'web' && next === 'CalcHome')) {
+            return;
+          }
+          if (next !== currentRouteRef.current) {
             currentRouteRef.current = next;
             logFirebaseScreenView(next);
             logAmplitudeScreenView(next);

@@ -77,3 +77,16 @@ test('原生调用失败不抛出，不把完成调用误报为评分成功', as
   assert.deepEqual(events, ['review_request_attempted', 'review_request_result']);
   assert.equal(parseReviewState(storage.data.get(REVIEW_STORAGE_KEY)!).lastRequestedAt, 5 * DAY);
 });
+
+test('requestWhenIdle 支持工作台自定义 source（默认兼容 calculator_home）', async () => {
+  const captured: Array<{ name: string; source?: string }> = [];
+  const storage = memory(JSON.stringify({ firstSeenAt: DAY, successfulCalcCount: 3, lastRequestedAt: null }));
+  const coordinator = createReviewCoordinator(
+    storage,
+    { isAvailable: async () => true, request: async () => undefined },
+    { now: () => 5 * DAY, onEvent: (name, params) => captured.push({ name, source: params.source }) },
+  );
+  await coordinator.noteCalculation('offset|8|30|spec');
+  assert.equal(await coordinator.requestWhenIdle(() => true, 'workbench_switch'), 'attempted');
+  assert.deepEqual(captured[0], { name: 'review_request_attempted', source: 'workbench_switch' });
+});

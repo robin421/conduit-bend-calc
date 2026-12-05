@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  appendFractionDigit,
+  backspaceFractionDraft,
+  fractionDraftToInches,
+  fractionDraftToText,
+  nudgeFractionDraft,
+  parseToFractionDraft,
+  stepMeasurementText,
+} from './fractionKeypadHelpers.ts';
+import { sixteenthsTickFromInches } from './tapeRulerHintHelpers.ts';
+
+test('fractionKeypadHelpers: 输入 4 再点 3/8 生成 4-3/8" = 4.375', () => {
+  let d = parseToFractionDraft('');
+  d = appendFractionDigit(d, '4');
+  d = { ...d, sixteenths: 6 }; // 3/8
+  assert.equal(fractionDraftToText(d), '4-3/8"');
+  assert.equal(fractionDraftToInches(d), 4.375);
+
+  // 退格先清分数，再清整数
+  d = backspaceFractionDraft(d);
+  assert.equal(fractionDraftToText(d), '4"');
+  d = backspaceFractionDraft(d);
+  assert.equal(fractionDraftToText(d), '');
+  assert.equal(fractionDraftToInches(d), null);
+});
+
+test('fractionKeypadHelpers: nudge ±1/4" 跨整数进位/借位准确', () => {
+  const d = parseToFractionDraft('5-7/8"');
+  const up = nudgeFractionDraft(d, 4); // +1/4" -> 6-1/8"
+  assert.equal(fractionDraftToText(up), '6-1/8"');
+  const down = nudgeFractionDraft(up, -4);
+  assert.equal(fractionDraftToText(down), '5-7/8"');
+});
+
+test('stepMeasurementText: fractional / decimal / metric 三单位步进', () => {
+  assert.equal(stepMeasurementText('6"', 'fractional', 1), '6-1/4"');
+  assert.equal(stepMeasurementText('6"', 'fractional', -1), '5-3/4"');
+  assert.equal(stepMeasurementText('150', 'metric', 1), '160');
+  assert.equal(stepMeasurementText('150', 'metric', -1), '140');
+  assert.equal(stepMeasurementText('6', 'decimal', 1), '6.5');
+});
+
+test('sixteenthsTickFromInches: 精确映射到 0..15 卷尺格位', () => {
+  assert.equal(sixteenthsTickFromInches(12), 0);
+  assert.equal(sixteenthsTickFromInches(25.5), 8);
+  assert.equal(sixteenthsTickFromInches(4.375), 6);
+  assert.equal(sixteenthsTickFromInches(25.6875), 11);
+  assert.equal(sixteenthsTickFromInches(null), null);
+});
