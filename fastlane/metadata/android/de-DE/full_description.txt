@@ -9,10 +9,15 @@ BERECHNUNGEN FÜR DIE PRAXIS
 • Parallele Versätze & Kick-90°: Saubere, gleichmäßige Rohrführung bei Mehrfachinstallationen
 • Millimeter & Zoll: Schneller Wechsel zwischen metrischem System und Zoll mit Brüchen
 
-FÜR DIE BAUSTELLE ENTWICKELT
+FÜR DIE BAUSTELLE ENTWICKELT (NEUE v2.0 UI & UX)
+• Direktstart in die letzte Berechnung mit stets sichtbaren, klaren CAD-Biegegrafiken
+• Einhand-Baustellen-UX: integriertes Bruch-/mm-Tastenfeld, Biegegerät-Schnellwahl oben und frei sortierbare Biege-Tabs
 • 100% offline einsatzbereit – funktioniert im Keller, im Rohbau und in Industriehallen ohne Empfang
-• Klare, kontrastreiche Darstellung für schnelle Ablesbarkeit direkt am Biegewerkzeug
+• Klare, kontrastreiche Hell- und Dunkeldarstellung für schnelle Ablesbarkeit direkt am Biegewerkzeug
 • Integrierte Referenztabelle für gängige Biegewinkel, Multiplikatoren und Verkürzungen
+
+FEEDBACK & BEWERTUNG
+Gefällt dir die neue v2.0-Oberfläche oder fehlt dir ein Biegegerät-Profil? Hinterlasse gern eine Bewertung bei Google Play oder sende uns direkt in den Einstellungen dein Feedback – jede Rückmeldung aus der Praxis hilft uns weiter.
 
 HINWEIS
 Alle Ergebnisse beruhen auf Standard-Biegeformeln. Prüfen Sie vor dem Biegen stets die genauen Abzugsmaße Ihres Biegegeräts sowie die geltenden Vorschriften vor Ort.

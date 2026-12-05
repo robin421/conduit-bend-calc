@@ -36,13 +36,14 @@ Bender shoes vary by brand and wear. Built-in shoe profiles include:
 • Custom Bender Profiles & Guided Calibration (Pro): Measure and dial in exact centreline radius, take-up, and gain for worn shoes or any other bender.
 
 ----------------------------------------
-100% OFFLINE & JOBSITE-READY
+ALL-NEW v2.0 UI & JOBSITE UX
 ----------------------------------------
-• Works 100% offline in electrical rooms, mechanical shafts, basements, and high-rise sites with zero signal.
+• Launch-Direct Workbench: Opens straight into your last bend with always-visible dual-view CAD diagrams and custom bend tab ordering.
+• Built-In 1/16" & Metric Entry: Fast one-handed keypad, top quick bender switcher, and high-contrast Light / Dark field modes.
+• Works 100% offline in electrical rooms, shafts, and basements with zero ads and no sign-in.
 • Saved Calculation History & Trade Reference Tables (multipliers, shrink, take-up).
-• Zero ads. No sign-in required. High-contrast layout built for one-handed use with work gloves.
 
-Bend accurately in Metric (mm/cm) or 1/16" fractions and cut scrap conduit with Conduit Bender & EMT Pipe Calc.
+Enjoying the v2.0 redesign or want a bender profile added? Leave a rating on Google Play or send feedback right from Settings—every field note helps us improve.
 
 ----------------------------------------
 TRADEMARK DISCLAIMER

@@ -21,7 +21,7 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 [bundle exec] fastlane android deploy
 ```
 
-Upload the signed AAB to the production track
+Upload the signed AAB to the production track (optionally with metadata, images & screenshots in one edit)
 
 ### android metadata
 

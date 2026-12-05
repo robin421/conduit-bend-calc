@@ -9,10 +9,15 @@ CÁLCULOS INCLUÍDOS
 • Curva com desvio (Kick 90°) e desvios paralelos: Mantenha eletrodutos perfeitamente alinhados em bandejas e paredes
 • Conversão rápida: Polegadas com frações e milímetros em um toque, pronto para obra
 
-FEITO PARA O CANTEIRO DE OBRAS
+FEITO PARA O CANTEIRO DE OBRAS (NOVA UI & UX v2.0)
+• Abra direto na última dobra com diagramas CAD sempre visíveis
+• UX rápida com uma mão: teclado integrado de frações 1/16"/mm, troca rápida de curvador no topo e abas personalizáveis
 • Funciona 100% offline em subsolos, galpões industriais e áreas sem internet
-• Interface limpa de alto contraste para leitura rápida com uma mão
+• Interface limpa de alto contraste (claro e escuro) para leitura imediata na obra
 • Referência direta de multiplicadores e descontos de curvadores manuais
+
+AVALIAÇÃO E FEEDBACK
+Curtiu o novo visual v2.0 ou quer sugerir um perfil de curvador? Deixe sua avaliação no Google Play ou envie um feedback direto em Configurações — sua opinião de campo guia nossas próximas atualizações.
 
 AVISO TÉCNICO
 Os valores calculados seguem fórmulas padrão de dobramento de eletrodutos. Sempre confira o desconto real do seu curvador e as normas elétricas locais antes de cortar ou dobrar o material.

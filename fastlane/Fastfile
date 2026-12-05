@@ -17,9 +17,10 @@ AAB_PATH = ENV["AAB_PATH"] || resolve_latest_aab(File.join(PROJECT_ROOT, "dist")
 JSON_KEY = ENV["PLAY_JSON_KEY"] || File.join(Dir.home, ".fastlane", "keys", "conduit-play-sa.json")
 
 platform :android do
-  desc "Upload the signed AAB to the production track"
+  desc "Upload the signed AAB to the production track (optionally with metadata, images & screenshots in one edit)"
   lane :deploy do |options|
     UI.user_error!("AAB not found: #{AAB_PATH}") unless AAB_PATH && File.exist?(AAB_PATH)
+    include_metadata = options[:include_metadata] == true || options[:include_metadata].to_s == "true"
 
     upload_to_play_store(
       package_name: PACKAGE_NAME,
@@ -28,9 +29,9 @@ platform :android do
       release_status: options[:release_status] || "completed",
       json_key: JSON_KEY,
       skip_upload_apk: true,
-      skip_upload_metadata: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true,
+      skip_upload_metadata: !include_metadata,
+      skip_upload_images: !include_metadata,
+      skip_upload_screenshots: !include_metadata,
       validate_only: options[:validate_only] || false
     )
   end

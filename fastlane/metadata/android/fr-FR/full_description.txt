@@ -9,10 +9,15 @@ CALCULS ESSENTIELS
 • Décalages parallèles et Kick 90° : Alignement propre sur chemins de câbles et murs techniques
 • Unités métriques et impériales : Passez facilement des millimètres aux pouces fractionnaires
 
-CONÇU POUR LE TERRAIN
+CONÇU POUR LE TERRAIN (NOUVELLE INTERFACE v2.0 & UX)
+• Accès direct au dernier cintrage avec schémas CAD toujours visibles
+• UX pensée pour une seule main : pavé intégré 1/16"/mm, sélecteur rapide de cintreuse en haut et onglets réorganisables
 • Fonctionne 100 % hors ligne en sous-sol, en usine ou sur chantier sans réseau
-• Interface nette à fort contraste pensée pour une utilisation rapide à une main
+• Interface nette à fort contraste (clair et sombre) pour une lecture rapide avec des gants
 • Tableaux de référence intégrés pour les multiplicateurs et retraits courants
+
+VOTRE AVIS COMPTE
+Vous appréciez la nouvelle interface v2.0 ou souhaitez ajouter un profil de cintreuse ? Laissez une note sur Google Play ou envoyez vos remarques depuis Paramètres : chaque retour de chantier nous aide à améliorer l'application.
 
 AVERTISSEMENT
 Les résultats sont basés sur les formules standards de cintrage. Vérifiez toujours la déduction réelle de votre cintreuse et les normes électriques locales avant toute coupe ou pose.

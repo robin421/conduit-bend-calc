@@ -1,6 +1,6 @@
-Ahorra tubo EMT y evita dobleces a prueba y error. Doblador de Tubos EMT Conduit es la dobladora de tubos conduit y calculadora eléctrica NEC 100% offline para electricistas en México y Latinoamérica.
+Deja de desperdiciar tubo conduit con dobleces a prueba y error. Doblador de Tubos EMT Conduit es la calculadora rápida y 100% offline creada para electricistas comerciales, industriales y aprendices en México y Latinoamérica.
 
-Calcula marcas, contracción (shrink), subidas de 90° y llenado NEC al instante. Cambia con un toque entre fracciones (1/16"), pulgadas decimales y milímetros (mm/cm)—sin hacer cuentas mentales en la escalera.
+Calcula separación exacta entre marcas, contracción (shrink) y marcas de subida de 90° en segundos. Cambia con un toque entre fracciones reales de cinta métrica (1/16"), pulgadas decimales y milímetros (mm/cm)—sin hacer conversiones mentales arriba de la escalera.
 
 ----------------------------------------
 CALCULADORAS DE DOBLADO DE CONDUIT
@@ -30,21 +30,19 @@ Cada zapata varía según marca y desgaste. Incluye perfiles preconfigurados par
 • Perfiles Propios y Calibración Guiada (Pro): Mide tu doblador gratis y guarda radio, recogida (take-up) y ganancia exactos para zapatas desgastadas o cualquier otro doblador.
 
 ----------------------------------------
-FRACCIONES 1/16" Y MILÍMETROS (mm/cm) EN OBRA
+NUEVA INTERFAZ v2.0 Y UX EN OBRA
 ----------------------------------------
-• Cambio Rápido de Unidades: Trabaja en Fracciones de 1/16", Pulgadas decimales o Métrico (mm/cm) en todas las calculadoras.
-• Diagramas Visuales de Doblez: Guías claras con marcas (M1, M2, M3), ángulos y contracción.
-• Historial y Tablas de Referencia: Guarda tus cálculos recientes y consulta multiplicadores, contracción y recogida en un toque.
-• Interfaz en Español e Inglés: Cambia entre ES y EN al instante.
+• Acceso Directo y Diagramas CAD: Abre directo en tu último doblez con guías CAD siempre visibles.
+• Entrada Rápida con Una Mano: Teclado integrado de 1/16" o mm/cm, selector superior de doblador y pestañas reordenables a tu ritmo.
+• Historial, Tablas y Tema Claro/Oscuro: Consulta multiplicadores y cambia entre ES / EN al instante.
 
 ----------------------------------------
 100% OFFLINE Y SIN ANUNCIOS
 ----------------------------------------
-• Funciona 100% sin internet en cuartos eléctricos, sótanos, plantas industriales y obras sin señal.
-• Sin registro, sin cuentas y cero anuncios.
-• Pantalla de alto contraste diseñada para usarse con una sola mano y guantes de trabajo.
+• Funciona 100% sin internet en sótanos, plantas industriales y obras sin señal.
+• Sin cuentas y cero anuncios, ideal para usarse con una mano y guantes.
 
-Dobla con precisión en 1/16" o milímetros y ahorra material con Doblador de Tubos EMT Conduit.
+¿Te gusta la nueva v2.0 o quieres sugerir un perfil? Déjanos una calificación o escribe desde Ajustes: cada comentario nos ayuda a mejorar.
 
 ----------------------------------------
 AVISO DE MARCAS REGISTRADAS

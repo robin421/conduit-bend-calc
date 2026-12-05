@@ -30,22 +30,20 @@ Bender shoes vary by brand and model. Built-in shoe profiles include:
 • Custom Bender Profiles & Guided Calibration (Pro): Dial in exact centerline radius, take-up, and gain for worn shoes or any other bender.
 
 ----------------------------------------
-BUILT FOR THE JOBSITE
+ALL-NEW v2.0 UI & JOBSITE UX
 ----------------------------------------
-• Real 1/16" Tape Fractions: Switch effortlessly between Fraction (1/16"), Decimal inches, and Metric (mm).
-• Live SVG Bend Diagrams: Clear visual guides showing mark locations (M1, M2, M3), angles, and shrink.
-• Saved Calculation History: Review, export, or reopen recent bends with one tap.
-• Trade Reference Tables: Quick lookup for offset multipliers, shrink per inch, and take-up values.
-• Bilingual Interface: Instant English & Spanish (EN / ES) switcher built in.
+• Launch-Direct Workbench: Opens straight into your last bend with always-visible dual-view CAD diagrams—no menu hunting.
+• Built-In 1/16" Tape Keypad: Fast one-handed entry in Fraction (1/16"), Decimal inches, or Metric (mm) plus a top quick bender switcher.
+• Custom Bend Tab Order: Reorder or pin your most-used bends manually, with gentle usage suggestions and smoother bottom navigation.
+• Saved History & Trade Tables: Reopen recent bends in one tap, check multipliers/shrink/take-up, and switch English / Spanish (EN / ES) or Light / Dark field themes.
 
 ----------------------------------------
 100% OFFLINE & PRIVACY-FIRST
 ----------------------------------------
 • Works 100% offline in electrical rooms, basements, and high-rise sites with zero signal.
-• No account or sign-in required.
-• Zero ads. High-contrast interface designed for fast one-handed use with work gloves.
+• No account, no sign-in, and zero ads—built for fast one-handed use with work gloves.
 
-Bend with confidence and cut scrap pipe with Conduit Bender & EMT Pipe Calc.
+Enjoying the v2.0 redesign or want a bender profile added? Leave a rating on Google Play or send feedback right from Settings—every field note helps us improve.
 
 ----------------------------------------
 TRADEMARK DISCLAIMER
