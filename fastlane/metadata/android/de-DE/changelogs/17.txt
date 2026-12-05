@@ -1,0 +1,7 @@
+Komplett neue v2.0 UI & Baustellen-UX:
+• Direktstart in die letzte Berechnung mit stets sichtbaren CAD-Biegegrafiken
+• Schnellere Einhand-Bedienung: integriertes 1/16"-/mm-Tastenfeld & Biegegerät-Schnellwahl
+• Biege-Tabs frei sortieren (mit Nutzungsvorschlägen) & flüssigere Tab-Navigation
+• Neues App-Icon, klarer Hell-/Dunkel-Kontrast & Stabilitätsverbesserungen
+
+Gefällt dir das neue v2.0-Design? Hinterlasse gern eine Bewertung oder sende Feedback in den Einstellungen!

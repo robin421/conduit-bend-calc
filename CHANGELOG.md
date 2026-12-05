@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.0] - 2026-12-05
+
+### All-New Field Workbench UI & One-Handed Jobsite UX (T93–T95)
+- **Launch-Direct Bending Workbench**: Opens straight into the last used bend calculator instead of a 10-card menu, with always-visible dual-view CAD bend diagrams (`BendDiagram` + `BendGuide`), compact 6-angle feasibility bar, and 4-tab bottom navigation (`Bend`, `Reference`, `History`, `Settings`).
+- **One-Handed Jobsite UX**: Added built-in 1/16" tape-measure fraction keypad (`FractionKeypadSheet`), top global bender switcher pill & sheet (`BenderQuickSheet`), and high-contrast light/dark field themes aligned to `#0F2B46` / `#F4C317`.
+- **Usage-Guided Bend Tab Ordering**: Track local bend usage frequency, surface a non-jarring single-line reorder suggestion when a back-half bend outranks front tabs (14-day cooldown, max 2 dismissals), and provide a manual `Customize Bend Tabs` sheet (`↑`/`↓`/Pin to #1/Sort by usage/Reset).
+- **Refined Icon, Splash & Animated Bottom Bar**: Upgraded app icon and 5-density Android launcher/splash assets via vector CAD pipeline (`scripts/generate-app-icons.py`) and replaced the bottom tab bar with a 60fps `AnimatedTabBar` (`useNativeDriver: true` + Reduce Motion fallback).
+- **Analytics & In-App Review Fixes**: Restored native Android In-App Review coordination with modal-sheet guard, eliminated cold-start ghost `CalcHome` screen views, normalized `result_copied` tool names, and added 8 low-cardinality zero-PII UX telemetry events.
+
 ## [1.12.0] - 2026-11-24
 
 ### Complete Native Spanish (`es`) Localization (T40)

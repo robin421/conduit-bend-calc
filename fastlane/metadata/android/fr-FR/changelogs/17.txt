@@ -1,0 +1,7 @@
+Nouvelle interface v2.0 et UX chantier repensée :
+• Accès direct au dernier cintrage avec schémas CAD toujours visibles
+• Saisie à une main plus rapide : pavé 1/16" intégré et sélecteur rapide de cintreuse
+• Réorganisez vos onglets (avec suggestions d'usage) et barre inférieure plus fluide
+• Nouvel icône, meilleur contraste clair/sombre et correctifs de stabilité
+
+Vous aimez la nouvelle v2.0 ? Laissez une note ou envoyez vos remarques dans Paramètres : vos retours nous guident !
