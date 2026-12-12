@@ -11,29 +11,38 @@ export const CROSS_PROMO_MEDIUM = 'cross_promo';
 export const CONDUIT_BENDER_PACKAGE_ID = 'com.robin421.conduitbendcalc';
 
 export interface TradeToolEntry {
-  id: 'firstbend' | 'snapproof' | 'squarefootage' | 'measurequote' | 'hvacgauge' | 'wrenchquote';
+  id:
+    | 'conduitbender'
+    | 'firstbend'
+    | 'squarefootage'
+    | 'measurequote'
+    | 'hvacgauge'
+    | 'wrenchquote'
+    | 'structnote'
+    | 'snapproof'
+    | 'sheetmile';
   packageId: string;
   title: string;
   descriptionKey: TranslationKey;
 }
 
-export const BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = [
+export const ALL_BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = [
+  {
+    id: 'conduitbender',
+    packageId: 'com.robin421.conduitbendcalc',
+    title: 'Conduit Bender & EMT Pipe Calc',
+    descriptionKey: 'tradeTools.conduitbender.desc',
+  },
   {
     id: 'firstbend',
     packageId: 'com.firstbend.firstbend',
-    title: 'FirstBend: Press Brake Setups',
+    title: 'FirstBend: Sheet Metal & Brake',
     descriptionKey: 'tradeTools.firstbend.desc',
-  },
-  {
-    id: 'snapproof',
-    packageId: 'com.snapproof.jobreport',
-    title: 'SnapProof: Job Photo Reports',
-    descriptionKey: 'tradeTools.snapproof.desc',
   },
   {
     id: 'squarefootage',
     packageId: 'com.squarefoot.jobcalc',
-    title: 'Square Footage Calc & Estimate',
+    title: 'Square Foot Calculator & Quote',
     descriptionKey: 'tradeTools.squarefootage.desc',
   },
   {
@@ -51,10 +60,32 @@ export const BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = [
   {
     id: 'wrenchquote',
     packageId: 'com.wrenchquote.autoro',
-    title: 'WrenchQuote: Flat Rate Labor',
+    title: 'WrenchQuote: Auto Repair Quote',
     descriptionKey: 'tradeTools.wrenchquote.desc',
   },
+  {
+    id: 'structnote',
+    packageId: 'com.structnote.app',
+    title: 'StructNote: Checklist & Vault',
+    descriptionKey: 'tradeTools.structnote.desc',
+  },
+  {
+    id: 'snapproof',
+    packageId: 'com.snapproof.jobreport',
+    title: 'SnapProof: Job Photo Reports',
+    descriptionKey: 'tradeTools.snapproof.desc',
+  },
+  {
+    id: 'sheetmile',
+    packageId: 'com.sheetmile.app',
+    title: 'SheetMile: Mileage Tracker Log',
+    descriptionKey: 'tradeTools.sheetmile.desc',
+  },
 ] as const;
+
+export const BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = ALL_BILLIN_TRADE_TOOLS.filter(
+  (tool) => tool.packageId !== CONDUIT_BENDER_PACKAGE_ID,
+);
 
 export function buildTradeToolPlayUrl(
   packageId: string,

@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { translate } from '../i18n/dictionaries.ts';
 import {
+  ALL_BILLIN_TRADE_TOOLS,
   BILLIN_TRADE_TOOLS,
   CONDUIT_BENDER_PACKAGE_ID,
   CROSS_PROMO_MEDIUM,
@@ -10,19 +11,24 @@ import {
   buildTradeToolPlayUrl,
 } from './tradeToolsMatrix.ts';
 
-test('BILLIN_TRADE_TOOLS lists all 6 sibling offline trade apps without self-linking', () => {
-  assert.equal(BILLIN_TRADE_TOOLS.length, 6);
+test('BILLIN_TRADE_TOOLS lists all 8 sibling offline trade apps without self-linking', () => {
+  assert.equal(ALL_BILLIN_TRADE_TOOLS.length, 9);
+  assert.equal(BILLIN_TRADE_TOOLS.length, 8);
   const packages = BILLIN_TRADE_TOOLS.map((t) => t.packageId);
-  assert.equal(new Set(packages).size, 6, 'package IDs must be unique');
+  assert.equal(new Set(packages).size, 8, 'package IDs must be unique');
   assert.ok(!packages.includes(CONDUIT_BENDER_PACKAGE_ID), 'must not self-link ConduitBender');
   assert.deepEqual(packages, [
     'com.firstbend.firstbend',
-    'com.snapproof.jobreport',
     'com.squarefoot.jobcalc',
     'com.measurequote.blueprint',
     'com.hvacgauge.ptpro',
     'com.wrenchquote.autoro',
+    'com.structnote.app',
+    'com.snapproof.jobreport',
+    'com.sheetmile.app',
   ]);
+  const wrenchQuote = BILLIN_TRADE_TOOLS.find((t) => t.id === 'wrenchquote');
+  assert.equal(wrenchQuote?.title, 'WrenchQuote: Auto Repair Quote');
 });
 
 test('buildTradeToolPlayUrl generates valid Google Play links with cross-promo UTM referrer', () => {

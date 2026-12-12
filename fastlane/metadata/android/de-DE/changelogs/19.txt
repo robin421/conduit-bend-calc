@@ -1,0 +1,4 @@
+Neu in v2.1.1:
+• Erweiterte Übersicht der Offline-Werkzeug-Apps von Billin auf alle 8 Partner-Tools
+• Direkter Zugriff auf weitere Offline-Tools am Ende der Kurzreferenz-Ansicht
+• Kleinere Verbesserungen bei Texten und Stabilität

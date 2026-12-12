@@ -1,0 +1,4 @@
+Novedades en v2.1.1:
+• Directorio ampliado de herramientas sin conexión de Billin con las 8 apps complementarias (incluye StructNote y SheetMile)
+• Acceso rápido a herramientas de oficio desde la pestaña de Referencia
+• Mejoras menores de textos y estabilidad

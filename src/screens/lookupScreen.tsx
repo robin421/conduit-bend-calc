@@ -3,6 +3,7 @@ import { useState, type ComponentType } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import Card from '../components/card';
+import TradeToolsCard from '../components/tradeToolsCard';
 import {
   ChevronRightIcon,
   ConduitFillIcon,
@@ -273,6 +274,10 @@ export default function LookupScreen() {
             </Text>
           </Section>
         </View>
+      </View>
+
+      <View style={{ marginTop: 12 }}>
+        <TradeToolsCard source="reference" />
       </View>
     </ScrollView>
   );

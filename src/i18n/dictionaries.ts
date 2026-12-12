@@ -690,18 +690,24 @@ export const en = {
   'tradeTools.title': 'More Offline Trade Tools by Billin',
   'tradeTools.subtitle':
     'Built for job sites and shops — 100% offline, no accounts.',
+  'tradeTools.conduitbender.desc':
+    'EMT/Rigid offset, saddle & conduit fill calculator',
   'tradeTools.firstbend.desc':
-    'Press brake bend setups, tonnage & V-die calc',
-  'tradeTools.snapproof.desc':
-    'Before & after job site photo PDF reports',
+    'Press brake tonnage, K-factor & bend deduction setups',
   'tradeTools.squarefootage.desc':
-    'Room area, flooring, tile & paint estimates',
+    'Flooring, tile, paint, drywall & concrete job estimator',
   'tradeTools.measurequote.desc':
-    'Photo dimension markup & material takeoffs',
+    'Photo dimension markup & instant material takeoff',
   'tradeTools.hvacgauge.desc':
-    'Refrigerant P-T charts, superheat & subcooling',
+    'Superheat, subcooling & A2L/R-410A P-T chart diagnostics',
   'tradeTools.wrenchquote.desc':
-    'Offline flat-rate labor guide & auto RO PDFs',
+    'Flat-rate labor guide, parts markup & repair order PDFs',
+  'tradeTools.structnote.desc':
+    'Offline jobsite checklists, reminders & encrypted vault',
+  'tradeTools.snapproof.desc':
+    'Before & after GPS-stamped photo proof & PDF invoices',
+  'tradeTools.sheetmile.desc':
+    'Auto GPS mileage log & receipt scanner for tax deductions',
   'tradeTools.openA11y': 'Open {name} on Google Play',
 
   // BendGuide / BenderPicker / Feasibility / ExpectedActual
@@ -1636,18 +1642,24 @@ export const es: Record<TranslationKey, string> = {
   'tradeTools.title': 'Más herramientas de oficio sin conexión de Billin',
   'tradeTools.subtitle':
     'Hechas para la obra y el taller: 100% sin conexión y sin cuentas.',
+  'tradeTools.conduitbender.desc':
+    'Calculadora de desplazamientos, sillas y llenado de conductos EMT/Rígido',
   'tradeTools.firstbend.desc':
-    'Ajustes de plegadora, tonelaje y matriz en V',
-  'tradeTools.snapproof.desc':
-    'Reportes PDF con fotos de antes y después en obra',
+    'Tonelaje de plegadora, factor K y deducción de doblez',
   'tradeTools.squarefootage.desc':
-    'Cálculo de área, pisos, azulejos y pintura',
+    'Estimador de pisos, azulejos, pintura, drywall y concreto',
   'tradeTools.measurequote.desc':
-    'Medidas sobre fotos y presupuestos de material',
+    'Anotación de medidas en fotos y cálculo de materiales',
   'tradeTools.hvacgauge.desc':
-    'Tablas P-T de refrigerantes, recalentamiento y subenfriamiento',
+    'Recalentamiento, subenfriamiento y tablas P-T A2L/R-410A',
   'tradeTools.wrenchquote.desc':
-    'Guía de tiempos de taller y órdenes de reparación PDF',
+    'Guía de tiempos de taller, repuestos y órdenes de reparación PDF',
+  'tradeTools.structnote.desc':
+    'Listas de obra sin conexión, recordatorios y bóveda cifrada',
+  'tradeTools.snapproof.desc':
+    'Fotos de antes y después con GPS y reportes PDF de obra',
+  'tradeTools.sheetmile.desc':
+    'Registro automático de millas GPS y escáner de recibos fiscales',
   'tradeTools.openA11y': 'Abrir {name} en Google Play',
 
   // BendGuide / BenderPicker / Feasibility / ExpectedActual

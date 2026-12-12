@@ -1,0 +1,4 @@
+Nouveautés v2.1.1 :
+• Catalogue étendu des outils de chantier hors ligne Billin aux 8 applications partenaires (dont StructNote et SheetMile)
+• Accès rapide aux outils complémentaires depuis l'onglet Référence
+• Améliorations mineures des textes et de la stabilité
