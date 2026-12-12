@@ -5,6 +5,8 @@ import {
   AMPLITUDE_ACTIVATED_KEY,
   AMPLITUDE_API_ENDPOINT,
   AMPLITUDE_DEVICE_ID_KEY,
+  AMPLITUDE_OFFLINE_QUEUE_CAP,
+  AMPLITUDE_OFFLINE_QUEUE_KEY,
   AMPLITUDE_SESSION_TIMEOUT_MS,
   AMPLITUDE_UTM_STORAGE_KEY,
   buildAmplitudeHttpBody,
@@ -12,6 +14,7 @@ import {
   DEFAULT_AMPLITUDE_API_KEY,
   isExcludedAnalyticsEnvironment,
   parseIncomingUtmParams,
+  parseOfflineQueue,
   parseSessionState,
   resolveAmplitudeApiKey,
   sanitizeEventProperties,
@@ -94,6 +97,7 @@ test('buildAmplitudeHttpBody：构造符合 Amplitude HTTP API v2 规范的 payl
     platform: 'android',
     app_version: '1.10.1',
     language: 'en-US',
+    ip: '$remote',
     event_properties: {
       bend_type: 'offset',
       tool_name: 'offset',
@@ -646,4 +650,99 @@ test('buildAmplitudeHttpBody：v2.1 新增工作台交互事件属性全部命�
     });
     assert.deepEqual(body.events[0].event_properties, item.expected);
   }
+});
+
+test('离线重试队列：发送失败持久化 @cbc_amp_offline_queue（上限 100 条），切回前台/启动后自动补传并清空', async () => {
+  const storage = createMemoryStorage();
+  let online = false;
+  const sentBatches: Array<Array<{ event_type: string; ip: string }>> = [];
+
+  const client = createAmplitudeClient({
+    storage,
+    platform: 'android',
+    appVersion: '2.1.0',
+    uuid: () => 'anon-offline-q',
+    fetchFn: (async (_url: string, init?: RequestInit) => {
+      if (!online) {
+        throw new Error('offline basement');
+      }
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      sentBatches.push(body.events);
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+
+  for (let i = 0; i < AMPLITUDE_OFFLINE_QUEUE_CAP + 5; i += 1) {
+    const ok = await client.logEvent('calculation_completed', {
+      tool_name: 'offset',
+      source: `calc_${i}`,
+    });
+    assert.equal(ok, false);
+  }
+
+  const queued = parseOfflineQueue(storage.data[AMPLITUDE_OFFLINE_QUEUE_KEY] ?? null);
+  assert.equal(queued.length, AMPLITUDE_OFFLINE_QUEUE_CAP);
+  assert.equal(queued[0].event_properties?.source, 'calc_5');
+  assert.equal(queued[99].event_properties?.source, 'calc_104');
+  assert.equal(queued[0].ip, '$remote');
+
+  online = true;
+  const flushed = await client.handleForeground(false);
+  assert.equal(flushed, true);
+  assert.equal(sentBatches.length, 1);
+  assert.equal(sentBatches[0].length, AMPLITUDE_OFFLINE_QUEUE_CAP);
+  assert.equal(sentBatches[0][0].ip, '$remote');
+  assert.equal(storage.data[AMPLITUDE_OFFLINE_QUEUE_KEY], undefined);
+});
+
+test('handleForeground：30 分钟超时恢复时发送 app_open，未超时不重复发送', async () => {
+  let clock = 1_700_000_000_000;
+  const storage = createMemoryStorage();
+  const sentTypes: string[] = [];
+
+  const client = createAmplitudeClient({
+    storage,
+    now: () => clock,
+    platform: 'android',
+    appVersion: '2.1.0',
+    uuid: () => 'anon-resume',
+    fetchFn: (async (_url: string, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      for (const ev of parsed.events) {
+        sentTypes.push(ev.event_type);
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+
+  await client.init();
+  await client.logEvent('app_open', { trigger_source: 'cold_start', platform: 'android' });
+  assert.deepEqual(sentTypes, ['app_open']);
+
+  clock += 5 * 60_000;
+  await client.handleForeground(true, { platform: 'android' });
+  assert.deepEqual(sentTypes, ['app_open']);
+
+  clock += AMPLITUDE_SESSION_TIMEOUT_MS + 1_000;
+  await client.handleForeground(true, { platform: 'android' });
+  assert.deepEqual(sentTypes, ['app_open', 'app_open']);
+});
+
+test('isExcludedAsync（firebase.test.lab）：拦截发送与离线入队', async () => {
+  const storage = createMemoryStorage();
+  let calls = 0;
+  const client = createAmplitudeClient({
+    storage,
+    isExcludedAsync: async () => true,
+    fetchFn: (async () => {
+      calls += 1;
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+
+  await client.init();
+  assert.equal(await client.logEvent('app_open', { trigger_source: 'cold_start' }), false);
+  assert.equal(await client.markActivationIfNeeded({ tool_name: 'offset' }), false);
+  assert.equal(calls, 0);
+  assert.equal(storage.data[AMPLITUDE_OFFLINE_QUEUE_KEY], undefined);
 });

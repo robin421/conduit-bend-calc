@@ -1,0 +1,6 @@
+Nouveautés v2.1.0 :
+• Nouveau widget 4x2 EMT avec multiplicateurs de décalage, retrait et raccourcis directs
+• Raccourcis d'icône pour Décalage, Coude à 90°, Dos d'âne et Remplissage
+• Historique gratuit étendu de 5 à 10 cintres récents
+• Rappel optionnel à 07h30 le lendemain pour reprendre votre chantier
+• Améliorations de fiabilité hors ligne et de stabilité

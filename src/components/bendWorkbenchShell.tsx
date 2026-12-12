@@ -14,6 +14,7 @@ import {
 } from '../seo/calculatorNav';
 import { useTheme } from '../theme';
 import BendWorkbenchHeader from './bendWorkbenchHeader';
+import JobReminderChip from './jobReminderChip';
 import { WebBreadcrumbBar } from './webCalcShell';
 
 interface BendWorkbenchShellProps {
@@ -94,6 +95,7 @@ export default function BendWorkbenchShell({
             {diagram}
             {controls}
             {extra}
+            {!isWeb ? <JobReminderChip route={activeRoute} summary={title} /> : null}
           </>
         )}
       </ScrollView>

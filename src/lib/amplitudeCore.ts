@@ -20,6 +20,8 @@ export const AMPLITUDE_DEVICE_ID_KEY = '@conduit_amplitude_device_id';
 export const AMPLITUDE_SESSION_KEY = '@conduit_amplitude_session';
 export const AMPLITUDE_ACTIVATED_KEY = '@conduit_amplitude_activated';
 export const AMPLITUDE_UTM_STORAGE_KEY = '@conduit_amplitude_utm';
+export const AMPLITUDE_OFFLINE_QUEUE_KEY = '@cbc_amp_offline_queue';
+export const AMPLITUDE_OFFLINE_QUEUE_CAP = 100;
 
 export interface IncomingUtmParams {
   utm_source?: string;
@@ -185,6 +187,7 @@ export interface AmplitudeEventPayload {
   platform: string;
   app_version: string;
   language: string;
+  ip: '$remote';
   event_properties?: Record<string, AmplitudePrimitive>;
   user_properties?: Record<string, AmplitudePrimitive>;
 }
@@ -209,6 +212,7 @@ export interface AmplitudeClientDeps {
   language?: string;
   uuid?: () => string;
   isExcluded?: () => boolean;
+  isExcludedAsync?: () => Promise<boolean>;
   defaultEventProperties?: () => Record<string, unknown> | undefined;
 }
 
@@ -318,6 +322,7 @@ export function buildAmplitudeHttpBody(params: {
     platform: params.platform,
     app_version: params.appVersion,
     language: params.language,
+    ip: '$remote',
     ...(sanitizedProps ? { event_properties: sanitizedProps } : {}),
     ...(sanitizedUserProps ? { user_properties: sanitizedUserProps } : {}),
   };
@@ -325,6 +330,37 @@ export function buildAmplitudeHttpBody(params: {
     api_key: params.apiKey,
     events: [event],
   };
+}
+
+function isOfflineQueueEvent(value: unknown): value is AmplitudeEventPayload {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.device_id === 'string' &&
+    typeof record.session_id === 'number' &&
+    Number.isFinite(record.session_id) &&
+    typeof record.event_type === 'string' &&
+    typeof record.time === 'number' &&
+    Number.isFinite(record.time) &&
+    typeof record.platform === 'string' &&
+    typeof record.app_version === 'string' &&
+    typeof record.language === 'string'
+  );
+}
+
+export function parseOfflineQueue(raw: string | null): AmplitudeEventPayload[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter(isOfflineQueueEvent).map((ev) => ({
+      ...ev,
+      ip: '$remote' as const,
+    }));
+    return valid.slice(-AMPLITUDE_OFFLINE_QUEUE_CAP);
+  } catch {
+    return [];
+  }
 }
 
 export function createAmplitudeClient(deps: AmplitudeClientDeps) {
@@ -335,13 +371,22 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
   const appVersion = deps.appVersion ?? 'unknown';
   const language = deps.language ?? 'en';
   const uuid = deps.uuid ?? generateAnonymousDeviceId;
-  const checkExcluded = (): boolean => {
-    if (!deps.isExcluded) return false;
-    try {
-      return Boolean(deps.isExcluded());
-    } catch {
-      return false;
+  const checkExcluded = async (): Promise<boolean> => {
+    if (deps.isExcluded) {
+      try {
+        if (deps.isExcluded()) return true;
+      } catch {
+        /* ignore */
+      }
     }
+    if (deps.isExcludedAsync) {
+      try {
+        if (await deps.isExcludedAsync()) return true;
+      } catch {
+        /* ignore */
+      }
+    }
+    return false;
   };
   const resolveDefaultEventProperties = (): Record<string, unknown> | undefined => {
     if (!deps.defaultEventProperties) return undefined;
@@ -408,9 +453,80 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     return { deviceId, sessionId: session.sessionId };
   }
 
-  async function sendEventInternal(eventType: string, eventProperties?: Record<string, unknown>): Promise<boolean> {
-    if (checkExcluded()) return false;
+  async function loadOfflineQueue(): Promise<AmplitudeEventPayload[]> {
+    try {
+      const raw = await deps.storage.getItem(AMPLITUDE_OFFLINE_QUEUE_KEY);
+      return parseOfflineQueue(raw);
+    } catch {
+      return [];
+    }
+  }
+
+  async function saveOfflineQueue(items: AmplitudeEventPayload[]): Promise<void> {
+    try {
+      if (items.length === 0) {
+        await deps.storage.removeItem(AMPLITUDE_OFFLINE_QUEUE_KEY);
+      } else {
+        await deps.storage.setItem(
+          AMPLITUDE_OFFLINE_QUEUE_KEY,
+          JSON.stringify(items.slice(-AMPLITUDE_OFFLINE_QUEUE_CAP)),
+        );
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
+  async function sendBatch(events: AmplitudeEventPayload[]): Promise<boolean> {
+    if (!fetchFn || !apiKey || events.length === 0) return false;
+    try {
+      const response = await fetchFn(AMPLITUDE_API_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: '*/*',
+        },
+        body: JSON.stringify({ api_key: apiKey, events }),
+      });
+      return Boolean(response && response.ok);
+    } catch {
+      return false;
+    }
+  }
+
+  async function flushQueueInternal(): Promise<boolean> {
+    if (await checkExcluded()) return false;
     if (!fetchFn || !apiKey) return false;
+    const queued = await loadOfflineQueue();
+    if (queued.length === 0) return true;
+    const ok = await sendBatch(queued);
+    if (ok) {
+      await saveOfflineQueue([]);
+    }
+    return ok;
+  }
+
+  async function hasSessionExpiredForResume(currentTime: number): Promise<boolean> {
+    let lastActive: number | null = session ? session.lastActiveAt : null;
+    if (lastActive === null) {
+      try {
+        const raw = await deps.storage.getItem(AMPLITUDE_SESSION_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<AmplitudeSessionState>;
+          if (typeof parsed.lastActiveAt === 'number' && Number.isFinite(parsed.lastActiveAt)) {
+            lastActive = parsed.lastActiveAt;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (lastActive === null) return true;
+    return currentTime - lastActive > AMPLITUDE_SESSION_TIMEOUT_MS;
+  }
+
+  async function sendEventInternal(eventType: string, eventProperties?: Record<string, unknown>): Promise<boolean> {
+    if (await checkExcluded()) return false;
     const currentTime = now();
     const { deviceId: resolvedDeviceId, sessionId } = await ensureDeviceAndSession(currentTime);
     const defaultProps = resolveDefaultEventProperties();
@@ -437,26 +553,49 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
       eventProperties: mergedEventProperties,
       userProperties: Object.keys(userProperties).length > 0 ? userProperties : undefined,
     });
-    try {
-      const response = await fetchFn(AMPLITUDE_API_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: '*/*',
-        },
-        body: JSON.stringify(body),
-      });
-      return Boolean(response && response.ok);
-    } catch {
+    const event = body.events[0];
+    const queued = await loadOfflineQueue();
+    if (!fetchFn || !apiKey) {
+      await saveOfflineQueue([...queued, event]);
       return false;
     }
+    const batch = queued.length > 0 ? [...queued, event] : [event];
+    const ok = await sendBatch(batch);
+    if (ok) {
+      if (queued.length > 0) {
+        await saveOfflineQueue([]);
+      }
+      return true;
+    }
+    await saveOfflineQueue(batch);
+    return false;
   }
 
   return {
     init(): Promise<void> {
       return serialize(async () => {
+        if (await checkExcluded()) return;
         await ensureDeviceAndSession(now());
+        await flushQueueInternal();
       }).catch(() => undefined);
+    },
+    flushQueue(): Promise<boolean> {
+      return serialize(() => flushQueueInternal()).catch(() => false);
+    },
+    handleForeground(emitResumeAppOpen = false, eventProperties?: Record<string, unknown>): Promise<boolean> {
+      return serialize(async () => {
+        if (await checkExcluded()) return false;
+        const currentTime = now();
+        const expired = emitResumeAppOpen ? await hasSessionExpiredForResume(currentTime) : false;
+        const flushed = await flushQueueInternal();
+        if (emitResumeAppOpen && expired) {
+          return sendEventInternal('app_open', {
+            trigger_source: 'session_resume',
+            ...eventProperties,
+          });
+        }
+        return flushed;
+      }).catch(() => false);
     },
     setUserProperties(props?: Record<string, unknown>): void {
       const sanitized = sanitizeUserProperties(props);
@@ -474,7 +613,7 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     },
     markActivationIfNeeded(eventProperties?: Record<string, unknown>): Promise<boolean> {
       return serialize(async () => {
-        if (checkExcluded()) return false;
+        if (await checkExcluded()) return false;
         if (activated === true) return false;
         if (activated === null) {
           try {

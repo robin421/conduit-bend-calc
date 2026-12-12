@@ -1,0 +1,6 @@
+Neu in v2.1.0:
+• Neues 4x2-EMT-Kurzreferenz-Widget mit Offset-Multiplikatoren, Verkürzung und Direktstart-Buttons
+• App-Schnellzugriffe für Offset, 90°-Stub, Sattel und Füllgrad
+• Kostenloser Verlauf von 5 auf 10 letzte Biegungen erweitert
+• Optionale 07:30-Erinnerung für den nächsten Arbeitstag
+• Verbesserte Offline-Zuverlässigkeit und Stabilität

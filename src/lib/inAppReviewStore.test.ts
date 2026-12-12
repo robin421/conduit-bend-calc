@@ -23,7 +23,8 @@ test('parseReviewState seeds firstSeenAt when empty', () => {
   assert.equal(state.lastRequestedAt, null);
 });
 
-test('shouldRequestInAppReview needs 3 successes, day-0 eligible, 90-day cool-down', () => {
+test('shouldRequestInAppReview needs 2 successes, day-0 eligible, 90-day cool-down', () => {
+  assert.equal(MIN_SUCCESSFUL_CALCS, 2);
   assert.equal(MIN_DAYS_SINCE_FIRST_SEEN, 0);
   const now = Date.UTC(2026, 10, 4);
   const base = {

@@ -207,7 +207,7 @@ function HeroComparisonCard({
 
   const sampleOffset = calculateOffset(3, 45, base.centerlineRadius)!;
   const risk = offsetFeasibility(sampleOffset.geometry.vertexSpacing, 45, base, unit);
-  const hiddenHistoryCount = Math.max(0, totalHistoryCount - 5);
+  const hiddenHistoryCount = Math.max(0, totalHistoryCount - 10);
 
   return (
     <Card style={{ padding: 12, gap: 12, borderColor: theme.colors.border }}>
@@ -607,7 +607,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const unit = props.unit ?? 'fractional';
   const totalHistoryCount = props.totalHistoryCount ?? 0;
-  const hiddenHistoryCount = Math.max(0, totalHistoryCount - 5);
+  const hiddenHistoryCount = Math.max(0, totalHistoryCount - 10);
   const calibrationDraft = props.calibrationDraft ?? null;
 
   const busy = purchaseBusy(props.phase);

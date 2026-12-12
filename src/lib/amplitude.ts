@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 import appConfig from '../../app.json';
 import {
   AMPLITUDE_API_ENDPOINT,
+  AMPLITUDE_OFFLINE_QUEUE_CAP,
+  AMPLITUDE_OFFLINE_QUEUE_KEY,
   AMPLITUDE_UTM_STORAGE_KEY,
   buildAmplitudeHttpBody,
   createAmplitudeClient,
@@ -23,6 +25,8 @@ import {
 
 export {
   AMPLITUDE_API_ENDPOINT,
+  AMPLITUDE_OFFLINE_QUEUE_CAP,
+  AMPLITUDE_OFFLINE_QUEUE_KEY,
   AMPLITUDE_UTM_STORAGE_KEY,
   buildAmplitudeHttpBody,
   createAmplitudeClient,
@@ -111,6 +115,27 @@ function resolveWebSessionUtm(): Record<string, unknown> | undefined {
   return cachedWebSessionUtm as Record<string, unknown> | undefined;
 }
 
+let testLabCheckPromise: Promise<boolean> | null = null;
+
+function isAndroidTestLab(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return Promise.resolve(false);
+  }
+  if (!testLabCheckPromise) {
+    const mod = (NativeModules as { JobReminderModule?: { isFirebaseTestLab?: () => Promise<boolean> } })
+      .JobReminderModule;
+    if (!mod || typeof mod.isFirebaseTestLab !== 'function') {
+      testLabCheckPromise = Promise.resolve(false);
+    } else {
+      testLabCheckPromise = mod
+        .isFirebaseTestLab()
+        .then((res) => Boolean(res))
+        .catch(() => false);
+    }
+  }
+  return testLabCheckPromise;
+}
+
 const client = createAmplitudeClient({
   storage: AsyncStorage,
   apiKey: resolveApiKey(),
@@ -118,13 +143,32 @@ const client = createAmplitudeClient({
   appVersion: appConfig.expo.version,
   language: resolveLanguage(),
   isExcluded: isCurrentEnvironmentExcluded,
+  isExcludedAsync: isAndroidTestLab,
   defaultEventProperties: resolveWebSessionUtm,
 });
 
-/** 初始化 Amplitude（读取/生成匿名 device_id 与 session_id）；静默容错。 */
-export function initAmplitude(): Promise<void> {
+/** 初始化 Amplitude（读取/生成匿名 device_id 与 session_id，刷新离线队列，原生冷启动发送 app_open）；静默容错。 */
+export async function initAmplitude(): Promise<void> {
   resolveWebSessionUtm();
-  return client.init();
+  await client.init();
+  if (Platform.OS !== 'web') {
+    void client.logEvent('app_open', {
+      trigger_source: 'cold_start',
+      platform: Platform.OS,
+    });
+  }
+}
+
+/** 切回前台时刷新离线队列；原生端若距上次活跃超过 30 分钟则补发 app_open。 */
+export function handleAmplitudeForeground(): Promise<boolean> {
+  return client.handleForeground(Platform.OS !== 'web', {
+    platform: Platform.OS,
+  });
+}
+
+/** 手动触发离线队列补传。 */
+export function flushAmplitudeQueue(): Promise<boolean> {
+  return client.flushQueue();
 }
 
 /** 更新内存态白名单 user_properties（仅允许 is_pro / unit_system / app_lang），后续事件自动携带。 */

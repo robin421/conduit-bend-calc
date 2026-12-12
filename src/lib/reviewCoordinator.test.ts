@@ -10,7 +10,7 @@ function memory(seed?: string): HistoryStorage & { data: Map<string, string> } {
 }
 const DAY = 86400000;
 
-test('首次打开即持久化时间；首日完成 3 次不同有效计算后空闲即可请求，随后进入 90 天冷却', async () => {
+test('首次打开即持久化时间；首日完成 2 次不同有效计算后空闲即可请求，随后进入 90 天冷却', async () => {
   let now = DAY;
   let calls = 0;
   const storage = memory();
@@ -18,9 +18,9 @@ test('首次打开即持久化时间；首日完成 3 次不同有效计算后�
   const coordinator = createReviewCoordinator(storage, gateway, { now: () => now });
   await coordinator.initialize();
   assert.equal(parseReviewState(storage.data.get(REVIEW_STORAGE_KEY)!).firstSeenAt, DAY);
-  await Promise.all(['a', 'b'].map((sig) => coordinator.noteCalculation(sig)));
+  await coordinator.noteCalculation('a');
   assert.equal(await coordinator.requestWhenIdle(() => true), 'ineligible');
-  await coordinator.noteCalculation('c');
+  await coordinator.noteCalculation('b');
   assert.equal(await coordinator.requestWhenIdle(() => true), 'attempted');
   assert.equal(calls, 1);
   assert.equal(await coordinator.requestWhenIdle(() => true), 'ineligible');

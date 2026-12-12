@@ -14,6 +14,7 @@ import {
 
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
+import JobReminderChip from '../components/jobReminderChip';
 import { useI18n } from '../i18n';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { showAppToast } from '../lib/appToast';
@@ -33,6 +34,26 @@ import { useTheme } from '../theme';
 
 type Props = BottomTabScreenProps<RootTabParamList, 'History'>;
 
+const FREE_HISTORY_LIMIT = 10;
+
+function historyKindToRoute(kind: HistoryEntry['kind'] | undefined): string {
+  switch (kind) {
+    case 'stub':
+      return 'Stub';
+    case 'threePointSaddle':
+      return 'ThreePointSaddle';
+    case 'fourPointSaddle':
+      return 'FourPointSaddle';
+    case 'rollingOffset':
+      return 'RollingOffset';
+    case 'kicked90':
+      return 'Kicked90';
+    case 'offset':
+    default:
+      return 'Offset';
+  }
+}
+
 export default function HistoryScreen({ navigation }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -44,8 +65,8 @@ export default function HistoryScreen({ navigation }: Props) {
   const { setUnit } = useUnitSystem();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
 
-  const visibleEntries = access === 'unlocked' ? entries : entries.slice(0, 5);
-  const hasHiddenEntries = access === 'locked' && entries.length > 5;
+  const visibleEntries = access === 'unlocked' ? entries : entries.slice(0, FREE_HISTORY_LIMIT);
+  const hasHiddenEntries = access === 'locked' && entries.length > FREE_HISTORY_LIMIT;
 
   useEffect(() => {
     if (!isFocused) {
@@ -260,7 +281,7 @@ export default function HistoryScreen({ navigation }: Props) {
     if (!hasHiddenEntries) {
       return null;
     }
-    const hiddenCount = Math.max(0, entries.length - 5);
+    const hiddenCount = Math.max(0, entries.length - FREE_HISTORY_LIMIT);
     return (
       <Card style={styles.historyLimitCard}>
         <View style={styles.historyLimitHeader}>
@@ -309,6 +330,17 @@ export default function HistoryScreen({ navigation }: Props) {
   }, [entries.length, hasHiddenEntries, navigation, t, theme]);
 
   const renderHeader = useCallback(() => {
+    if (Platform.OS === 'android') {
+      const latest = entries[0];
+      return (
+        <View style={{ marginBottom: 4 }}>
+          <JobReminderChip
+            route={historyKindToRoute(latest?.kind)}
+            summary={latest ? `${latest.title}: ${latest.resultSummary}` : ''}
+          />
+        </View>
+      );
+    }
     if (Platform.OS !== 'web' || entries.length === 0) {
       return null;
     }

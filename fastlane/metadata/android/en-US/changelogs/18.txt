@@ -1,0 +1,6 @@
+What's new in v2.1.0:
+• New 4x2 EMT Quick-Reference home screen widget with offset multipliers, shrinkage chart, and instant launch buttons
+• Long-press app shortcuts for Offset, 90° Stub, Saddle, and Conduit Fill
+• Free recent bend history expanded from 5 to 10 entries
+• Optional next-day 07:30 jobsite reminder chip to pick up yesterday's run
+• Offline reliability and stability improvements

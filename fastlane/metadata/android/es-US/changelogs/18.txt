@@ -1,0 +1,6 @@
+Novedades en v2.1.0:
+• Nuevo widget 4x2 de referencia rápida EMT con multiplicadores, contracción y accesos directos
+• Atajos rápidos desde el ícono para Desplazamiento, Subida de 90°, Silla y Llenado NEC
+• Historial reciente gratuito ampliado de 5 a 10 dobleces
+• Recordatorio opcional a las 07:30 del día siguiente para continuar tu tendido
+• Mejoras de estabilidad y funcionamiento sin conexión

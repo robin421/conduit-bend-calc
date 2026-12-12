@@ -8,8 +8,8 @@
 
 export const REVIEW_STORAGE_KEY = 'bendcalc:inAppReview:v1';
 
-/** Parent / ASO P0: after 3 successful free-core calculations. */
-export const MIN_SUCCESSFUL_CALCS = 3;
+/** Parent / ASO P0: after 2 successful free-core calculations. */
+export const MIN_SUCCESSFUL_CALCS = 2;
 /** Eligible from day 0 once MIN_SUCCESSFUL_CALCS distinct valid calcs complete. */
 export const MIN_DAYS_SINCE_FIRST_SEEN = 0;
 /** At most one request every 90 days. */

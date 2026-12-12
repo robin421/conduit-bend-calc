@@ -933,6 +933,11 @@ export const en = {
   'tabOrder.toastReset': 'Default tab order restored',
   'lookup.electricalSection': 'Electrical calculators',
   'lookup.electricalSubtitle': 'NEC 2023 offline reference tools',
+  'jobReminder.chipOff': 'Remind tomorrow 07:30 to continue run',
+  'jobReminder.chipOn': 'Reminder set · Tomorrow 07:30',
+  'jobReminder.toastSet': 'Reminder set for tomorrow at 07:30',
+  'jobReminder.toastCleared': 'Next-day reminder canceled',
+  'jobReminder.permissionDenied': 'Allow notifications to set reminders',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1871,6 +1876,11 @@ export const es: Record<TranslationKey, string> = {
   'tabOrder.toastReset': 'Orden predeterminado restablecido',
   'lookup.electricalSection': 'Calculadoras eléctricas',
   'lookup.electricalSubtitle': 'Referencia rápida NEC 2023 sin conexión',
+  'jobReminder.chipOff': 'Recordar mañana 07:30 para continuar',
+  'jobReminder.chipOn': 'Recordatorio activo · Mañana 07:30',
+  'jobReminder.toastSet': 'Recordatorio programado para mañana 07:30',
+  'jobReminder.toastCleared': 'Recordatorio cancelado',
+  'jobReminder.permissionDenied': 'Permite notificaciones para usar recordatorios',
 };
 
 export const DICTIONARIES: Record<Lang, Record<TranslationKey, string>> = {

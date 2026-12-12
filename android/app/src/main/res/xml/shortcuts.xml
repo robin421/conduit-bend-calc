@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="offset_calc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_offset_short"
+        android:shortcutLongLabel="@string/shortcut_offset_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="conduitbendcalc://tool/Offset"
+            android:targetClass="com.robin421.conduitbendcalc.MainActivity"
+            android:targetPackage="com.robin421.conduitbendcalc" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="stub_calc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_stub_short"
+        android:shortcutLongLabel="@string/shortcut_stub_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="conduitbendcalc://tool/Stub"
+            android:targetClass="com.robin421.conduitbendcalc.MainActivity"
+            android:targetPackage="com.robin421.conduitbendcalc" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="saddle_calc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_saddle_short"
+        android:shortcutLongLabel="@string/shortcut_saddle_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="conduitbendcalc://tool/ThreePointSaddle"
+            android:targetClass="com.robin421.conduitbendcalc.MainActivity"
+            android:targetPackage="com.robin421.conduitbendcalc" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="fill_calc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_fill_short"
+        android:shortcutLongLabel="@string/shortcut_fill_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="conduitbendcalc://tool/ConduitFill"
+            android:targetClass="com.robin421.conduitbendcalc.MainActivity"
+            android:targetPackage="com.robin421.conduitbendcalc" />
+    </shortcut>
+</shortcuts>

@@ -7,9 +7,12 @@ import { useI18n } from '../i18n';
 import {
   DEFAULT_BEND_ROUTE,
   getCachedLastBendRoute,
+  isBendWorkbenchRoute,
   loadLastBendRoute,
+  saveLastBendRoute,
   type BendWorkbenchRoute,
 } from '../lib/lastBendStore';
+import { consumePendingDeepLinkRoute } from '../lib/jobReminder';
 import { isMobileNavViewport } from '../seo/calculatorNav';
 import { PRODUCT_NAME } from '../seo/brand';
 import type { HistoryParams } from '../lib/historyStore';
@@ -65,9 +68,20 @@ export default function CalcStack() {
   useEffect(() => {
     if (isWeb) return;
     let active = true;
-    void loadLastBendRoute()
-      .then((route: BendWorkbenchRoute) => {
-        if (active) setInitialRoute(route);
+    void Promise.all([
+      consumePendingDeepLinkRoute().catch(() => null),
+      loadLastBendRoute().catch(() => getCachedLastBendRoute() ?? DEFAULT_BEND_ROUTE),
+    ])
+      .then(([deepLinkRoute, lastRoute]: [keyof CalcStackParamList | null, BendWorkbenchRoute]) => {
+        if (!active) return;
+        if (deepLinkRoute) {
+          if (isBendWorkbenchRoute(deepLinkRoute)) {
+            saveLastBendRoute(deepLinkRoute);
+          }
+          setInitialRoute(deepLinkRoute);
+          return;
+        }
+        setInitialRoute(lastRoute);
       })
       .catch(() => {
         if (active) setInitialRoute(getCachedLastBendRoute() ?? DEFAULT_BEND_ROUTE);

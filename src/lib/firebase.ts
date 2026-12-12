@@ -9,7 +9,7 @@
  * - Web 端由 firebase.web.ts（Metro 平台解析）顶替，本文件不会进入 web bundle。
  */
 
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 import type { FirebaseAnalyticsTypes } from '@react-native-firebase/analytics';
 import type { FirebaseCrashlyticsTypes } from '@react-native-firebase/crashlytics';
@@ -89,8 +89,23 @@ export function initFirebase(): void {
     // 初始化失败不影响业务。
   }
   try {
-    // 触碰一次触发原生模块初始化；Analytics 收集保持默认开启。
-    getAnalytics();
+    // 触碰一次触发原生模块初始化；Analytics 在非 Test Lab 设备保持默认开启。
+    const analytics = getAnalytics();
+    if (Platform.OS === 'android' && analytics) {
+      const mod = (NativeModules as { JobReminderModule?: { isFirebaseTestLab?: () => Promise<boolean> } })
+        .JobReminderModule;
+      if (mod && typeof mod.isFirebaseTestLab === 'function') {
+        void mod
+          .isFirebaseTestLab()
+          .then((isTestLab) => {
+            if (isTestLab) {
+              return analytics.setAnalyticsCollectionEnabled(false);
+            }
+            return undefined;
+          })
+          .catch(() => undefined);
+      }
+    }
   } catch {
     // 初始化失败不影响业务。
   }

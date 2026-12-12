@@ -62,8 +62,8 @@ export default function PaywallScreen({ route, navigation }: Props) {
   sceneRef.current = scene;
   const hasPersonalDataRef = useRef<boolean>(Boolean(calibrationDraft));
   hasPersonalDataRef.current = Boolean(calibrationDraft);
-  const hasHiddenHistoryRef = useRef<boolean>(totalHistoryCount > 5);
-  hasHiddenHistoryRef.current = totalHistoryCount > 5;
+  const hasHiddenHistoryRef = useRef<boolean>(totalHistoryCount > 10);
+  hasHiddenHistoryRef.current = totalHistoryCount > 10;
   const taskIdRef = useRef<string | undefined>(route.params?.pendingTaskId);
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
       if (!active) return;
       const historyCount = historyEntries.length;
       const hasPersonalData = Boolean(draft);
-      const hasHiddenHistory = historyCount > 5;
+      const hasHiddenHistory = historyCount > 10;
       hasPersonalDataRef.current = hasPersonalData;
       hasHiddenHistoryRef.current = hasHiddenHistory;
       setCalibrationDraft(draft);
@@ -137,7 +137,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
       ]).then(([draft, historyEntries]) => {
         const historyCount = historyEntries.length;
         hasPersonalDataRef.current = Boolean(draft);
-        hasHiddenHistoryRef.current = historyCount > 5;
+        hasHiddenHistoryRef.current = historyCount > 10;
         setCalibrationDraft(draft);
         setTotalHistoryCount(historyCount);
       });

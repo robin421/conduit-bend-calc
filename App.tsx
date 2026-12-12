@@ -2,12 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { initAmplitude, logAmplitudeScreenView, setAmplitudeUserProperties } from './src/lib/amplitude';
+import {
+  handleAmplitudeForeground,
+  initAmplitude,
+  logAmplitudeScreenView,
+  setAmplitudeUserProperties,
+} from './src/lib/amplitude';
 import { configureAsyncLangStorage, getLang, hydrateStoredLang } from './src/i18n';
+import { subscribeDeepLinkRoute } from './src/lib/jobReminder';
 import { loadBendTabOrderState } from './src/lib/bendTabOrderStore';
+import { isBendWorkbenchRoute, saveLastBendRoute } from './src/lib/lastBendStore';
 import { loadUnitSystem } from './src/lib/unitStore';
 import {
   applyWebDocumentTitle,
@@ -60,7 +67,30 @@ export default function App() {
     ) {
       applyWebDocumentTitle(true, document, getWebDocumentTitle(getLang()));
     }
-    return stopProResume;
+    const appStateRef = { current: AppState.currentState };
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prev !== 'active' && nextState === 'active') {
+        void handleAmplitudeForeground().catch(() => undefined);
+      }
+    });
+    const deepLinkSub = subscribeDeepLinkRoute((targetRoute) => {
+      if (isBendWorkbenchRoute(targetRoute)) {
+        saveLastBendRoute(targetRoute);
+      }
+      if (navigationRef.isReady()) {
+        navigationRef.navigate('RootTabs', {
+          screen: 'CalcHome',
+          params: { screen: targetRoute },
+        });
+      }
+    });
+    return () => {
+      stopProResume();
+      appStateSub.remove();
+      deepLinkSub();
+    };
   }, []);
   return (
     <SafeAreaProvider>

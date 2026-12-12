@@ -1,0 +1,15 @@
+<resources>
+  <string name="app_name">Bend Calc</string>
+  <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
+  <string name="expo_runtime_version">exposdk:53.0.0</string>
+  <string name="widget_conduit_desc">EMT Offset Multiplier &amp; Shrinkage quick reference with instant bend launchers</string>
+  <string name="shortcut_offset_short">Offset</string>
+  <string name="shortcut_offset_long">Offset Bend Calculator</string>
+  <string name="shortcut_stub_short">90° Stub</string>
+  <string name="shortcut_stub_long">90° Stub-Up Calculator</string>
+  <string name="shortcut_saddle_short">Saddle</string>
+  <string name="shortcut_saddle_long">3-Point Saddle Calculator</string>
+  <string name="shortcut_fill_short">Fill</string>
+  <string name="shortcut_fill_long">NEC Conduit Fill</string>
+</resources>
