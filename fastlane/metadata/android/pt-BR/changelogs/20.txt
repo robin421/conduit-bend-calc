@@ -1,0 +1,5 @@
+Novidades da v2.1.2:
+• Busca mais rápida de predefinições de dobradeira com troca rápida de perfis recentes
+• Alternância mais fluida entre unidades imperiais e métricas e teclado de frações aprimorado
+• Histórico de cálculos sem duplicatas com cópia e exportação mais rápidas
+• Maior clareza no status de conexão de cobrança

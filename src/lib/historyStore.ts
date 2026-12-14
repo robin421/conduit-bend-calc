@@ -118,18 +118,86 @@ export function serializeHistory(entries: readonly HistoryEntry[]): string {
   return JSON.stringify(entries);
 }
 
+/** 按弯形与关键字过滤历史记录（大小写不敏感，多词 AND 匹配）。 */
+export function filterHistoryEntries(
+  entries: readonly HistoryEntry[],
+  options?: { kind?: HistoryKind | 'all'; query?: string },
+): HistoryEntry[] {
+  const kind = options?.kind ?? 'all';
+  const tokens = (options?.query ?? '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+  return entries.filter((entry) => {
+    if (kind !== 'all' && entry.kind !== kind) {
+      return false;
+    }
+    if (tokens.length === 0) {
+      return true;
+    }
+    const haystack =
+      `${entry.title} ${entry.inputSummary} ${entry.resultSummary} ${entry.params.specKey ?? ''}`.toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
+
+function formatSpecForExport(specKeyValue: string | undefined): string {
+  if (!specKeyValue) return '';
+  if (specKeyValue.startsWith('custom|')) {
+    return specKeyValue.slice('custom|'.length);
+  }
+  return specKeyValue.split('|').join(' ');
+}
+
+/** 格式化单条历史记录用于一键复制。 */
+export function formatHistoryCopyText(entry: HistoryEntry): string {
+  const bender = formatSpecForExport(entry.params.specKey);
+  const benderSuffix = bender ? ` [${bender}]` : '';
+  return `${entry.title} (${entry.inputSummary})${benderSuffix}: ${entry.resultSummary}`;
+}
+
+/** 格式化多条历史记录用于工地导出分享。 */
+export function formatHistoryExportText(
+  entries: readonly HistoryEntry[],
+  formatTime: (timestamp: number) => string,
+): string {
+  if (entries.length === 0) {
+    return '';
+  }
+  const header = `Conduit Bend Calc — Job History (${entries.length})`;
+  const rows = entries.map((entry) => {
+    const timeStr = formatTime(entry.timestamp);
+    const bender = formatSpecForExport(entry.params.specKey);
+    const benderPart = bender ? ` [${bender}]` : '';
+    return `[${timeStr}] ${entry.title}${benderPart} · ${entry.inputSummary} => ${entry.resultSummary}`;
+  });
+  return `${header}\n${rows.join('\n')}`;
+}
+
+export interface HistoryAddResult {
+  entries: HistoryEntry[];
+  /** true = 新签名首次写入；false = 去重跳过或仅刷新已有条目顺序。 */
+  added: boolean;
+  deduplicated: boolean;
+}
+
 export interface HistoryStore {
   load(): Promise<HistoryEntry[]>;
   add(entry: HistoryEntry): Promise<HistoryEntry[]>;
+  addWithMeta?(entry: HistoryEntry): Promise<HistoryAddResult>;
   clear(): Promise<void>;
 }
 
 /**
  * 基于注入存储的历史记录仓库。
  * add 会把新记录放到最前，超过 HISTORY_LIMIT 自动挤掉最旧一条；
- * 与当前最新一条 signature 相同的记录视为重复，不重复写入。
+ * - 若最新一条 signature 相同，直接跳过不写入；
+ * - 若历史中已存在相同 signature（非连续重复），移至最前并更新时间戳，不产生重复条目。
  */
-export function createHistoryStore(storage: HistoryStorage): HistoryStore {
+export function createHistoryStore(storage: HistoryStorage): HistoryStore & {
+  addWithMeta(entry: HistoryEntry): Promise<HistoryAddResult>;
+} {
   let writes: Promise<void> = Promise.resolve();
   function mutate<T>(operation: () => Promise<T>): Promise<T> {
     const result = writes.then(operation);
@@ -142,21 +210,34 @@ export function createHistoryStore(storage: HistoryStorage): HistoryStore {
     return parseHistory(raw);
   }
 
+  function addWithMeta(entry: HistoryEntry): Promise<HistoryAddResult> {
+    return mutate(async () => {
+      const current = await read();
+      if (current[0]?.signature === entry.signature) {
+        return { entries: current, added: false, deduplicated: true };
+      }
+      const existingIndex = current.findIndex((item) => item.signature === entry.signature);
+      if (existingIndex > 0) {
+        const withoutDup = current.filter((_, idx) => idx !== existingIndex);
+        const next = capHistory([entry, ...withoutDup]);
+        await storage.setItem(HISTORY_STORAGE_KEY, serializeHistory(next));
+        return { entries: next, added: false, deduplicated: true };
+      }
+      const next = capHistory([entry, ...current]);
+      await storage.setItem(HISTORY_STORAGE_KEY, serializeHistory(next));
+      return { entries: next, added: true, deduplicated: false };
+    });
+  }
+
   return {
     async load(): Promise<HistoryEntry[]> {
       await writes;
       return read();
     },
-    add(entry: HistoryEntry): Promise<HistoryEntry[]> {
-      return mutate(async () => {
-        const current = await read();
-        if (current[0]?.signature === entry.signature) {
-          return current;
-        }
-        const next = capHistory([entry, ...current]);
-        await storage.setItem(HISTORY_STORAGE_KEY, serializeHistory(next));
-        return next;
-      });
+    addWithMeta,
+    async add(entry: HistoryEntry): Promise<HistoryEntry[]> {
+      const res = await addWithMeta(entry);
+      return res.entries;
     },
     clear(): Promise<void> {
       return mutate(() => storage.removeItem(HISTORY_STORAGE_KEY));

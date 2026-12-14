@@ -28,6 +28,7 @@ import { useBendTabOrder } from '../lib/bendTabOrderStore';
 import { logFirebaseUnitSystemChanged } from '../lib/firebase';
 import { trackGrowthEvent } from '../lib/growth';
 import { loadPendingProTask } from '../lib/pendingProIntent';
+import { formatSignedDelta } from '../lib/pendingCalibrationDraftStore';
 import type { PendingProTask } from '../lib/pendingProTaskStore';
 import { useProAccess } from '../lib/proStore';
 import { formatLength, type UnitSystem } from '../lib/units';
@@ -278,6 +279,31 @@ export default function SettingsScreen() {
                 datum: datumText,
               })}
             </Text>
+            {activeProfile.source !== 'standard' &&
+            (Math.abs(activeProfile.calibrationOffset) > 1e-6 ||
+              (activeProfile.actualDeduct !== null &&
+                Math.abs(activeProfile.actualDeduct - (activeProfile.nominalDeduct ?? activeProfile.takeUp)) > 1e-6)) ? (
+              <Text
+                style={{
+                  color: theme.colors.accentText,
+                  fontSize: 12,
+                  fontWeight: '600',
+                  marginTop: 2,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {t('benderSheet.offsetNote', {
+                  nominal: formatLength(activeProfile.nominalDeduct ?? activeProfile.takeUp, unit),
+                  offset: formatSignedDelta(
+                    Math.abs(activeProfile.calibrationOffset) > 1e-6
+                      ? activeProfile.calibrationOffset
+                      : (activeProfile.actualDeduct ?? activeProfile.takeUp) -
+                          (activeProfile.nominalDeduct ?? activeProfile.takeUp),
+                    unit,
+                  ),
+                })}
+              </Text>
+            ) : null}
           </View>
         </View>
         <View style={styles.buttonPair}>

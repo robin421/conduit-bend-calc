@@ -1,0 +1,5 @@
+Novedades en v2.1.2:
+• Búsqueda más rápida de preajustes de dobladora con cambio rápido entre perfiles recientes
+• Cambio más fluido entre unidades imperiales y métricas, y mejor flujo del teclado de fracciones
+• Historial de cálculos sin duplicados con copia y exportación más rápidas
+• Mayor claridad en el estado de conexión de facturación

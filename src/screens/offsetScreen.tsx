@@ -32,18 +32,24 @@ import { useBenderSpec } from '../lib/benderSpecStore';
 import { buildOffsetCopyText } from '../lib/copyResult';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
 import {
+  setSharedObstacleHeight,
+  useSharedObstacleHeight,
+  useWorkbenchMemory,
+} from '../lib/screenMemory';
+import {
+  formatInputValueForUnit,
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -54,6 +60,7 @@ type Props = NativeStackScreenProps<CalcStackParamList, 'Offset'>;
 const DEFAULT_ANGLE: OffsetAngle = 30;
 const IMPERIAL_PRESETS = ['2', '4', '6', '8', '10'] as const;
 const METRIC_PRESETS = ['50', '100', '150', '200', '250'] as const;
+const OFFSET_LENGTH_KEYS = ['heightText', 'obstacleDistanceText'] as const;
 
 export default function OffsetScreen({ route, navigation }: Props) {
   const theme = useTheme();
@@ -62,14 +69,22 @@ export default function OffsetScreen({ route, navigation }: Props) {
   const { unit } = useUnitSystem();
 
   const defaultHeightText = unit === 'metric' ? '150' : '6"';
-  const [memory, setMemory] = useScreenMemory('offset', {
-    heightText: defaultHeightText,
-    angle: DEFAULT_ANGLE,
-    obstacleDistanceText: '',
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'offset',
+    {
+      heightText: defaultHeightText,
+      angle: DEFAULT_ANGLE,
+      obstacleDistanceText: '',
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    OFFSET_LENGTH_KEYS,
+  );
   const { heightText, angle, obstacleDistanceText } = memory;
   const [heightInches, setHeightInches] = useState<number | null>(null);
   const [obstacleInches, setObstacleInches] = useState<number | null>(null);
+  const [distanceOpenToken, setDistanceOpenToken] = useState(0);
+  const sharedObstacleHeight = useSharedObstacleHeight();
   const [obstacleOpen, setObstacleOpen] = useState<boolean>(
     () => Boolean(route.params?.backfill?.obstacleDistanceText?.trim()),
   );
@@ -116,6 +131,12 @@ export default function OffsetScreen({ route, navigation }: Props) {
     }
   }, [obstacleDistanceText]);
 
+  useEffect(() => {
+    if (focused && userTouched && heightInches !== null) {
+      setSharedObstacleHeight(heightInches);
+    }
+  }, [focused, heightInches, userTouched]);
+
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
@@ -126,17 +147,17 @@ export default function OffsetScreen({ route, navigation }: Props) {
     appliedBackfill.current = backfill;
     setUserTouched(true);
     noteReviewInteraction.reset();
-    if (backfill.heightText !== undefined) {
-      setMemory((prev) => ({ ...prev, heightText: backfill.heightText ?? prev.heightText }));
-    }
-    if (backfill.angle !== undefined) {
-      setMemory((prev) => ({ ...prev, angle: backfill.angle ?? prev.angle }));
-    }
+    setMemory((prev) => ({
+      ...prev,
+      inputUnit: backfill.unit ?? unit,
+      ...(backfill.heightText !== undefined ? { heightText: backfill.heightText ?? prev.heightText } : {}),
+      ...(backfill.angle !== undefined ? { angle: backfill.angle ?? prev.angle } : {}),
+      obstacleDistanceText:
+        backfill.obstacleDistanceText !== undefined ? (backfill.obstacleDistanceText ?? '') : '',
+    }));
     if (backfill.obstacleDistanceText !== undefined) {
-      setMemory((prev) => ({ ...prev, obstacleDistanceText: backfill.obstacleDistanceText ?? '' }));
       setObstacleOpen(backfill.obstacleDistanceText.trim() !== '');
     } else {
-      setMemory((prev) => ({ ...prev, obstacleDistanceText: '' }));
       setObstacleInches(null);
       setObstacleOpen(false);
     }
@@ -146,7 +167,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
         setSpec(resolved);
       }
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const result = useMemo(() => {
     if (heightInches === null) return null;
@@ -216,9 +237,13 @@ export default function OffsetScreen({ route, navigation }: Props) {
   }, [angle, calibratedDistance, obstacleInches, result, spec, t, tapeMarks, unit]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || !result || heightInches === null) return null;
+    if (!userTouched || !result || calibratedDistance === null || heightInches === null) return null;
     const obsTrim = obstacleOpen ? obstacleDistanceText.trim() : '';
     const hasValidMarks = tapeMarks && !tapeMarks.insufficientRun;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'offset',
@@ -227,8 +252,8 @@ export default function OffsetScreen({ route, navigation }: Props) {
         ? `${heightText.trim()} · ${angle}° · @ ${obsTrim}`
         : `${heightText.trim()} · ${angle}°`,
       resultSummary: hasValidMarks
-        ? `M1 ${formatLength(tapeMarks.markNearEnd, unit)} · M2 ${formatLength(tapeMarks.markAtObstacle, unit)} · spacing ${formatLength(result.distanceBetweenBends, unit)}`
-        : `Spacing ${formatLength(result.distanceBetweenBends, unit)} · shrink ${formatLength(result.shrink, unit)}`,
+        ? `M1 ${formatLength(tapeMarks.markNearEnd, unit)} · M2 ${formatLength(tapeMarks.markAtObstacle, unit)} · spacing ${formatLength(calibratedDistance, unit)}`
+        : `Spacing ${formatLength(calibratedDistance, unit)} · shrink ${formatLength(result.shrink, unit)}`,
       timestamp: Date.now(),
       params: {
         heightText,
@@ -237,13 +262,13 @@ export default function OffsetScreen({ route, navigation }: Props) {
         specKey: specKey(spec),
         unit,
       },
-      signature: `offset|${heightInches}|${angle}|${obstacleOpen && obstacleInches !== null ? obstacleInches : ''}|${specKey(spec)}|${unit}`,
+      signature: `offset|${heightInches}|${angle}|${obstacleOpen && obstacleInches !== null ? obstacleInches : ''}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, angle, heightInches, heightText, obstacleDistanceText, obstacleInches, obstacleOpen, result, spec, tapeMarks, unit]);
+  }, [activeProfile.calibrationOffset, angle, calibratedDistance, heightInches, heightText, obstacleDistanceText, obstacleInches, obstacleOpen, result, spec, tapeMarks, unit, userTouched]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'Offset',
@@ -307,6 +332,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
       marksRow={marksRow}
       rulerInches={validMarks ? validMarks.markNearEnd : calibratedDistance}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="offset"
       emptyHint={t('calc.enterValuesHint')}
     />
@@ -347,6 +373,8 @@ export default function OffsetScreen({ route, navigation }: Props) {
         label={t('calc.obstacleHeight')}
         value={heightText}
         toolName="offset"
+        disableUnitSanitize
+        onNext={obstacleOpen ? () => setDistanceOpenToken((n) => n + 1) : undefined}
         onChangeText={(text) => {
           noteReviewInteraction();
           setHeightText(text);
@@ -356,8 +384,26 @@ export default function OffsetScreen({ route, navigation }: Props) {
         placeholder={unit === 'metric' ? t('placeholder.mm150') : t('placeholder.inch6')}
       />
 
-      {/* 常用高度预设 + 可选障碍距离芯片 */}
+      {/* 常用高度预设 + 跨计算器高度复用 + 可选障碍距离芯片 */}
       <View style={styles.presetRow}>
+        {sharedObstacleHeight !== null &&
+        (heightInches === null || Math.abs(sharedObstacleHeight - heightInches) > 1e-3) ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              noteReviewInteraction();
+              setHeightText(formatInputValueForUnit(sharedObstacleHeight, unit));
+            }}
+            style={[
+              styles.chip,
+              { backgroundColor: c.surfaceElevated, borderColor: c.accentText },
+            ]}
+          >
+            <Text style={[styles.chipText, { color: c.accentText, fontWeight: '700' }]}>
+              {t('workbench.useLastHeight', { value: formatLength(sharedObstacleHeight, unit) })}
+            </Text>
+          </Pressable>
+        ) : null}
         {presets.map((h) => {
           const clean = heightText.trim().replace(/["\s]|mm$/g, '');
           const isSelected = clean === h;
@@ -447,6 +493,8 @@ export default function OffsetScreen({ route, navigation }: Props) {
             label={t('offset.obstacleDistanceLabel')}
             value={obstacleDistanceText}
             toolName="offset"
+            disableUnitSanitize
+            openRequestToken={distanceOpenToken}
             onChangeText={(text) => {
               noteReviewInteraction();
               setObstacleDistanceText(text);

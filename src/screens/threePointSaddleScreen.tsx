@@ -30,18 +30,24 @@ import { useBenderSpec } from '../lib/benderSpecStore';
 import { buildThreePointSaddleCopyText } from '../lib/copyResult';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
 import {
+  setSharedObstacleHeight,
+  useSharedObstacleHeight,
+  useWorkbenchMemory,
+} from '../lib/screenMemory';
+import {
+  formatInputValueForUnit,
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -52,6 +58,7 @@ type Props = NativeStackScreenProps<CalcStackParamList, 'ThreePointSaddle'>;
 const DEFAULT_ANGLE: OffsetAngle = 45;
 const IMPERIAL_PRESETS = ['2', '3', '4', '6', '8'] as const;
 const METRIC_PRESETS = ['50', '75', '100', '150', '200'] as const;
+const SADDLE3_LENGTH_KEYS = ['heightText'] as const;
 
 export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   const theme = useTheme();
@@ -59,12 +66,19 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
 
-  const [memory, setMemory] = useScreenMemory('threePointSaddle', {
-    heightText: unit === 'metric' ? '100' : '4"',
-    angle: DEFAULT_ANGLE,
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'threePointSaddle',
+    {
+      heightText: unit === 'metric' ? '100' : '4"',
+      angle: DEFAULT_ANGLE,
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    SADDLE3_LENGTH_KEYS,
+  );
   const { heightText, angle } = memory;
   const [heightInches, setHeightInches] = useState<number | null>(null);
+  const sharedObstacleHeight = useSharedObstacleHeight();
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
@@ -95,6 +109,12 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
     [setMemory],
   );
 
+  useEffect(() => {
+    if (focused && userTouched && heightInches !== null) {
+      setSharedObstacleHeight(heightInches);
+    }
+  }, [focused, heightInches, userTouched]);
+
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
@@ -105,17 +125,17 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
     appliedBackfill.current = backfill;
     setUserTouched(true);
     noteReviewInteraction.reset();
-    if (backfill.heightText !== undefined) {
-      setMemory((prev) => ({ ...prev, heightText: backfill.heightText ?? prev.heightText }));
-    }
-    if (backfill.angle !== undefined) {
-      setMemory((prev) => ({ ...prev, angle: backfill.angle ?? prev.angle }));
-    }
+    setMemory((prev) => ({
+      ...prev,
+      inputUnit: backfill.unit ?? unit,
+      ...(backfill.heightText !== undefined ? { heightText: backfill.heightText ?? prev.heightText } : {}),
+      ...(backfill.angle !== undefined ? { angle: backfill.angle ?? prev.angle } : {}),
+    }));
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
       if (resolved) setSpec(resolved);
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const result = useMemo(() => {
     if (heightInches === null) return null;
@@ -161,22 +181,26 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   }, [angle, result, spec]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || !result || heightInches === null) return null;
+    if (!userTouched || !result || calibratedSpacing === null || heightInches === null) return null;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'threePointSaddle',
       title: '3-Point Saddle',
       inputSummary: `${heightText.trim()} · ${angle}°`,
-      resultSummary: `Spacing ${formatLength(result.markSpacingInches, unit)} · shrink ${formatLength(result.shrinkInches ?? 0, unit)} · span ${formatLength(result.spanInches, unit)}`,
+      resultSummary: `Spacing ${formatLength(calibratedSpacing, unit)} · shrink ${formatLength(result.shrinkInches ?? 0, unit)} · span ${formatLength(result.spanInches, unit)}`,
       timestamp: Date.now(),
       params: { heightText, angle, specKey: specKey(spec), unit },
-      signature: `three-point-saddle|${heightInches}|${angle}|${specKey(spec)}|${unit}`,
+      signature: `three-point-saddle|${heightInches}|${angle}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, angle, heightInches, heightText, result, spec, unit]);
+  }, [activeProfile.calibrationOffset, angle, calibratedSpacing, heightInches, heightText, result, spec, unit, userTouched]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'ThreePointSaddle',
@@ -254,6 +278,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
       }
       rulerInches={calibratedSpacing}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="saddle3"
       emptyHint={t('calc.enterValuesHint')}
     />
@@ -284,6 +309,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
         label={t('calc.obstacleHeight')}
         value={heightText}
         toolName="saddle3"
+        disableUnitSanitize
         onChangeText={(text) => {
           noteReviewInteraction();
           setHeightText(text);
@@ -294,6 +320,24 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
       />
 
       <View style={styles.presetRow}>
+        {sharedObstacleHeight !== null &&
+        (heightInches === null || Math.abs(sharedObstacleHeight - heightInches) > 1e-3) ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              noteReviewInteraction();
+              setHeightText(formatInputValueForUnit(sharedObstacleHeight, unit));
+            }}
+            style={[
+              styles.chip,
+              { backgroundColor: c.surfaceElevated, borderColor: c.accentText },
+            ]}
+          >
+            <Text style={[styles.chipText, { color: c.accentText, fontWeight: '700' }]}>
+              {t('workbench.useLastHeight', { value: formatLength(sharedObstacleHeight, unit) })}
+            </Text>
+          </Pressable>
+        ) : null}
         {presets.map((h) => {
           const clean = heightText.trim().replace(/["\s]|mm$/g, '');
           const isSelected = clean === h;

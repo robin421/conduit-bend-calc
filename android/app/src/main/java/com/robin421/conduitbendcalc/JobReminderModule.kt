@@ -1,9 +1,11 @@
 package com.robin421.conduitbendcalc
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -204,6 +206,64 @@ class JobReminderModule(
       promise.resolve("true".equals(setting, ignoreCase = true))
     } catch (_: Throwable) {
       promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun getRuntimeEnvironment(promise: Promise) {
+    try {
+      val testLabSetting = try {
+        Settings.System.getString(
+          reactContext.contentResolver,
+          "firebase.test.lab",
+        )
+      } catch (_: Throwable) {
+        null
+      }
+      val isTestLab = "true".equals(testLabSetting, ignoreCase = true)
+
+      val installerPackage: String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+          reactContext.packageManager.getInstallSourceInfo(reactContext.packageName).installingPackageName
+        } else {
+          @Suppress("DEPRECATION")
+          reactContext.packageManager.getInstallerPackageName(reactContext.packageName)
+        }
+      } catch (_: Throwable) {
+        null
+      }
+      val installerSource = when (installerPackage) {
+        "com.android.vending" -> "google_play"
+        null, "", "com.android.shell", "com.google.android.packageinstaller", "com.android.packageinstaller" -> "sideload"
+        else -> "other_store"
+      }
+
+      val isAutomation = try {
+        ActivityManager.isUserAMonkey() ||
+          (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ActivityManager.isRunningInUserTestHarness())
+      } catch (_: Throwable) {
+        false
+      }
+
+      val map = Arguments.createMap().apply {
+        putString("appVersion", BuildConfig.VERSION_NAME)
+        putString("buildId", BuildConfig.VERSION_CODE.toString())
+        putString("buildType", if (BuildConfig.DEBUG) "debug" else "release")
+        putString("installerSource", installerSource)
+        putBoolean("isTestLab", isTestLab)
+        putBoolean("isAutomation", isAutomation)
+      }
+      promise.resolve(map)
+    } catch (_: Throwable) {
+      val fallback = Arguments.createMap().apply {
+        putString("appVersion", BuildConfig.VERSION_NAME)
+        putString("buildId", BuildConfig.VERSION_CODE.toString())
+        putString("buildType", if (BuildConfig.DEBUG) "debug" else "release")
+        putString("installerSource", "unknown")
+        putBoolean("isTestLab", false)
+        putBoolean("isAutomation", false)
+      }
+      promise.resolve(fallback)
     }
   }
 

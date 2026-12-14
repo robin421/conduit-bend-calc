@@ -1,13 +1,15 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -15,9 +17,11 @@ import {
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
 import JobReminderChip from '../components/jobReminderChip';
-import { useI18n } from '../i18n';
+import { CheckIcon, CloseIcon, CopyIcon } from '../components/toolIcons';
+import { useI18n, type TranslationKey } from '../i18n';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { showAppToast } from '../lib/appToast';
+import { copyToClipboard } from '../lib/clipboard';
 import { trackGrowthEvent } from '../lib/growth';
 import { exportRecentHistory } from '../lib/proContinuation';
 import {
@@ -26,8 +30,13 @@ import {
   loadHistory,
   HISTORY_LIMIT,
 } from '../lib/history';
+import {
+  filterHistoryEntries,
+  formatHistoryCopyText,
+  type HistoryEntry,
+  type HistoryKind,
+} from '../lib/historyStore';
 import { useUnitSystem } from '../lib/unitStore';
-import type { HistoryEntry } from '../lib/historyStore';
 import { useProAccess } from '../lib/proStore';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { useTheme } from '../theme';
@@ -35,6 +44,16 @@ import { useTheme } from '../theme';
 type Props = BottomTabScreenProps<RootTabParamList, 'History'>;
 
 const FREE_HISTORY_LIMIT = 10;
+
+const KIND_FILTERS: ReadonlyArray<{ key: HistoryKind | 'all'; labelKey: TranslationKey }> = [
+  { key: 'all', labelKey: 'history.filterAll' },
+  { key: 'offset', labelKey: 'workbench.strip.offset' },
+  { key: 'stub', labelKey: 'workbench.strip.stub' },
+  { key: 'threePointSaddle', labelKey: 'workbench.strip.saddle3' },
+  { key: 'fourPointSaddle', labelKey: 'workbench.strip.saddle4' },
+  { key: 'rollingOffset', labelKey: 'workbench.strip.rolling' },
+  { key: 'kicked90', labelKey: 'workbench.strip.kicked90' },
+];
 
 function historyKindToRoute(kind: HistoryEntry['kind'] | undefined): string {
   switch (kind) {
@@ -64,8 +83,18 @@ export default function HistoryScreen({ navigation }: Props) {
   const { access } = useProAccess();
   const { setUnit } = useUnitSystem();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [kindFilter, setKindFilter] = useState<HistoryKind | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const visibleEntries = access === 'unlocked' ? entries : entries.slice(0, FREE_HISTORY_LIMIT);
+  const accessibleEntries = useMemo(
+    () => (access === 'unlocked' ? entries : entries.slice(0, FREE_HISTORY_LIMIT)),
+    [access, entries],
+  );
+  const visibleEntries = useMemo(
+    () => filterHistoryEntries(accessibleEntries, { kind: kindFilter, query: searchQuery }),
+    [accessibleEntries, kindFilter, searchQuery],
+  );
   const hasHiddenEntries = access === 'locked' && entries.length > FREE_HISTORY_LIMIT;
 
   useEffect(() => {
@@ -176,7 +205,7 @@ export default function HistoryScreen({ navigation }: Props) {
     (entry: HistoryEntry) => {
       const backfill = entry.params;
       const unitMode = backfill.unit ?? 'fractional';
-      trackGrowthEvent('history_reused', {
+      trackGrowthEvent('history_item_reused', {
         source: 'history_tab',
         bend_type: entry.kind,
         unit_system: unitMode,
@@ -224,6 +253,25 @@ export default function HistoryScreen({ navigation }: Props) {
     [navigation, setUnit],
   );
 
+  const handleCopyEntry = useCallback(
+    async (item: HistoryEntry) => {
+      const ok = await copyToClipboard(formatHistoryCopyText(item), {
+        source: 'history',
+        toolName: item.kind,
+      });
+      if (ok) {
+        setCopiedId(item.id);
+        showAppToast(t('common.copied'));
+        setTimeout(() => {
+          setCopiedId((cur) => (cur === item.id ? null : cur));
+        }, 1600);
+      } else {
+        showAppToast(t('common.copyFailed'));
+      }
+    },
+    [t],
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: HistoryEntry }) => (
       <Card
@@ -233,23 +281,50 @@ export default function HistoryScreen({ navigation }: Props) {
       >
         <View style={styles.itemHeader}>
           <Text
+            numberOfLines={1}
             style={{
               color: theme.colors.textPrimary,
               fontSize: theme.fontSize.body,
               fontWeight: theme.fontWeight.semibold,
+              flex: 1,
+              minWidth: 0,
             }}
           >
             {item.title}
           </Text>
-          <Text
-            style={{
-              color: theme.colors.textSecondary,
-              fontSize: theme.fontSize.secondary,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {formatHistoryTime(item.timestamp)}
-          </Text>
+          <View style={styles.itemMetaRight}>
+            <Text
+              style={{
+                color: theme.colors.textSecondary,
+                fontSize: theme.fontSize.secondary,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {formatHistoryTime(item.timestamp)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('history.copyA11y')}
+              onPress={(event) => {
+                event?.stopPropagation?.();
+                void handleCopyEntry(item);
+              }}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.copyItemBtn,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
+                },
+              ]}
+            >
+              {copiedId === item.id ? (
+                <CheckIcon size={14} color={theme.colors.feasibleText} />
+              ) : (
+                <CopyIcon size={14} color={theme.colors.textSecondary} />
+              )}
+            </Pressable>
+          </View>
         </View>
         <Text
           style={{
@@ -261,20 +336,31 @@ export default function HistoryScreen({ navigation }: Props) {
         >
           {item.inputSummary}
         </Text>
-        <Text
-          style={{
-            color: theme.colors.primaryText,
-            fontSize: theme.fontSize.body,
-            fontWeight: theme.fontWeight.semibold,
-            marginTop: theme.spacing.xs,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {item.resultSummary}
-        </Text>
+        <View style={styles.itemBottomRow}>
+          <Text
+            style={{
+              color: theme.colors.primaryText,
+              fontSize: theme.fontSize.body,
+              fontWeight: theme.fontWeight.semibold,
+              fontVariant: ['tabular-nums'],
+              flex: 1,
+            }}
+          >
+            {item.resultSummary}
+          </Text>
+          <Text
+            style={{
+              color: theme.colors.accentText,
+              fontSize: 11.5,
+              fontWeight: '600',
+            }}
+          >
+            {t('history.loadHint')}
+          </Text>
+        </View>
       </Card>
     ),
-    [handlePress, isWideWeb, theme],
+    [copiedId, handleCopyEntry, handlePress, isWideWeb, t, theme],
   );
 
   const renderFooter = useCallback(() => {
@@ -329,84 +415,169 @@ export default function HistoryScreen({ navigation }: Props) {
     );
   }, [entries.length, hasHiddenEntries, navigation, t, theme]);
 
+  const availableKinds = useMemo(
+    () => new Set(accessibleEntries.map((e) => e.kind)),
+    [accessibleEntries],
+  );
+
   const renderHeader = useCallback(() => {
-    if (Platform.OS === 'android') {
-      const latest = entries[0];
-      return (
-        <View style={{ marginBottom: 4 }}>
+    const latest = entries[0];
+    const showFilterControls = entries.length > 2;
+    return (
+      <View style={{ gap: 8 }}>
+        {Platform.OS === 'android' ? (
           <JobReminderChip
             route={historyKindToRoute(latest?.kind)}
             summary={latest ? `${latest.title}: ${latest.resultSummary}` : ''}
           />
-        </View>
-      );
-    }
-    if (Platform.OS !== 'web' || entries.length === 0) {
-      return null;
-    }
-    return (
-      <Card style={styles.webToolbarCard}>
-        <Text
-          style={{
-            color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.secondary,
-            fontWeight: theme.fontWeight.medium,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {entries.length === 1
-            ? t('history.entryCountOne', { count: entries.length })
-            : t('history.entryCountMany', { count: entries.length })}
-        </Text>
-        <View style={styles.webToolbarActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('history.export')}
-            onPress={handleExport}
-            style={({ pressed }) => [
-              styles.webActionButton,
-              {
-                borderColor: theme.colors.border,
-                backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
-                borderRadius: theme.radius,
-              },
-            ]}
-          >
+        ) : null}
+        {Platform.OS === 'web' && entries.length > 0 ? (
+          <Card style={styles.webToolbarCard}>
             <Text
+              style={{
+                color: theme.colors.textSecondary,
+                fontSize: theme.fontSize.secondary,
+                fontWeight: theme.fontWeight.medium,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {entries.length === 1
+                ? t('history.entryCountOne', { count: entries.length })
+                : t('history.entryCountMany', { count: entries.length })}
+            </Text>
+            <View style={styles.webToolbarActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('history.export')}
+                onPress={handleExport}
+                style={({ pressed }) => [
+                  styles.webActionButton,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
+                    borderRadius: theme.radius,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.webActionButtonText,
+                    { color: theme.colors.accentText },
+                  ]}
+                >
+                  {t('history.export')}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('history.clear')}
+                onPress={handleClear}
+                style={({ pressed }) => [
+                  styles.webActionButton,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
+                    borderRadius: theme.radius,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.webActionButtonText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {t('history.clear')}
+                </Text>
+              </Pressable>
+            </View>
+          </Card>
+        ) : null}
+        {showFilterControls ? (
+          <View style={{ gap: 6 }}>
+            <View
               style={[
-                styles.webActionButtonText,
-                { color: theme.colors.accentText },
+                styles.searchRow,
+                {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
+                  borderRadius: theme.radius,
+                },
               ]}
             >
-              {t('history.export')}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('history.clear')}
-            onPress={handleClear}
-            style={({ pressed }) => [
-              styles.webActionButton,
-              {
-                borderColor: theme.colors.border,
-                backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
-                borderRadius: theme.radius,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.webActionButtonText,
-                { color: theme.colors.textSecondary },
-              ]}
-            >
-              {t('history.clear')}
-            </Text>
-          </Pressable>
-        </View>
-      </Card>
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={t('history.searchPlaceholder')}
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={t('history.searchPlaceholder')}
+                style={[styles.searchInput, { color: theme.colors.textPrimary }]}
+              />
+              {searchQuery.trim() !== '' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.clear')}
+                  onPress={() => setSearchQuery('')}
+                  hitSlop={8}
+                  style={styles.clearSearchBtn}
+                >
+                  <CloseIcon size={15} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+            {availableKinds.size > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterStrip}
+              >
+                {KIND_FILTERS.filter(
+                  (f) => f.key === 'all' || availableKinds.has(f.key),
+                ).map((f) => {
+                  const selected = kindFilter === f.key;
+                  return (
+                    <Pressable
+                      key={f.key}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setKindFilter(f.key)}
+                      style={[
+                        styles.filterChip,
+                        selected
+                          ? {
+                              backgroundColor: theme.colors.controlAccent,
+                              borderColor: theme.colors.controlAccent,
+                            }
+                          : {
+                              backgroundColor: theme.colors.chipBackground,
+                              borderColor: theme.colors.chipBorder,
+                            },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: selected
+                            ? theme.colors.onControlAccent
+                            : theme.colors.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: selected ? '700' : '600',
+                        }}
+                      >
+                        {t(f.labelKey)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
     );
-  }, [entries.length, handleClear, handleExport, t, theme]);
+  }, [availableKinds, entries, handleClear, handleExport, kindFilter, searchQuery, t, theme]);
 
   if (entries.length === 0) {
     return (
@@ -467,6 +638,18 @@ export default function HistoryScreen({ navigation }: Props) {
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
       ListHeaderComponent={renderHeader}
+      ListEmptyComponent={
+        <Text
+          style={{
+            color: theme.colors.textSecondary,
+            fontSize: theme.fontSize.secondary,
+            textAlign: 'center',
+            paddingVertical: 28,
+          }}
+        >
+          {t('history.noFilterMatch')}
+        </Text>
+      }
       ListFooterComponent={renderFooter}
     />
   );
@@ -491,6 +674,60 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  itemMetaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  copyItemBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 4,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    minHeight: 40,
+    gap: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    paddingVertical: 6,
+    minWidth: 0,
+  },
+  clearSearchBtn: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterStrip: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    minHeight: 32,
+    paddingHorizontal: 11,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerActions: {
     flexDirection: 'row',

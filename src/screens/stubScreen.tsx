@@ -16,6 +16,7 @@ import {
 import { calculateStubUpMark } from '../calculators/geometry/geometry';
 import { stubWarnings } from '../calculators/warnings/warnings';
 import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
+import { extractTradeSize } from '../components/benderQuickSheetHelpers';
 import BendGuide from '../components/bendGuide';
 import BendWorkbenchShell from '../components/bendWorkbenchShell';
 import Card from '../components/card';
@@ -24,24 +25,25 @@ import FractionField from '../components/fractionField';
 import WarningBar from '../components/warningBar';
 import { useI18n } from '../i18n';
 import { useCalculatorAnalytics } from '../lib/analytics';
-import { useBenderProfiles } from '../lib/benderProfileStore';
+import { setActiveProfile, useBenderProfiles } from '../lib/benderProfileStore';
 import { useBenderSpec } from '../lib/benderSpecStore';
 import { buildStubCopyText } from '../lib/copyResult';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
 import { trackGrowthEvent } from '../lib/growth';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset, matchesConduitType } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
+import { useWorkbenchMemory } from '../lib/screenMemory';
 import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -51,6 +53,7 @@ type Props = NativeStackScreenProps<CalcStackParamList, 'Stub'>;
 
 const IMPERIAL_PRESETS = ['8', '10', '12', '18', '24'] as const;
 const METRIC_PRESETS = ['200', '250', '300', '450', '600'] as const;
+const STUB_LENGTH_KEYS = ['heightText'] as const;
 
 export default function StubScreen({ route, navigation }: Props) {
   const theme = useTheme();
@@ -58,9 +61,15 @@ export default function StubScreen({ route, navigation }: Props) {
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
 
-  const [memory, setMemory] = useScreenMemory('stub', {
-    heightText: unit === 'metric' ? '300' : '12"',
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'stub',
+    {
+      heightText: unit === 'metric' ? '300' : '12"',
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    STUB_LENGTH_KEYS,
+  );
   const { heightText } = memory;
   const [heightInches, setHeightInches] = useState<number | null>(null);
   const [userTouched, setUserTouched] = useState<boolean>(
@@ -69,7 +78,7 @@ export default function StubScreen({ route, navigation }: Props) {
 
   const { spec, setSpec } = useBenderSpec();
   const { specs: customSpecs, ready: customSpecsReady } = useCustomSpecs();
-  const { activeProfile } = useBenderProfiles();
+  const { activeProfile, userProfiles } = useBenderProfiles();
   const { access } = useProAccess();
 
   useEffect(() => {
@@ -97,7 +106,11 @@ export default function StubScreen({ route, navigation }: Props) {
     setUserTouched(true);
     noteReviewInteraction.reset();
     if (backfill.heightText !== undefined) {
-      setMemory((prev) => ({ ...prev, heightText: backfill.heightText ?? prev.heightText }));
+      setMemory((prev) => ({
+        ...prev,
+        inputUnit: backfill.unit ?? unit,
+        heightText: backfill.heightText ?? prev.heightText,
+      }));
     }
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
@@ -119,7 +132,7 @@ export default function StubScreen({ route, navigation }: Props) {
         if (custom) setSpec(custom);
       }
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const markPoint = useMemo(() => {
     if (heightInches === null) return null;
@@ -152,22 +165,26 @@ export default function StubScreen({ route, navigation }: Props) {
   }, [heightInches, spec, unit]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || markPoint === null || heightInches === null) return null;
+    if (!userTouched || calibratedMark === null || heightInches === null) return null;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'stub',
       title: '90° Stub',
       inputSummary: `${heightText.trim()} · ${displaySpecName(spec)}`,
-      resultSummary: `Mark at ${formatLength(markPoint, unit)}`,
+      resultSummary: `Mark at ${formatLength(calibratedMark, unit)}`,
       timestamp: Date.now(),
       params: { heightText, specKey: specKey(spec), unit },
-      signature: `stub|${heightInches}|${specKey(spec)}|${unit}`,
+      signature: `stub|${heightInches}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, heightInches, heightText, markPoint, spec, unit]);
+  }, [activeProfile.calibrationOffset, calibratedMark, heightInches, heightText, spec, unit, userTouched]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'Stub',
@@ -245,6 +262,7 @@ export default function StubScreen({ route, navigation }: Props) {
       marksRow={[{ tag: t('workbench.datumShort'), value: datumShort, accent: true }]}
       rulerInches={calibratedMark}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="stub"
       emptyHint={emptyHint}
     />
@@ -272,6 +290,7 @@ export default function StubScreen({ route, navigation }: Props) {
         label={t('stub.targetHeight')}
         value={heightText}
         toolName="stub"
+        disableUnitSanitize
         onChangeText={(text) => {
           noteReviewInteraction();
           setHeightText(text);
@@ -314,11 +333,12 @@ export default function StubScreen({ route, navigation }: Props) {
         })}
       </View>
 
-      {/* 单行超紧凑常用 EMT 手弯快捷切换（同步全局 Bender，不重复叠 4 层） */}
+      {/* 单行超紧凑常用 EMT 手弯快捷切换（精确匹配管径，优先保留同规格已校准档案） */}
       <View style={styles.quickSizeRow}>
         {(['1/2', '3/4', '1'] as const).map((sz) => {
           const isSelected =
-            spec.conduit.includes(`${sz}"`) && matchesConduitType(spec.conduit, 'EMT');
+            extractTradeSize(spec.conduit) === `${sz}"` &&
+            matchesConduitType(spec.conduit, 'EMT');
           return (
             <Pressable
               key={sz}
@@ -327,11 +347,21 @@ export default function StubScreen({ route, navigation }: Props) {
               onPress={() => {
                 noteReviewInteraction();
                 setUserTouched(true);
-                setSpec(legacySizeToSpec(sz));
+                const calibratedMatch = userProfiles.find(
+                  (p) =>
+                    p.source === 'calibrated' &&
+                    p.conduitType.trim().toLowerCase() === 'emt' &&
+                    p.conduitSize.trim() === `${sz}"`,
+                );
+                if (calibratedMatch) {
+                  setActiveProfile(calibratedMatch.id);
+                } else {
+                  setSpec(legacySizeToSpec(sz));
+                }
                 trackGrowthEvent('bender_changed', {
                   source: 'stub_quick',
                   mode: 'EMT',
-                  action: 'preset',
+                  action: calibratedMatch ? 'calibrated' : 'preset',
                 });
               }}
               style={[

@@ -251,7 +251,7 @@ export default function CalcHomeScreen({ navigation }: Props) {
       ) : null}
       {recent ? (
         <Card onPress={() => {
-          trackGrowthEvent('history_reused', {
+          trackGrowthEvent('history_item_reused', {
             source: 'home_continue',
             bend_type: recent.kind,
             unit_system: recent.params.unit ?? 'fractional',

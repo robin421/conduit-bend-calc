@@ -6,13 +6,18 @@ import type { BenderSpec } from '../constants.ts';
 import { findBenderSpec } from '../calculators/geometry/benderSpecs.ts';
 import {
   allProfiles,
+  createBenderProfileStore,
   isValidProfile,
   LEGACY_SPEC_STORAGE_KEY,
   loadMigratedState,
   parseProfileState,
+  PROFILE_STORAGE_KEY,
+  RECENT_BENDER_LIMIT,
+  resolveRecentProfiles,
   serializeProfileState,
   type ProfileState,
 } from './benderProfileStore.ts';
+import { standardProfileId } from './profile.ts';
 import { specToProfile } from './profile.ts';
 import type { HistoryStorage } from './historyStore.ts';
 
@@ -96,4 +101,45 @@ test('loadMigratedState: 旧单规格迁移为 custom 档案', async () => {
   assert.equal(migrated?.userProfiles.length, 1);
   assert.equal(migrated?.userProfiles[0]?.name, 'My Bender (migrated)');
   assert.equal(migrated?.activeId, migrated?.userProfiles[0]?.id);
+});
+
+test('createBenderProfileStore: 冷启动并发选中预设不丢用户档案且正确记录 recentIds', async () => {
+  const storage = createMemoryStorage();
+  const initialState: ProfileState = {
+    version: 1,
+    userProfiles: [customProfile],
+    activeId: customProfile.id,
+  };
+  storage.data.set(PROFILE_STORAGE_KEY, serializeProfileState(initialState));
+
+  const store = createBenderProfileStore(storage);
+  const kleinSpec = findBenderSpec('Klein', '51605', '1" EMT')!;
+  const kleinId = standardProfileId(kleinSpec);
+  const ideal34Id = standardProfileId(findBenderSpec('Ideal', '74-027', '3/4" EMT')!);
+
+  // 异步 load 完成前先切换弯管器
+  store.selectSpecByValue(kleinSpec);
+  const loaded = await store.load();
+  assert.equal(loaded.userProfiles.length, 1);
+  assert.equal(loaded.userProfiles[0]?.name, 'Shop bender');
+  assert.equal(loaded.activeId, kleinId);
+  assert.deepEqual(loaded.recentIds, [kleinId]);
+
+  // 连续切换并限制 recentIds 上限
+  store.setActive(ideal34Id);
+  store.setActive(customProfile.id);
+  const state = store.getState()!;
+  assert.equal(state.activeId, customProfile.id);
+  assert.equal(state.recentIds?.length, 3);
+  assert.ok((state.recentIds?.length ?? 0) <= RECENT_BENDER_LIMIT);
+
+  const recentExcludingActive = resolveRecentProfiles(
+    allProfiles(state.userProfiles),
+    state.recentIds,
+    state.activeId,
+  );
+  assert.deepEqual(
+    recentExcludingActive.map((p) => p.id),
+    [ideal34Id, kleinId],
+  );
 });

@@ -10,6 +10,7 @@ import {
   PURCHASE_MESSAGE_KEYS,
   SKU_UNAVAILABLE_MESSAGE,
   billingResponseFromError,
+  isRecoverableBillingResponse,
   purchaseErrorMessage,
   purchaseMessageKey,
   type IapGateway,
@@ -157,4 +158,55 @@ test('恢复购买连接失败 → pro_restore_result 带 billing_response', asy
   assert.equal(restore[1].outcome, 'failed');
   assert.equal(restore[1].billing_response, 'SERVICE_DISCONNECTED');
   assert.equal(restore[1].error_code, 'E_NETWORK_ERROR');
+});
+
+test('非可恢复 Billing 错误（BILLING_UNAVAILABLE / FEATURE_NOT_SUPPORTED）停止无意义自动重试', async () => {
+  assert.equal(isRecoverableBillingResponse('BILLING_UNAVAILABLE'), false);
+  assert.equal(isRecoverableBillingResponse('FEATURE_NOT_SUPPORTED'), false);
+  assert.equal(isRecoverableBillingResponse('PLAY_SERVICES_UNAVAILABLE'), false);
+  assert.equal(isRecoverableBillingResponse('DEVELOPER_ERROR'), false);
+  assert.equal(isRecoverableBillingResponse('SERVICE_DISCONNECTED'), true);
+  assert.equal(isRecoverableBillingResponse('NETWORK_ERROR'), true);
+
+  let initCalls = 0;
+  const gw = gateway(
+    nativeError(
+      'E_SERVICE_ERROR',
+      'Billing is unavailable. This may be a problem with your device, or the Play Store may be down.',
+    ),
+  );
+  gw.init = () => {
+    initCalls += 1;
+    return Promise.reject(
+      nativeError(
+        'E_SERVICE_ERROR',
+        'Billing is unavailable. This may be a problem with your device, or the Play Store may be down.',
+      ),
+    );
+  };
+  const { store } = setup(gw);
+  await store.init();
+  assert.equal(initCalls, 1);
+  assert.equal(store.snapshot().skuFailureReason, 'connection_failed');
+  assert.equal(store.snapshot().skuBillingResponse, 'BILLING_UNAVAILABLE');
+  assert.equal(store.snapshot().skuAvailability, 'unknown');
+  assert.equal(store.snapshot().productPrice, null);
+  // 未加载价格时 buy 必须被拦截，不得发起原生购买
+  const buyRes = await store.buy({ source: 'direct', scene: 'calibration' });
+  assert.equal(buyRes.ok, false);
+});
+
+test('FEATURE_NOT_SUPPORTED（query 阶段）保留诊断字段且不进入可用购买态', async () => {
+  const gw = gateway(
+    null,
+    nativeError('E_SERVICE_ERROR', 'This feature is not available on your device.'),
+  );
+  const { store } = setup(gw);
+  await store.init();
+  const snap = store.snapshot();
+  assert.equal(snap.skuFailureReason, 'query_failed');
+  assert.equal(snap.skuBillingResponse, 'FEATURE_NOT_SUPPORTED');
+  assert.equal(snap.skuFailureStage, 'query');
+  assert.equal(snap.skuAvailability, 'unknown');
+  assert.equal(snap.productPrice, null);
 });

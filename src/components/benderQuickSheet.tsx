@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -16,11 +17,12 @@ import {
 } from '../calculators/geometry/benderSpecs';
 import type { BenderSpec } from '../constants';
 import { useI18n } from '../i18n';
-import { useBenderProfiles } from '../lib/benderProfileStore';
+import { selectSpecByValue, useBenderProfiles } from '../lib/benderProfileStore';
 import { trackGrowthEvent } from '../lib/growth';
 import { useReviewModalGuard } from '../lib/inAppReview';
+import { formatSignedDelta } from '../lib/pendingCalibrationDraftStore';
 import { useProAccess } from '../lib/proStore';
-import { profileToSpec, type ConduitType } from '../lib/profile';
+import { profileToSpec, type BenderProfile, type ConduitType } from '../lib/profile';
 import { formatLength } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import { useTheme } from '../theme';
@@ -28,7 +30,10 @@ import {
   conduitTypeFromSpec,
   extractTradeSize,
   filterPresetSpecs,
+  formatCompactProfileLabel,
   listTradeSizesForMaterial,
+  searchPresetSpecs,
+  searchUserProfiles,
 } from './benderQuickSheetHelpers';
 import { CheckIcon, ChevronRightIcon, CloseIcon } from './toolIcons';
 
@@ -62,7 +67,7 @@ export default function BenderQuickSheet({
   const { t } = useI18n();
   const { unit } = useUnitSystem();
   const { access } = useProAccess();
-  const { activeProfile, userProfiles, setActive } = useBenderProfiles();
+  const { activeProfile, userProfiles, recentProfiles, setActive } = useBenderProfiles();
   const currentSpec = useMemo(() => profileToSpec(activeProfile), [activeProfile]);
 
   const [material, setMaterial] = useState<ConduitType>(() =>
@@ -71,6 +76,7 @@ export default function BenderQuickSheet({
   const [tradeSize, setTradeSize] = useState<string>(
     () => extractTradeSize(currentSpec.conduit) ?? '1/2"',
   );
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (!visible) return;
@@ -79,12 +85,18 @@ export default function BenderQuickSheet({
     const currentSize = extractTradeSize(currentSpec.conduit);
     setMaterial(nextMat);
     setTradeSize(currentSize && sizes.includes(currentSize) ? currentSize : (sizes[0] ?? '1/2"'));
+    setSearchQuery('');
   }, [visible, currentSpec]);
 
+  const hasSearch = searchQuery.trim().length > 0;
   const sizes = useMemo(() => listTradeSizesForMaterial(material), [material]);
   const presets = useMemo(
-    () => filterPresetSpecs(material, tradeSize),
-    [material, tradeSize],
+    () => (hasSearch ? searchPresetSpecs(searchQuery) : filterPresetSpecs(material, tradeSize)),
+    [hasSearch, material, searchQuery, tradeSize],
+  );
+  const filteredUserProfiles = useMemo(
+    () => (hasSearch ? searchUserProfiles(userProfiles, searchQuery) : userProfiles),
+    [hasSearch, searchQuery, userProfiles],
   );
   const activeKey = specKey(currentSpec);
 
@@ -97,10 +109,6 @@ export default function BenderQuickSheet({
   };
 
   const handleSelectSpec = (nextSpec: BenderSpec) => {
-    // 通过 standard profile ID 或 spec 值选中
-    const { selectSpecByValue } = require('../lib/benderProfileStore') as {
-      selectSpecByValue: (s: BenderSpec) => void;
-    };
     selectSpecByValue(nextSpec);
     trackGrowthEvent('bender_changed', {
       source,
@@ -110,13 +118,13 @@ export default function BenderQuickSheet({
     onClose();
   };
 
-  const handleSelectUserProfile = (id: string) => {
-    const chosen = userProfiles.find((p) => p.id === id);
+  const handleSelectUserProfile = (id: string, chosenList: readonly BenderProfile[] = userProfiles) => {
+    const chosen = chosenList.find((p) => p.id === id);
     setActive(id);
     trackGrowthEvent('bender_changed', {
       source,
       mode: chosen ? conduitTypeFromSpec(profileToSpec(chosen)) : material,
-      action: chosen?.source === 'calibrated' ? 'calibrated' : 'custom',
+      action: chosen?.source === 'calibrated' ? 'calibrated' : chosen?.source === 'custom' ? 'custom' : 'preset',
     });
     onClose();
   };
@@ -129,6 +137,18 @@ export default function BenderQuickSheet({
       takeUp: formatLength(spec.takeUp, unit),
       radius: formatLength(spec.centerlineRadius, unit),
       datum,
+    });
+  };
+
+  const formatProfileExtraNote = (prof: BenderProfile): string | null => {
+    const hasOffset = Math.abs(prof.calibrationOffset) > 1e-6;
+    const nominal = prof.nominalDeduct ?? prof.takeUp;
+    const hasDeductDiff = prof.actualDeduct !== null && Math.abs(prof.actualDeduct - nominal) > 1e-6;
+    if (!hasOffset && !hasDeductDiff) return null;
+    const offsetStr = hasOffset ? formatSignedDelta(prof.calibrationOffset, unit) : formatSignedDelta((prof.actualDeduct ?? nominal) - nominal, unit);
+    return t('benderSheet.offsetNote', {
+      nominal: formatLength(nominal, unit),
+      offset: offsetStr,
     });
   };
 
@@ -173,169 +193,263 @@ export default function BenderQuickSheet({
           </View>
 
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* 材质 */}
-            <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
-              {t('benderSheet.conduitMaterial')}
-            </Text>
+            {/* 品牌 / 型号 / 管径快速搜索 */}
             <View
               style={[
-                styles.segmentTrack,
+                styles.searchBox,
                 {
-                  backgroundColor: theme.colors.surfaceElevated,
+                  backgroundColor: theme.colors.background,
                   borderColor: theme.colors.border,
                 },
               ]}
             >
-              {MATERIALS.map((opt) => {
-                const selected = material === opt.key;
-                return (
-                  <Pressable
-                    key={opt.key}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => handleMaterialPress(opt.key)}
-                    style={[
-                      styles.segmentItem,
-                      selected
-                        ? {
-                            backgroundColor:
-                              theme.scheme === 'dark'
-                                ? theme.colors.controlAccent
-                                : theme.colors.primary,
-                          }
-                        : null,
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: selected
-                          ? theme.scheme === 'dark'
-                            ? theme.colors.onControlAccent
-                            : theme.colors.onPrimary
-                          : theme.colors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={t('benderSheet.searchPlaceholder')}
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={t('benderSheet.searchPlaceholder')}
+                style={[styles.searchInput, { color: theme.colors.textPrimary }]}
+              />
+              {hasSearch ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.clear')}
+                  onPress={() => setSearchQuery('')}
+                  hitSlop={8}
+                  style={styles.searchClearBtn}
+                >
+                  <CloseIcon size={15} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
             </View>
 
-            {/* 管径快选 */}
-            <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
-              {t('benderSheet.tradeSize')}
-            </Text>
-            <View style={styles.sizeRow}>
-              {sizes.map((sz) => {
-                const selected = tradeSize === sz;
-                return (
-                  <Pressable
-                    key={sz}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setTradeSize(sz)}
-                    style={[
-                      styles.sizeChip,
-                      {
-                        backgroundColor: selected
-                          ? theme.scheme === 'dark'
-                            ? theme.colors.controlAccent
-                            : `${theme.colors.accent}2E`
-                          : theme.colors.chipBackground,
-                        borderColor: selected
-                          ? theme.colors.accent
-                          : theme.colors.chipBorder,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color:
-                          selected && theme.scheme === 'dark'
-                            ? theme.colors.onControlAccent
-                            : theme.colors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: selected ? '700' : '600',
-                        fontVariant: ['tabular-nums'],
-                      }}
+            {/* 最近使用快捷切换（无搜索词时展示，1 tap 切换常用弯管器） */}
+            {!hasSearch && recentProfiles.length > 0 ? (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
+                  {t('benderSheet.recent')}
+                </Text>
+                <View style={styles.sizeRow}>
+                  {recentProfiles.slice(0, 3).map((prof) => (
+                    <Pressable
+                      key={prof.id}
+                      accessibilityRole="button"
+                      onPress={() => handleSelectUserProfile(prof.id, recentProfiles)}
+                      style={[
+                        styles.recentChip,
+                        {
+                          backgroundColor: theme.colors.chipBackground,
+                          borderColor: theme.colors.chipBorder,
+                        },
+                      ]}
                     >
-                      {sz}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* 匹配的预设弯管器 */}
-            <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
-              {t('benderSheet.benderModel')}
-            </Text>
-            <View
-              style={[
-                styles.modelList,
-                { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-              ]}
-            >
-              {presets.map((item, idx) => {
-                const selected = activeProfile.source === 'standard' && specKey(item) === activeKey;
-                return (
-                  <Pressable
-                    key={specKey(item)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => handleSelectSpec(item)}
-                    style={[
-                      styles.modelRow,
-                      idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border } : null,
-                      selected
-                        ? {
-                            backgroundColor:
-                              theme.scheme === 'dark'
-                                ? `${theme.colors.accent}1F`
-                                : `${theme.colors.accent}24`,
-                          }
-                        : { backgroundColor: theme.colors.card },
-                    ]}
-                  >
-                    <View style={styles.modelTextWrap}>
                       <Text
                         numberOfLines={1}
                         style={{
                           color: theme.colors.textPrimary,
-                          fontSize: 15,
+                          fontSize: 12.5,
                           fontWeight: '600',
-                        }}
-                      >
-                        {displaySpecName(item)}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: theme.colors.textSecondary,
-                          fontSize: 12,
-                          marginTop: 2,
                           fontVariant: ['tabular-nums'],
                         }}
                       >
-                        {formatSpecCaption(item)}
+                        {formatCompactProfileLabel(prof)}
                       </Text>
-                    </View>
-                    {selected ? (
-                      <CheckIcon size={18} color={theme.colors.accentText} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* 材质 & 管径（无搜索词时展示；搜索时跨品牌/材质直出匹配结果） */}
+            {!hasSearch ? (
+              <>
+                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
+                  {t('benderSheet.conduitMaterial')}
+                </Text>
+                <View
+                  style={[
+                    styles.segmentTrack,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  {MATERIALS.map((opt) => {
+                    const selected = material === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => handleMaterialPress(opt.key)}
+                        style={[
+                          styles.segmentItem,
+                          selected
+                            ? {
+                                backgroundColor:
+                                  theme.scheme === 'dark'
+                                    ? theme.colors.controlAccent
+                                    : theme.colors.primary,
+                              }
+                            : null,
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected
+                              ? theme.scheme === 'dark'
+                                ? theme.colors.onControlAccent
+                                : theme.colors.onPrimary
+                              : theme.colors.textPrimary,
+                            fontSize: 14,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
+                  {t('benderSheet.tradeSize')}
+                </Text>
+                <View style={styles.sizeRow}>
+                  {sizes.map((sz) => {
+                    const selected = tradeSize === sz;
+                    return (
+                      <Pressable
+                        key={sz}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setTradeSize(sz)}
+                        style={[
+                          styles.sizeChip,
+                          {
+                            backgroundColor: selected
+                              ? theme.scheme === 'dark'
+                                ? theme.colors.controlAccent
+                                : `${theme.colors.accent}2E`
+                              : theme.colors.chipBackground,
+                            borderColor: selected
+                              ? theme.colors.accent
+                              : theme.colors.chipBorder,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color:
+                              selected && theme.scheme === 'dark'
+                                ? theme.colors.onControlAccent
+                                : theme.colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: selected ? '700' : '600',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {sz}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+
+            {/* 匹配的预设弯管器 */}
+            {presets.length > 0 ? (
+              <>
+                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: hasSearch ? 4 : 14 }]}>
+                  {t('benderSheet.benderModel')}
+                </Text>
+                <View
+                  style={[
+                    styles.modelList,
+                    { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
+                  ]}
+                >
+                  {presets.map((item, idx) => {
+                    const selected = activeProfile.source === 'standard' && specKey(item) === activeKey;
+                    return (
+                      <Pressable
+                        key={specKey(item)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => handleSelectSpec(item)}
+                        style={[
+                          styles.modelRow,
+                          idx > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border } : null,
+                          selected
+                            ? {
+                                backgroundColor:
+                                  theme.scheme === 'dark'
+                                    ? `${theme.colors.accent}1F`
+                                    : `${theme.colors.accent}24`,
+                              }
+                            : { backgroundColor: theme.colors.card },
+                        ]}
+                      >
+                        <View style={styles.modelTextWrap}>
+                          <View style={styles.nameBadgeRow}>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: theme.colors.textPrimary,
+                                fontSize: 15,
+                                fontWeight: '600',
+                                flexShrink: 1,
+                              }}
+                            >
+                              {displaySpecName(item)}
+                            </Text>
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: theme.colors.surfaceElevated,
+                                  borderColor: theme.colors.border,
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: theme.colors.textSecondary, fontSize: 10, fontWeight: '600' }}>
+                                {t('benderSheet.factoryPresetBadge')}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              color: theme.colors.textSecondary,
+                              fontSize: 12,
+                              marginTop: 2,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatSpecCaption(item)}
+                          </Text>
+                        </View>
+                        {selected ? (
+                          <CheckIcon size={18} color={theme.colors.accentText} />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
 
             {/* 用户已保存的校准/自定义弯管器档案 */}
-            {userProfiles.length > 0 ? (
+            {filteredUserProfiles.length > 0 ? (
               <>
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
                   {t('benderSheet.myBenders')}
@@ -346,9 +460,10 @@ export default function BenderQuickSheet({
                     { borderColor: theme.colors.border, backgroundColor: theme.colors.background },
                   ]}
                 >
-                  {userProfiles.map((prof, idx) => {
+                  {filteredUserProfiles.map((prof, idx) => {
                     const selected = activeProfile.id === prof.id;
                     const profSpec = profileToSpec(prof);
+                    const extraNote = formatProfileExtraNote(prof);
                     return (
                       <Pressable
                         key={prof.id}
@@ -378,6 +493,7 @@ export default function BenderQuickSheet({
                                 color: theme.colors.textPrimary,
                                 fontSize: 15,
                                 fontWeight: '600',
+                                flexShrink: 1,
                               }}
                             >
                               {prof.name}
@@ -406,6 +522,20 @@ export default function BenderQuickSheet({
                           >
                             {formatSpecCaption(profSpec)}
                           </Text>
+                          {extraNote ? (
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: theme.colors.accentText,
+                                fontSize: 11.5,
+                                fontWeight: '600',
+                                marginTop: 2,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {extraNote}
+                            </Text>
+                          ) : null}
                         </View>
                         {selected ? (
                           <CheckIcon size={18} color={theme.colors.accentText} />
@@ -415,6 +545,19 @@ export default function BenderQuickSheet({
                   })}
                 </View>
               </>
+            ) : null}
+
+            {hasSearch && presets.length === 0 && filteredUserProfiles.length === 0 ? (
+              <Text
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 13,
+                  textAlign: 'center',
+                  paddingVertical: 18,
+                }}
+              >
+                {t('benderSheet.noResults')}
+              </Text>
             ) : null}
 
             {/* 底部克制入口：校准 & 自定义 */}
@@ -506,6 +649,36 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 6,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    minHeight: 40,
+    marginBottom: 12,
+    gap: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    paddingVertical: 6,
+    minWidth: 0,
+  },
+  searchClearBtn: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentChip: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionLabel: {
     fontSize: 11,

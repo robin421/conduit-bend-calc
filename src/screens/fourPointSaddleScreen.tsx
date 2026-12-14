@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   fourPointSaddleFeasibility,
@@ -30,39 +30,58 @@ import { useBenderSpec } from '../lib/benderSpecStore';
 import { buildSaddleCopyText } from '../lib/copyResult';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
 import {
+  setSharedObstacleHeight,
+  useSharedObstacleHeight,
+  useWorkbenchMemory,
+} from '../lib/screenMemory';
+import {
+  formatInputValueForUnit,
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
+import { useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<CalcStackParamList, 'FourPointSaddle'>;
 
 const DEFAULT_ANGLE: OffsetAngle = 30;
+const IMPERIAL_PRESETS = ['2', '4', '6', '8', '10'] as const;
+const METRIC_PRESETS = ['50', '100', '150', '200', '250'] as const;
+const SADDLE4_LENGTH_KEYS = ['heightText', 'widthText'] as const;
 
 export default function FourPointSaddleScreen({ route, navigation }: Props) {
+  const theme = useTheme();
   const { t } = useI18n();
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
 
-  const [memory, setMemory] = useScreenMemory('fourPointSaddle', {
-    heightText: unit === 'metric' ? '100' : '4"',
-    widthText: unit === 'metric' ? '250' : '10"',
-    angle: DEFAULT_ANGLE,
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'fourPointSaddle',
+    {
+      heightText: unit === 'metric' ? '100' : '4"',
+      widthText: unit === 'metric' ? '250' : '10"',
+      angle: DEFAULT_ANGLE,
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    SADDLE4_LENGTH_KEYS,
+  );
   const { heightText, widthText, angle } = memory;
   const [heightInches, setHeightInches] = useState<number | null>(null);
   const [widthInches, setWidthInches] = useState<number | null>(null);
+  const [widthOpenToken, setWidthOpenToken] = useState(0);
+  const sharedObstacleHeight = useSharedObstacleHeight();
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
@@ -100,6 +119,12 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
     [setMemory],
   );
 
+  useEffect(() => {
+    if (focused && userTouched && heightInches !== null) {
+      setSharedObstacleHeight(heightInches);
+    }
+  }, [focused, heightInches, userTouched]);
+
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
@@ -110,20 +135,18 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
     appliedBackfill.current = backfill;
     setUserTouched(true);
     noteReviewInteraction.reset();
-    if (backfill.heightText !== undefined) {
-      setMemory((prev) => ({ ...prev, heightText: backfill.heightText ?? prev.heightText }));
-    }
-    if (backfill.widthText !== undefined) {
-      setMemory((prev) => ({ ...prev, widthText: backfill.widthText ?? prev.widthText }));
-    }
-    if (backfill.angle !== undefined) {
-      setMemory((prev) => ({ ...prev, angle: backfill.angle ?? prev.angle }));
-    }
+    setMemory((prev) => ({
+      ...prev,
+      inputUnit: backfill.unit ?? unit,
+      ...(backfill.heightText !== undefined ? { heightText: backfill.heightText ?? prev.heightText } : {}),
+      ...(backfill.widthText !== undefined ? { widthText: backfill.widthText ?? prev.widthText } : {}),
+      ...(backfill.angle !== undefined ? { angle: backfill.angle ?? prev.angle } : {}),
+    }));
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
       if (resolved) setSpec(resolved);
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const result = useMemo(() => {
     if (heightInches === null || widthInches === null) return null;
@@ -169,22 +192,26 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
   }, [angle, result, spec, widthInches]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || !result || heightInches === null || widthInches === null) return null;
+    if (!userTouched || !result || calibratedSpacing === null || heightInches === null || widthInches === null) return null;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'fourPointSaddle',
       title: '4-Point Saddle',
       inputSummary: `${heightText.trim()} · ${widthText.trim()} · ${angle}°`,
-      resultSummary: `Spacing ${formatLength(result.markSpacingInches, unit)} · span ${formatLength(result.spanInches, unit)}`,
+      resultSummary: `Spacing ${formatLength(calibratedSpacing, unit)} · span ${formatLength(result.spanInches, unit)}`,
       timestamp: Date.now(),
       params: { heightText, widthText, angle, specKey: specKey(spec), unit },
-      signature: `four-point-saddle|${heightInches}|${widthInches}|${angle}|${specKey(spec)}|${unit}`,
+      signature: `four-point-saddle|${heightInches}|${widthInches}|${angle}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, angle, heightInches, heightText, result, spec, unit, widthInches, widthText]);
+  }, [activeProfile.calibrationOffset, angle, calibratedSpacing, heightInches, heightText, result, spec, unit, userTouched, widthInches, widthText]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'FourPointSaddle',
@@ -258,6 +285,7 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
       }
       rulerInches={calibratedSpacing}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="saddle4"
       emptyHint={t('calc.enterValuesHint')}
     />
@@ -279,12 +307,17 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
     />
   ) : null;
 
+  const presets = unit === 'metric' ? METRIC_PRESETS : IMPERIAL_PRESETS;
+  const c = theme.colors;
+
   const controls = (
     <Card style={styles.controlCard}>
       <FractionField
         label={t('calc.obstacleHeight')}
         value={heightText}
         toolName="saddle4"
+        disableUnitSanitize
+        onNext={() => setWidthOpenToken((n) => n + 1)}
         onChangeText={(text) => {
           noteReviewInteraction();
           setHeightText(text);
@@ -293,10 +326,61 @@ export default function FourPointSaddleScreen({ route, navigation }: Props) {
         unit={unit}
         placeholder={unit === 'metric' ? t('placeholder.mm100') : t('placeholder.inch4')}
       />
+      <View style={styles.presetRow}>
+        {sharedObstacleHeight !== null &&
+        (heightInches === null || Math.abs(sharedObstacleHeight - heightInches) > 1e-3) ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              noteReviewInteraction();
+              setHeightText(formatInputValueForUnit(sharedObstacleHeight, unit));
+            }}
+            style={[
+              styles.chip,
+              { backgroundColor: c.surfaceElevated, borderColor: c.accentText },
+            ]}
+          >
+            <Text style={[styles.chipText, { color: c.accentText, fontWeight: '700' }]}>
+              {t('workbench.useLastHeight', { value: formatLength(sharedObstacleHeight, unit) })}
+            </Text>
+          </Pressable>
+        ) : null}
+        {presets.map((h) => {
+          const clean = heightText.trim().replace(/["\s]|mm$/g, '');
+          const isSelected = clean === h;
+          return (
+            <Pressable
+              key={h}
+              accessibilityRole="button"
+              onPress={() => {
+                noteReviewInteraction();
+                setHeightText(unit === 'metric' ? h : `${h}"`);
+              }}
+              style={[
+                styles.chip,
+                isSelected
+                  ? { backgroundColor: `${c.accent}2E`, borderColor: c.accent }
+                  : { backgroundColor: c.chipBackground, borderColor: c.chipBorder },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: c.textPrimary, fontWeight: isSelected ? '700' : '600' },
+                ]}
+              >
+                {unit === 'metric' ? `${h}mm` : `${h}"`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <FractionField
         label={t('calc.obstacleWidth')}
         value={widthText}
         toolName="saddle4"
+        disableUnitSanitize
+        openRequestToken={widthOpenToken}
         onChangeText={(text) => {
           noteReviewInteraction();
           setWidthText(text);
@@ -332,5 +416,23 @@ const styles = StyleSheet.create({
   controlCard: {
     padding: 11,
     gap: 9,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    alignItems: 'center',
+  },
+  chip: {
+    minHeight: 33,
+    paddingHorizontal: 9,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: {
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
 });

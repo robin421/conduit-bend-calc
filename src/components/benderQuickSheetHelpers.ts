@@ -5,7 +5,7 @@
  */
 
 import { BENDER_SPECS, type BenderSpec } from '../constants.ts';
-import { matchesConduitType, type ConduitType } from '../lib/profile.ts';
+import { matchesConduitType, type BenderProfile, type ConduitType } from '../lib/profile.ts';
 
 export const TRADE_SIZE_ORDER: readonly string[] = [
   '1/2"',
@@ -65,4 +65,55 @@ export function formatCompactBenderLabel(spec: BenderSpec): string {
     return spec.customName?.trim() || spec.conduit;
   }
   return `${spec.brand} ${spec.conduit}`;
+}
+
+/** 按品牌 / 型号 / 管径 / 名称关键字检索预设弯管器（大小写不敏感，多词 AND 匹配）。 */
+export function searchPresetSpecs(
+  query: string,
+  material?: ConduitType,
+): BenderSpec[] {
+  const tokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+  const pool = material
+    ? BENDER_SPECS.filter((spec) => matchesConduitType(spec.conduit, material))
+    : [...BENDER_SPECS];
+  if (tokens.length === 0) {
+    return pool;
+  }
+  return pool.filter((spec) => {
+    const haystack = `${spec.brand} ${spec.model} ${spec.conduit}`.toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
+
+/** 按名称 / 品牌 / 型号 / 管径检索用户自定义或已校准档案。 */
+export function searchUserProfiles(
+  profiles: readonly BenderProfile[],
+  query: string,
+): BenderProfile[] {
+  const tokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+  if (tokens.length === 0) {
+    return [...profiles];
+  }
+  return profiles.filter((profile) => {
+    const haystack =
+      `${profile.name} ${profile.brand} ${profile.model} ${profile.conduitSize} ${profile.conduitType}`.toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
+
+/** 快捷标签：Standard 显示 `Brand Size Type`，Custom/Calibrated 显示档案名。 */
+export function formatCompactProfileLabel(profile: BenderProfile): string {
+  if (profile.source !== 'standard') {
+    return profile.name;
+  }
+  const conduit = `${profile.conduitSize} ${profile.conduitType}`.trim();
+  return `${profile.brand} ${conduit}`.trim();
 }

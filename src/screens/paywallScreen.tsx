@@ -245,6 +245,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     available={state.skuAvailability === 'available'}
     price={state.productPrice}
     failureReason={state.skuFailureReason}
+    billingResponse={state.skuBillingResponse}
     error={localError ?? state.lastError}
     isWeb={Platform.OS === 'web'}
     continuing={actions.has('continue')}

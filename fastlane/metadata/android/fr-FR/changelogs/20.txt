@@ -1,0 +1,5 @@
+Nouveautés v2.1.2 :
+• Recherche plus rapide des préréglages de cintreuse avec bascule rapide des profils récents
+• Passage plus fluide entre unités impériales/métriques et saisie optimisée au pavé de fractions
+• Historique des calculs dédupliqué avec copie et exportation plus rapides
+• Statut de connexion de facturation plus clair

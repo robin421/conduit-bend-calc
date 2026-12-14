@@ -6,6 +6,7 @@ import {
   createScreenMemoryRestoreGuard,
   createScreenMemoryStore,
   parseScreenMemory,
+  reconcileScreenMemoryUnit,
   SCREEN_MEMORY_KEY_PREFIX,
   screenMemoryStorageKey,
   serializeScreenMemory,
@@ -130,4 +131,32 @@ test('store: 屏幕键互相隔离', async () => {
   await store.save('stub', { heightText: '12"' });
   assert.deepEqual(await store.load('offset', initial), { heightText: '6"', angle: 45 });
   assert.deepEqual(await store.load('stub', { heightText: '' }), { heightText: '12"' });
+});
+
+test('reconcileScreenMemoryUnit: 切换单位物理换算，回填匹配单位时不二次换算', () => {
+  const toMetric = reconcileScreenMemoryUnit(
+    { heightText: '6"', obstacleDistanceText: '', inputUnit: 'fractional' as const },
+    'metric',
+    ['heightText', 'obstacleDistanceText'],
+  );
+  assert.equal(toMetric.heightText, '152');
+  assert.equal(toMetric.obstacleDistanceText, '');
+  assert.equal(toMetric.inputUnit, 'metric');
+
+  // 已是目标单位时（例如历史回填），保持原样
+  const backfillSame = reconcileScreenMemoryUnit(
+    { heightText: '150', inputUnit: 'metric' as const },
+    'metric',
+    ['heightText'],
+  );
+  assert.equal(backfillSame.heightText, '150');
+
+  // 旧存储无 inputUnit 时，带引号的英制文本切到 metric 仍可安全换算
+  const legacyImperial = reconcileScreenMemoryUnit(
+    { heightText: '6"' } as { heightText: string; inputUnit?: 'fractional' | 'decimal' | 'metric' },
+    'metric',
+    ['heightText'],
+  );
+  assert.equal(legacyImperial.heightText, '152');
+  assert.equal(legacyImperial.inputUnit, 'metric');
 });

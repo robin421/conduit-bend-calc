@@ -214,6 +214,22 @@ const BILLING_MESSAGE_PREFIXES: ReadonlyArray<readonly [string, BillingResponseN
   ['IAP connection unavailable', 'CONNECTION_FALSE'],
 ];
 
+const NON_RECOVERABLE_BILLING_RESPONSES: ReadonlySet<BillingResponseName> = new Set([
+  'BILLING_UNAVAILABLE',
+  'FEATURE_NOT_SUPPORTED',
+  'PLAY_SERVICES_UNAVAILABLE',
+  'DEVELOPER_ERROR',
+  'ITEM_UNAVAILABLE',
+]);
+
+/** 区分瞬时连接异常（值得自动重连一次）与设备/商店不支持类异常（停止无意义自动重试）。 */
+export function isRecoverableBillingResponse(
+  response: BillingResponseName | null | undefined,
+): boolean {
+  if (!response) return true;
+  return !NON_RECOVERABLE_BILLING_RESPONSES.has(response);
+}
+
 /** 从原生错误还原 Billing 响应码名称；无错误返回 undefined，未知文案返回 'OTHER'。 */
 export function billingResponseFromError(error: unknown): BillingResponseName | undefined {
   if (error === undefined || error === null) return undefined;

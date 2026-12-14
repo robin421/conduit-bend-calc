@@ -6,7 +6,7 @@ export type GrowthEvent =
   | 'pro_buy_tapped' | 'pro_retry_tapped' | 'pro_paywall_sku_loaded' | 'pro_paywall_price_status' | 'pro_entitlement_granted'
   | 'pro_paywall_demo_interacted'
   | 'calibration_try_started' | 'calibration_result_previewed' | 'calibration_save_gated' | 'calibration_draft_auto_applied'
-  | 'history_saved' | 'history_exported' | 'history_reused' | 'bender_calibrated' | 'result_copied'
+  | 'history_saved' | 'history_exported' | 'history_reused' | 'history_item_reused' | 'bender_calibrated' | 'result_copied'
   | 'feedback_opened' | 'feedback_submitted' | 'feedback_submit_failed'
   | 'cross_promo_tapped'
   | 'home_starter_tapped'
@@ -39,7 +39,8 @@ export interface GrowthEventParams {
   billing_response?: string;
   /** 价格加载失败阶段：connect / query。 */
   stage?: string;
-  /** 事件触发方式，如 history_saved 的 'auto'。 */
+  /** 事件触发方式，如 history_saved 的 'auto' | 'manual'。 */
   trigger?: string;
+  save_trigger?: 'auto' | 'manual';
   load_ms?: number;
 }

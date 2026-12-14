@@ -388,10 +388,22 @@ gtag('config', '{gid}');
 </script>"""
 
 AMPLITUDE_WEB_API_KEY = "8e0f0f58b4e02e2a2583aae77b8c8d9b"
+try:
+  import json as _json
+  with open(os.path.join(os.path.dirname(__file__), "..", "app.json"), encoding="utf-8") as _f:
+    _app_cfg = _json.load(_f).get("expo", {})
+    _AMP_APP_VERSION = str(_app_cfg.get("version") or "unknown")
+    _AMP_BUILD_ID = os.environ.get("EXPO_PUBLIC_BUILD_ID") or f"web-{_app_cfg.get('android', {}).get('versionCode', 'unknown')}"
+except Exception:
+  _AMP_APP_VERSION = "unknown"
+  _AMP_BUILD_ID = "web"
+
 AMPLITUDE_TEMPLATE = """<script>
 (function(){{
   var KEY={api_key};
   var SLUG={page_slug};
+  var APP_VER={app_version};
+  var BUILD_ID={build_id};
   var LS_KEY='@conduit_amplitude_device_id';
   var UTM_KEY='@conduit_amplitude_utm';
   function isExcluded(){{
@@ -456,7 +468,19 @@ AMPLITUDE_TEMPLATE = """<script>
     try{{
       if(!navigator.sendBeacon)return;
       var now=Date.now();
-      var props={{page_slug:SLUG,source:src}};
+      var props={{
+        app_version:APP_VER,
+        build_id:BUILD_ID,
+        build_type:'release',
+        app_env:'production',
+        installer_source:'web',
+        is_internal_tester:false,
+        is_internal_build:false,
+        is_test_lab:false,
+        is_automation:false,
+        page_slug:SLUG,
+        source:src
+      }};
       if(ev==='google_play_cta_clicked'){{
         props.utm_source='web_seo';
         props.utm_medium='article_cta';
@@ -475,6 +499,7 @@ AMPLITUDE_TEMPLATE = """<script>
           event_type:ev,
           time:now,
           platform:'web',
+          app_version:APP_VER,
           language:navigator.language||'en',
           event_properties:props
         }}]
@@ -2783,6 +2808,8 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
     amp_script = AMPLITUDE_TEMPLATE.format(
         api_key=json.dumps(AMPLITUDE_WEB_API_KEY),
         page_slug=json.dumps(page["slug"]),
+        app_version=json.dumps(_AMP_APP_VERSION),
+        build_id=json.dumps(_AMP_BUILD_ID),
     )
     faqs = page.get("faqs", [])
     raw_body = page["body"] + render_faq_section(faqs, lang)

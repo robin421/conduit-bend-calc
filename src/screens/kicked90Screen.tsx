@@ -24,18 +24,19 @@ import { useBenderProfiles } from '../lib/benderProfileStore';
 import { useBenderSpec } from '../lib/benderSpecStore';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
+import { useWorkbenchMemory } from '../lib/screenMemory';
 import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -44,6 +45,7 @@ import { useTheme } from '../theme';
 type Props = NativeStackScreenProps<CalcStackParamList, 'Kicked90'>;
 
 const KICK_PRESETS = ['10', '15', '22.5', '30', '45'] as const;
+const KICKED90_LENGTH_KEYS = ['lengthText'] as const;
 
 export default function Kicked90Screen({ route, navigation }: Props) {
   const theme = useTheme();
@@ -51,13 +53,20 @@ export default function Kicked90Screen({ route, navigation }: Props) {
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
 
-  const [memory, setMemory] = useScreenMemory('kicked90', {
-    kickText: '15',
-    lengthText: unit === 'metric' ? '250' : '10"',
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'kicked90',
+    {
+      kickText: '15',
+      lengthText: unit === 'metric' ? '250' : '10"',
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    KICKED90_LENGTH_KEYS,
+  );
   const { kickText, lengthText } = memory;
   const [kickAngle, setKickAngle] = useState<number | null>(null);
   const [lengthInches, setLengthInches] = useState<number | null>(null);
+  const [kickOpenToken, setKickOpenToken] = useState(0);
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
@@ -98,17 +107,17 @@ export default function Kicked90Screen({ route, navigation }: Props) {
     appliedBackfill.current = backfill;
     setUserTouched(true);
     noteReviewInteraction.reset();
-    if (backfill.kickText !== undefined) {
-      setMemory((prev) => ({ ...prev, kickText: backfill.kickText ?? prev.kickText }));
-    }
-    if (backfill.lengthText !== undefined) {
-      setMemory((prev) => ({ ...prev, lengthText: backfill.lengthText ?? prev.lengthText }));
-    }
+    setMemory((prev) => ({
+      ...prev,
+      inputUnit: backfill.unit ?? unit,
+      ...(backfill.kickText !== undefined ? { kickText: backfill.kickText ?? prev.kickText } : {}),
+      ...(backfill.lengthText !== undefined ? { lengthText: backfill.lengthText ?? prev.lengthText } : {}),
+    }));
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
       if (resolved) setSpec(resolved);
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const result = useMemo(() => {
     if (kickAngle === null || lengthInches === null) return null;
@@ -141,22 +150,26 @@ export default function Kicked90Screen({ route, navigation }: Props) {
   }, [kickAngle, lengthInches, spec, unit]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || !result || kickAngle === null || lengthInches === null) return null;
+    if (!userTouched || !result || calibratedGain === null || kickAngle === null || lengthInches === null) return null;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'kicked90',
       title: 'Kicked 90°',
       inputSummary: `kick ${kickText.trim()}° · straight ${lengthText.trim()}`,
-      resultSummary: `Total gain ${formatLength(result.totalGain, unit)}`,
+      resultSummary: `Total gain ${formatLength(calibratedGain, unit)}`,
       timestamp: Date.now(),
       params: { kickText, lengthText, specKey: specKey(spec), unit },
-      signature: `kicked90|${kickAngle}|${lengthInches}|${specKey(spec)}|${unit}`,
+      signature: `kicked90|${kickAngle}|${lengthInches}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, kickAngle, kickText, lengthInches, lengthText, result, spec, unit]);
+  }, [activeProfile.calibrationOffset, calibratedGain, kickAngle, kickText, lengthInches, lengthText, result, spec, unit, userTouched]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'Kicked90',
@@ -223,6 +236,7 @@ export default function Kicked90Screen({ route, navigation }: Props) {
       }
       rulerInches={mark2Inches}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="kicked90"
       emptyHint={t('calc.enterValuesHint')}
     />
@@ -248,6 +262,8 @@ export default function Kicked90Screen({ route, navigation }: Props) {
         label={t('kicked90.straightLengthLabel')}
         value={lengthText}
         toolName="kicked90"
+        disableUnitSanitize
+        onNext={() => setKickOpenToken((n) => n + 1)}
         onChangeText={(text) => {
           noteReviewInteraction();
           setLengthText(text);
@@ -261,6 +277,8 @@ export default function Kicked90Screen({ route, navigation }: Props) {
         label={t('kicked90.kickAngleInputLabel')}
         value={kickText}
         toolName="kicked90"
+        disableUnitSanitize
+        openRequestToken={kickOpenToken}
         onChangeText={(text) => {
           noteReviewInteraction();
           setKickText(text);

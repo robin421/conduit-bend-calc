@@ -20,6 +20,7 @@ import {
   telemetryErrorCode,
   billingResponseFromError,
   extractPurchaseErrorCode,
+  isRecoverableBillingResponse,
   parseProEntitlement,
   purchaseErrorMessage,
   resolveProAccess,
@@ -343,8 +344,11 @@ export function createProStore(
   }
   async function initializeWithRetry(): Promise<void> {
     await initialize();
-    // 连接类瞬时失败（BillingClient 未就绪/服务断开）自动重试一次；超时不自动重试，避免长时间 Loading。
-    if (state.skuFailureReason === 'connection_failed') {
+    // 仅对可恢复的连接类瞬时失败自动重试一次；BILLING_UNAVAILABLE/FEATURE_NOT_SUPPORTED 或超时不自动重试。
+    if (
+      state.skuFailureReason === 'connection_failed' &&
+      isRecoverableBillingResponse(state.skuBillingResponse)
+    ) {
       await sleep(autoRetryDelayMs);
       await initialize();
     }

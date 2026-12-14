@@ -14,6 +14,7 @@ export {
   HISTORY_STORAGE_KEY,
 } from './historyStore';
 export type {
+  HistoryAddResult,
   HistoryEntry,
   HistoryKind,
   HistoryParams,
@@ -34,17 +35,26 @@ export function loadHistory(): Promise<HistoryEntry[]> {
   return store.load();
 }
 
-/** 写入一条历史记录，返回更新后的列表。 */
-export async function saveHistory(entry: HistoryEntry): Promise<HistoryEntry[]> {
-  const entries = await store.add(entry);
+export const HISTORY_AUTO_SAVE_DEBOUNCE_MS = 1500;
+
+/** 写入一条历史记录，返回更新后的列表。区分 auto vs manual 触发，去重未新增时不重复上报 auto 埋点。 */
+export async function saveHistory(
+  entry: HistoryEntry,
+  saveTrigger: 'auto' | 'manual' = 'auto',
+): Promise<HistoryEntry[]> {
+  const result = await store.addWithMeta(entry);
+  const entries = result.entries;
   for (const listener of listeners) listener(entries);
-  try {
-    (require('./growth') as typeof import('./growth')).trackGrowthEvent('history_saved', {
-      bend_type: entry.kind,
-      unit_system: entry.params.unit === 'metric' ? 'metric' : 'imperial',
-      trigger: 'auto',
-    });
-  } catch { /* best-effort */ }
+  if (saveTrigger === 'manual' || result.added) {
+    try {
+      (require('./growth') as typeof import('./growth')).trackGrowthEvent('history_saved', {
+        bend_type: entry.kind,
+        unit_system: entry.params.unit === 'metric' ? 'metric' : 'imperial',
+        trigger: saveTrigger,
+        save_trigger: saveTrigger,
+      });
+    } catch { /* best-effort */ }
+  }
   return entries;
 }
 
@@ -66,9 +76,13 @@ export function formatHistoryTime(timestamp: number): string {
 
 /**
  * 计算结果出现后延迟写入历史，避免实时计算过程中频繁落盘。
- * 相同 signature 只写一次。
+ * 默认防抖 1500ms，相同 signature 只写一次。
  */
-export function useHistoryAutoSave(entry: HistoryEntry | null, delayMs = 800, active = true): void {
+export function useHistoryAutoSave(
+  entry: HistoryEntry | null,
+  delayMs = HISTORY_AUTO_SAVE_DEBOUNCE_MS,
+  active = true,
+): void {
   const lastSaved = useRef<string | null>(null);
   const pending = useRef<HistoryEntry | null>(null);
   const flush = useCallback(() => {
@@ -76,7 +90,7 @@ export function useHistoryAutoSave(entry: HistoryEntry | null, delayMs = 800, ac
     if (!next || lastSaved.current === next.signature) return;
     pending.current = null;
     lastSaved.current = next.signature;
-    void saveHistory(next).catch(() => {
+    void saveHistory(next, 'auto').catch(() => {
       if (lastSaved.current === next.signature) lastSaved.current = null;
     });
   }, []);

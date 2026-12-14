@@ -12,8 +12,12 @@ import {
 } from '../calculators/geometry/benderSpecs';
 import type { BenderBrand, BenderSpec } from '../constants';
 import { useI18n } from '../i18n';
+import { useBenderProfiles } from '../lib/benderProfileStore';
+import { formatSignedDelta } from '../lib/pendingCalibrationDraftStore';
 import { matchesConduitType, type ConduitType } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
+import { formatLength } from '../lib/units';
+import { useUnitSystem } from '../lib/unitStore';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
 import { resolveCustomCreateMode } from './benderPickerGating';
@@ -103,7 +107,9 @@ export default function BenderPicker({
 }: BenderPickerProps) {
   const theme = useTheme();
   const { t } = useI18n();
+  const { unit } = useUnitSystem();
   const { access } = useProAccess();
+  const { activeProfile } = useBenderProfiles();
   const createMode = resolveCustomCreateMode(access, onUnlockPro !== undefined);
   const [activeBrand, setActiveBrand] = useState<BenderBrand>(startCustom ? 'Custom' : spec.brand);
   /** 默认折叠为摘要行：选择器纵向太占空间，输入框应首屏可见 */
@@ -243,6 +249,31 @@ export default function BenderPicker({
           >
             {specCaption}
           </Text>
+          {activeProfile.source !== 'standard' &&
+          (Math.abs(activeProfile.calibrationOffset) > 1e-6 ||
+            (activeProfile.actualDeduct !== null &&
+              Math.abs(activeProfile.actualDeduct - (activeProfile.nominalDeduct ?? activeProfile.takeUp)) > 1e-6)) ? (
+            <Text
+              style={{
+                color: theme.colors.accentText,
+                fontSize: 12,
+                fontWeight: '600',
+                marginTop: 2,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {t('benderSheet.offsetNote', {
+                nominal: formatLength(activeProfile.nominalDeduct ?? activeProfile.takeUp, unit),
+                offset: formatSignedDelta(
+                  Math.abs(activeProfile.calibrationOffset) > 1e-6
+                    ? activeProfile.calibrationOffset
+                    : (activeProfile.actualDeduct ?? activeProfile.takeUp) -
+                        (activeProfile.nominalDeduct ?? activeProfile.takeUp),
+                  unit,
+                ),
+              })}
+            </Text>
+          ) : null}
         </View>
         <Text
           style={[styles.summaryChevron, { color: theme.colors.accentText }]}

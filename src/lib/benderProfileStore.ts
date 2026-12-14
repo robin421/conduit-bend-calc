@@ -30,11 +30,14 @@ export const PROFILE_STORAGE_KEY = 'bendcalc:bender-profiles:v1';
 export const LEGACY_SPEC_STORAGE_KEY = '@cbc:bender-spec-v1';
 /** 旧 Custom 列表键（保留不删，可回滚）。 */
 export const LEGACY_CUSTOM_SPECS_KEY = 'bendcalc:customSpecs:v1';
+/** 最近使用弯管器保留上限。 */
+export const RECENT_BENDER_LIMIT = 4;
 
 export interface ProfileState {
   version: 1;
   userProfiles: BenderProfile[];
   activeId: string;
+  recentIds?: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -88,10 +91,44 @@ export function parseProfileState(raw: string | null): ProfileState | null {
     if (typeof parsed.activeId !== 'string' || parsed.activeId === '') {
       return null;
     }
-    return { version: 1, userProfiles, activeId: parsed.activeId };
+    const recentIds = Array.isArray(parsed.recentIds)
+      ? parsed.recentIds
+          .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+          .slice(0, RECENT_BENDER_LIMIT)
+      : undefined;
+    return {
+      version: 1,
+      userProfiles,
+      activeId: parsed.activeId,
+      ...(recentIds && recentIds.length > 0 ? { recentIds } : {}),
+    };
   } catch {
     return null;
   }
+}
+
+export function withRecentProfileId(
+  recentIds: readonly string[] | undefined,
+  id: string,
+): string[] {
+  const next = [id, ...(recentIds ?? []).filter((item) => item !== id)];
+  return next.slice(0, RECENT_BENDER_LIMIT);
+}
+
+export function resolveRecentProfiles(
+  profiles: readonly BenderProfile[],
+  recentIds: readonly string[] | undefined,
+  excludeId?: string,
+): BenderProfile[] {
+  if (!recentIds || recentIds.length === 0) return [];
+  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const out: BenderProfile[] = [];
+  for (const id of recentIds) {
+    if (excludeId && id === excludeId) continue;
+    const found = byId.get(id);
+    if (found) out.push(found);
+  }
+  return out;
 }
 
 export function serializeProfileState(state: ProfileState): string {
@@ -170,97 +207,192 @@ async function loadInitialState(storage: HistoryStorage): Promise<ProfileState> 
   return { version: 1, userProfiles: [], activeId: defaultActiveId() };
 }
 
-/* ---------- 全局单例 ---------- */
+/* ---------- 可测试仓库工厂 + 全局单例 ---------- */
 
-const storage: HistoryStorage = AsyncStorage;
-
-let cachedState: ProfileState | null = null;
-let loadPromise: Promise<ProfileState> | null = null;
-const listeners = new Set<(state: ProfileState) => void>();
-
-function notify(state: ProfileState): void {
-  for (const listener of listeners) {
-    listener(state);
-  }
+export interface BenderProfileStore {
+  load(): Promise<ProfileState>;
+  getState(): ProfileState | null;
+  setActive(id: string): void;
+  upsert(profile: BenderProfile): void;
+  remove(id: string): void;
+  setCalibrationOffset(id: string, offset: number, now: number): void;
+  selectSpecByValue(spec: BenderSpec): void;
+  subscribe(listener: (state: ProfileState) => void): () => void;
 }
 
-function persist(state: ProfileState): void {
-  cachedState = state;
-  notify(state);
-  void storage.setItem(PROFILE_STORAGE_KEY, serializeProfileState(state)).catch(() => undefined);
-}
+export function createBenderProfileStore(storage: HistoryStorage): BenderProfileStore {
+  let cachedState: ProfileState | null = null;
+  let loadPromise: Promise<ProfileState> | null = null;
+  let pendingActiveId: string | null = null;
+  const pendingUpserts: BenderProfile[] = [];
+  const listeners = new Set<(state: ProfileState) => void>();
 
-async function ensureLoaded(): Promise<ProfileState> {
-  if (cachedState) {
-    return cachedState;
+  function notify(state: ProfileState): void {
+    for (const listener of listeners) {
+      listener(state);
+    }
   }
-  if (!loadPromise) {
-    loadPromise = loadInitialState(storage).then((state) => {
-      if (!cachedState) {
-        cachedState = state;
-      }
+
+  function persist(state: ProfileState): void {
+    cachedState = state;
+    notify(state);
+    void storage.setItem(PROFILE_STORAGE_KEY, serializeProfileState(state)).catch(() => undefined);
+  }
+
+  function mergeUpsert(base: ProfileState, profile: BenderProfile): ProfileState {
+    const rest = base.userProfiles.filter(
+      (item) => item.id !== profile.id && item.name !== profile.name,
+    );
+    return { ...base, userProfiles: [profile, ...rest] };
+  }
+
+  async function ensureLoaded(): Promise<ProfileState> {
+    if (cachedState) {
       return cachedState;
-    });
+    }
+    if (!loadPromise) {
+      loadPromise = loadInitialState(storage).then((loaded) => {
+        let next = loaded;
+        let dirty = false;
+        if (pendingUpserts.length > 0) {
+          for (const item of pendingUpserts) {
+            next = mergeUpsert(next, item);
+          }
+          pendingUpserts.length = 0;
+          dirty = true;
+        }
+        if (pendingActiveId) {
+          const all = allProfiles(next.userProfiles);
+          if (all.some((p) => p.id === pendingActiveId)) {
+            next = {
+              ...next,
+              activeId: pendingActiveId,
+              recentIds: withRecentProfileId(next.recentIds, pendingActiveId),
+            };
+            dirty = true;
+          }
+          pendingActiveId = null;
+        }
+        cachedState = next;
+        notify(next);
+        if (dirty) {
+          void storage.setItem(PROFILE_STORAGE_KEY, serializeProfileState(next)).catch(() => undefined);
+        }
+        return next;
+      });
+    }
+    return loadPromise;
   }
-  return loadPromise;
+
+  function setActive(id: string): void {
+    if (!cachedState) {
+      pendingActiveId = id;
+      void ensureLoaded();
+      return;
+    }
+    const recentIds = withRecentProfileId(cachedState.recentIds, id);
+    if (
+      cachedState.activeId === id &&
+      cachedState.recentIds?.[0] === id
+    ) {
+      return;
+    }
+    persist({ ...cachedState, activeId: id, recentIds });
+  }
+
+  function upsert(profile: BenderProfile): void {
+    if (!cachedState) {
+      const idx = pendingUpserts.findIndex(
+        (item) => item.id === profile.id || item.name === profile.name,
+      );
+      if (idx >= 0) pendingUpserts.splice(idx, 1);
+      pendingUpserts.push(profile);
+      void ensureLoaded();
+      return;
+    }
+    persist(mergeUpsert(cachedState, profile));
+  }
+
+  function remove(id: string): void {
+    if (!cachedState) return;
+    const userProfiles = cachedState.userProfiles.filter((item) => item.id !== id);
+    const activeId = cachedState.activeId === id ? defaultActiveId() : cachedState.activeId;
+    const recentIds = (cachedState.recentIds ?? []).filter((item) => item !== id);
+    persist({ ...cachedState, userProfiles, activeId, recentIds });
+  }
+
+  function setCalibrationOffset(id: string, offset: number, now: number): void {
+    if (!cachedState) return;
+    const userProfiles = cachedState.userProfiles.map((item) =>
+      item.id === id ? { ...item, calibrationOffset: offset, calibrationDate: now } : item,
+    );
+    persist({ ...cachedState, userProfiles });
+  }
+
+  function selectSpecByValue(spec: BenderSpec): void {
+    const key = specKey(spec);
+    const candidates = allProfiles(cachedState?.userProfiles ?? pendingUpserts);
+    const match = candidates.find((profile) => profileSpecKey(profile) === key);
+    if (match) {
+      setActive(match.id);
+      return;
+    }
+    const profile = specToProfile(spec, { source: 'custom' });
+    upsert(profile);
+    setActive(profile.id);
+  }
+
+  return {
+    load: ensureLoaded,
+    getState: () => cachedState,
+    setActive,
+    upsert,
+    remove,
+    setCalibrationOffset,
+    selectSpecByValue,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
+
+const defaultStore = createBenderProfileStore(AsyncStorage);
 
 /** 确保本地档案已从 AsyncStorage 加载到内存（冷启动续接前调用）。 */
 export function loadBenderProfiles(): Promise<ProfileState> {
-  return ensureLoaded();
+  return defaultStore.load();
 }
 
 /** 当前内存快照（可能尚未加载完成，返回 null）。 */
 export function getProfileState(): ProfileState | null {
-  return cachedState;
+  return defaultStore.getState();
 }
 
 export function setActiveProfile(id: string): void {
-  const state = cachedState;
-  if (!state || state.activeId === id) {
-    return;
-  }
-  persist({ ...state, activeId: id });
+  defaultStore.setActive(id);
 }
 
 /** 新增或按 id / 名称覆盖一条用户档案。 */
 export function upsertProfile(profile: BenderProfile): void {
-  const state = cachedState ?? {
-    version: 1 as const,
-    userProfiles: [],
-    activeId: defaultActiveId(),
-  };
-  const rest = state.userProfiles.filter(
-    (item) => item.id !== profile.id && item.name !== profile.name,
-  );
-  persist({ ...state, userProfiles: [profile, ...rest] });
+  defaultStore.upsert(profile);
 }
 
 export function removeProfile(id: string): void {
-  const state = cachedState;
-  if (!state) {
-    return;
-  }
-  const userProfiles = state.userProfiles.filter((item) => item.id !== id);
-  const activeId = state.activeId === id ? defaultActiveId() : state.activeId;
-  persist({ ...state, userProfiles, activeId });
+  defaultStore.remove(id);
 }
 
 /** Expected→Actual / Guided Calibration 落点：更新累积校正量。 */
 export function setProfileCalibrationOffset(id: string, offset: number, now: number): void {
-  const state = cachedState;
-  if (!state) {
-    return;
-  }
-  const userProfiles = state.userProfiles.map((item) =>
-    item.id === id ? { ...item, calibrationOffset: offset, calibrationDate: now } : item,
-  );
-  persist({ ...state, userProfiles });
+  defaultStore.setCalibrationOffset(id, offset, now);
 }
 
 export interface UseBenderProfilesResult {
   profiles: BenderProfile[];
   userProfiles: BenderProfile[];
+  recentProfiles: BenderProfile[];
   activeProfile: BenderProfile;
   ready: boolean;
   setActive: (id: string) => void;
@@ -269,8 +401,8 @@ export interface UseBenderProfilesResult {
 }
 
 export function useBenderProfiles(): UseBenderProfilesResult {
-  const [state, setState] = useState<ProfileState | null>(() => cachedState);
-  const [ready, setReady] = useState(cachedState !== null);
+  const [state, setState] = useState<ProfileState | null>(() => defaultStore.getState());
+  const [ready, setReady] = useState(defaultStore.getState() !== null);
 
   useEffect(() => {
     let cancelled = false;
@@ -279,8 +411,9 @@ export function useBenderProfiles(): UseBenderProfilesResult {
         setState(next);
       }
     };
-    listeners.add(listener);
-    void ensureLoaded()
+    const unsubscribe = defaultStore.subscribe(listener);
+    void defaultStore
+      .load()
       .then((value) => {
         if (!cancelled) {
           setState(value);
@@ -294,7 +427,7 @@ export function useBenderProfiles(): UseBenderProfilesResult {
       });
     return () => {
       cancelled = true;
-      listeners.delete(listener);
+      unsubscribe();
     };
   }, []);
 
@@ -305,12 +438,22 @@ export function useBenderProfiles(): UseBenderProfilesResult {
     profiles.find((profile) => profile.id === current.activeId) ??
     profiles.find((profile) => profile.id === defaultActiveId()) ??
     profiles[0];
+  const recentProfiles = resolveRecentProfiles(profiles, current.recentIds, activeProfile.id);
 
-  const setActive = useCallback((id: string) => setActiveProfile(id), []);
-  const upsert = useCallback((profile: BenderProfile) => upsertProfile(profile), []);
-  const remove = useCallback((id: string) => removeProfile(id), []);
+  const setActive = useCallback((id: string) => defaultStore.setActive(id), []);
+  const upsert = useCallback((profile: BenderProfile) => defaultStore.upsert(profile), []);
+  const remove = useCallback((id: string) => defaultStore.remove(id), []);
 
-  return { profiles, userProfiles: current.userProfiles, activeProfile, ready, setActive, upsert, remove };
+  return {
+    profiles,
+    userProfiles: current.userProfiles,
+    recentProfiles,
+    activeProfile,
+    ready,
+    setActive,
+    upsert,
+    remove,
+  };
 }
 
 /** 选中档案对应的计算引擎规格。 */
@@ -320,17 +463,7 @@ export function activeSpec(activeProfile: BenderProfile): BenderSpec {
 
 /** 按 specKey 选中已有档案；找不到则 upsert 为 custom 并选中。 */
 export function selectSpecByValue(spec: BenderSpec): void {
-  const state = cachedState;
-  const key = specKey(spec);
-  const candidates = allProfiles(state?.userProfiles ?? []);
-  const match = candidates.find((profile) => profileSpecKey(profile) === key);
-  if (match) {
-    setActiveProfile(match.id);
-    return;
-  }
-  const profile = specToProfile(spec, { source: 'custom' });
-  upsertProfile(profile);
-  setActiveProfile(profile.id);
+  defaultStore.selectSpecByValue(spec);
 }
 
 export { isCalibratedProfile };

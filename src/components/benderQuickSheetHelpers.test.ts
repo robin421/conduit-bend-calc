@@ -7,8 +7,12 @@ import {
   extractTradeSize,
   filterPresetSpecs,
   formatCompactBenderLabel,
+  formatCompactProfileLabel,
   listTradeSizesForMaterial,
+  searchPresetSpecs,
+  searchUserProfiles,
 } from './benderQuickSheetHelpers.ts';
+import { specToProfile } from '../lib/profile.ts';
 
 test('extractTradeSize: 解析分数与复合管径', () => {
   assert.equal(extractTradeSize('1/2" EMT'), '1/2"');
@@ -58,4 +62,26 @@ test('formatCompactBenderLabel & conduitTypeFromSpec', () => {
     }),
     'My 3/4 Shoe',
   );
+});
+
+test('extractTradeSize 精确区分 1/2" 与 1-1/2" EMT；searchPresetSpecs 支持多词检索', () => {
+  assert.notEqual(extractTradeSize('1-1/2" EMT'), '1/2"');
+  assert.equal(extractTradeSize('1-1/2" EMT'), '1-1/2"');
+
+  const klein1 = searchPresetSpecs('klein 1"');
+  assert.equal(klein1.length, 1);
+  assert.equal(klein1[0]?.model, '51605');
+
+  const greenleeRigid = searchPresetSpecs('greenlee', 'Rigid');
+  assert.equal(greenleeRigid.length, 3);
+  assert.ok(greenleeRigid.every((s) => s.model === '1800'));
+
+  const prof = specToProfile(BENDER_SPECS[0], {
+    source: 'calibrated',
+    id: 'custom|My Shop Klein',
+    name: 'My Shop Klein',
+  });
+  assert.equal(formatCompactProfileLabel(prof), 'My Shop Klein');
+  assert.equal(searchUserProfiles([prof], 'shop klein').length, 1);
+  assert.equal(searchUserProfiles([prof], 'greenlee').length, 0);
 });

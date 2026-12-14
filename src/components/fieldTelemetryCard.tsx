@@ -21,7 +21,7 @@ import type { UnitSystem } from '../lib/units';
 import { useTheme } from '../theme';
 import FeasibilityPanel from './feasibilityPanel';
 import TapeRulerHint from './tapeRulerHint';
-import { CheckIcon, CloseIcon, CopyIcon } from './toolIcons';
+import { CheckIcon, CloseIcon, CopyIcon, HistoryIcon } from './toolIcons';
 
 export interface TelemetryMetric {
   label: string;
@@ -55,6 +55,8 @@ interface FieldTelemetryCardProps {
   rulerInches?: number | null;
   /** 一键复制文本 */
   copyText?: string | null;
+  /** 手动保存到历史（触发 save_trigger: 'manual'） */
+  onSaveHistory?: (() => void) | null;
   toolName: string;
   /** 空态提示 */
   emptyHint?: string;
@@ -78,23 +80,37 @@ export default function FieldTelemetryCard({
   marksRow = [],
   rulerInches,
   copyText,
+  onSaveHistory,
   toolName,
   emptyHint,
 }: FieldTelemetryCardProps) {
   const theme = useTheme();
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [savedManual, setSavedManual] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useReviewModalGuard(detailOpen);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
   }, []);
 
   useEffect(() => {
     setCopied(false);
+    setSavedManual(false);
   }, [copyText]);
+
+  const handleManualSave = useCallback(() => {
+    if (!onSaveHistory) return;
+    onSaveHistory();
+    setSavedManual(true);
+    showAppToast(t('history.savedToast'));
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => setSavedManual(false), 1800);
+  }, [onSaveHistory, t]);
 
   const handleCopy = useCallback(async () => {
     if (!copyText) return;
@@ -218,6 +234,26 @@ export default function FieldTelemetryCard({
                     : '—'}
                 </Text>
               </View>
+            ) : null}
+
+            {onSaveHistory ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('history.saveManualA11y')}
+                disabled={!copyText}
+                onPress={handleManualSave}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.copyBtn,
+                  { opacity: !copyText ? 0.3 : pressed ? 0.7 : 0.9 },
+                ]}
+              >
+                {savedManual ? (
+                  <CheckIcon size={16} color={c.feasibleText} />
+                ) : (
+                  <HistoryIcon size={15} color={c.resultLabel} />
+                )}
+              </Pressable>
             ) : null}
 
             <Pressable

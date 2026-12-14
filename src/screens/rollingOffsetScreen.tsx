@@ -29,18 +29,19 @@ import { useBenderProfiles } from '../lib/benderProfileStore';
 import { useBenderSpec } from '../lib/benderSpecStore';
 import { useCustomSpecs } from '../lib/customSpecs';
 import { useFirebaseCalculationCompleted } from '../lib/firebase';
-import { createHistoryId, useHistoryAutoSave } from '../lib/history';
+import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { useScreenMemory } from '../lib/screenMemory';
+import { useWorkbenchMemory } from '../lib/screenMemory';
 import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -48,6 +49,7 @@ import type { CalcStackParamList } from '../navigation/calcStack';
 type Props = NativeStackScreenProps<CalcStackParamList, 'RollingOffset'>;
 
 const DEFAULT_ANGLE: OffsetAngle = 30;
+const ROLLING_LENGTH_KEYS = ['riseText', 'rollText'] as const;
 
 function formatDeg(value: number): string {
   const rounded = Math.round(value * 10) / 10;
@@ -59,14 +61,21 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
   const focused = useIsFocused();
   const { unit } = useUnitSystem();
 
-  const [memory, setMemory] = useScreenMemory('rollingOffset', {
-    riseText: unit === 'metric' ? '150' : '6"',
-    rollText: unit === 'metric' ? '200' : '8"',
-    angle: DEFAULT_ANGLE,
-  });
+  const [memory, setMemory] = useWorkbenchMemory(
+    'rollingOffset',
+    {
+      riseText: unit === 'metric' ? '150' : '6"',
+      rollText: unit === 'metric' ? '200' : '8"',
+      angle: DEFAULT_ANGLE,
+      inputUnit: unit as UnitSystem,
+    },
+    unit,
+    ROLLING_LENGTH_KEYS,
+  );
   const { riseText, rollText, angle } = memory;
   const [riseInches, setRiseInches] = useState<number | null>(null);
   const [rollInches, setRollInches] = useState<number | null>(null);
+  const [rollOpenToken, setRollOpenToken] = useState(0);
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
@@ -114,20 +123,18 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
     appliedBackfill.current = backfill;
     setUserTouched(true);
     noteReviewInteraction.reset();
-    if (backfill.riseText !== undefined) {
-      setMemory((prev) => ({ ...prev, riseText: backfill.riseText ?? prev.riseText }));
-    }
-    if (backfill.rollText !== undefined) {
-      setMemory((prev) => ({ ...prev, rollText: backfill.rollText ?? prev.rollText }));
-    }
-    if (backfill.angle !== undefined) {
-      setMemory((prev) => ({ ...prev, angle: backfill.angle ?? prev.angle }));
-    }
+    setMemory((prev) => ({
+      ...prev,
+      inputUnit: backfill.unit ?? unit,
+      ...(backfill.riseText !== undefined ? { riseText: backfill.riseText ?? prev.riseText } : {}),
+      ...(backfill.rollText !== undefined ? { rollText: backfill.rollText ?? prev.rollText } : {}),
+      ...(backfill.angle !== undefined ? { angle: backfill.angle ?? prev.angle } : {}),
+    }));
     if (backfill.specKey) {
       const resolved = resolveSpecKey(backfill.specKey, customSpecs);
       if (resolved) setSpec(resolved);
     }
-  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec]);
+  }, [backfill, customSpecs, customSpecsReady, focused, setMemory, setSpec, unit]);
 
   const result = useMemo(() => {
     if (riseInches === null || rollInches === null) return null;
@@ -176,22 +183,26 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
   }, [angle, result, spec]);
 
   const historyEntry = useMemo<HistoryEntry | null>(() => {
-    if (!userTouched || !result || riseInches === null || rollInches === null) return null;
+    if (!userTouched || !result || calibratedSpacing === null || riseInches === null || rollInches === null) return null;
+    const calTag =
+      Math.abs(activeProfile.calibrationOffset) > 1e-6
+        ? `|cal:${activeProfile.calibrationOffset}`
+        : '';
     return {
       id: createHistoryId(),
       kind: 'rollingOffset',
       title: 'Rolling Offset',
       inputSummary: `rise ${riseText.trim()} · roll ${rollText.trim()} · ${angle}°`,
-      resultSummary: `Spacing ${formatLength(result.spacingDisplay, unit)} · rotation ${formatDeg(result.rollAngleDeg)}°`,
+      resultSummary: `Spacing ${formatLength(calibratedSpacing, unit)} · rotation ${formatDeg(result.rollAngleDeg)}°`,
       timestamp: Date.now(),
       params: { riseText, rollText, angle, specKey: specKey(spec), unit },
-      signature: `rollingOffset|${riseInches}|${rollInches}|${angle}|${specKey(spec)}|${unit}`,
+      signature: `rollingOffset|${riseInches}|${rollInches}|${angle}|${specKey(spec)}|${unit}${calTag}`,
     };
-  }, [userTouched, angle, riseInches, riseText, result, rollInches, rollText, spec, unit]);
+  }, [activeProfile.calibrationOffset, angle, calibratedSpacing, riseInches, riseText, result, rollInches, rollText, spec, unit, userTouched]);
 
   const unitSystem = unit === 'metric' ? 'metric' : 'imperial';
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
-  useHistoryAutoSave(historyEntry, 800, focused && userTouched);
+  useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useWorkbenchTracking({
     route: 'RollingOffset',
@@ -252,6 +263,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
       }
       rulerInches={calibratedSpacing}
       copyText={copyText}
+      onSaveHistory={historyEntry ? () => { void saveHistory(historyEntry, 'manual'); } : null}
       toolName="rolling"
       emptyHint={t('calc.enterValuesHint')}
     />
@@ -282,6 +294,8 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
         label={t('rolling.riseShort')}
         value={riseText}
         toolName="rolling"
+        disableUnitSanitize
+        onNext={() => setRollOpenToken((n) => n + 1)}
         onChangeText={(text) => {
           noteReviewInteraction();
           setRiseText(text);
@@ -294,6 +308,8 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
         label={t('rolling.rollShort')}
         value={rollText}
         toolName="rolling"
+        disableUnitSanitize
+        openRequestToken={rollOpenToken}
         onChangeText={(text) => {
           noteReviewInteraction();
           setRollText(text);

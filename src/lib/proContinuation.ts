@@ -14,6 +14,7 @@ import {
 } from './benderProfileStore';
 import { saveBenderSpec } from './benderSpecStore';
 import { formatHistoryTime, loadHistory } from './history';
+import { formatHistoryExportText } from './historyStore';
 import {
   applyPendingCalibrationDraft,
   clearPendingCalibrationDraft,
@@ -29,7 +30,7 @@ import { exportHistoryWhenActive } from './historyExport';
 export function exportRecentHistory(isActive = () => true): Promise<boolean> {
   return exportHistoryWhenActive({
     isUnlocked: () => getCurrentProAccess() === 'unlocked', isActive,
-    readText: async () => (await loadHistory()).map((e) => `[${formatHistoryTime(e.timestamp)}] ${e.title} - ${e.inputSummary} => ${e.resultSummary}`).join('\n'),
+    readText: async () => formatHistoryExportText(await loadHistory(), formatHistoryTime),
     share: async (message) => { await Share.share({ title: 'Conduit Bend History Export', message }); },
   });
 }

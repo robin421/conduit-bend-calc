@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import {
   capHistory,
   createHistoryStore,
+  filterHistoryEntries,
+  formatHistoryCopyText,
+  formatHistoryExportText,
   HISTORY_LIMIT,
   parseHistory,
 } from './historyStore.ts';
@@ -128,4 +131,51 @@ test('清空与紧接着的新计算按操作顺序处理', async () => {
   await store.add(makeEntry(1));
   await Promise.all([store.clear(), store.add(makeEntry(2))]);
   assert.deepEqual((await store.load()).map((entry) => entry.id), ['id-2']);
+});
+
+test('非连续重复 signature 去重移至顶部且 added=false，不膨胀历史条数', async () => {
+  const store = createHistoryStore(createMemoryStorage());
+  await store.addWithMeta(makeEntry(1));
+  await store.addWithMeta(makeEntry(2));
+  const dup = await store.addWithMeta({ ...makeEntry(1), id: 'id-1-new', timestamp: 9_999 });
+  assert.equal(dup.added, false);
+  assert.equal(dup.deduplicated, true);
+  assert.deepEqual(
+    dup.entries.map((e) => e.signature),
+    ['sig-1', 'sig-2'],
+  );
+  assert.equal(dup.entries[0]?.timestamp, 9_999);
+});
+
+test('filterHistoryEntries / formatHistoryCopyText / formatHistoryExportText', () => {
+  const e1: HistoryEntry = {
+    ...makeEntry(1),
+    kind: 'offset',
+    title: 'Offset Bend',
+    inputSummary: '6" · 30°',
+    resultSummary: 'Spacing 12" · shrink 1-1/2"',
+    params: { heightText: '6"', angle: 30, specKey: 'Ideal|74-026|1/2" EMT' },
+  };
+  const e2: HistoryEntry = {
+    ...makeEntry(2),
+    kind: 'stub',
+    title: '90° Stub',
+    inputSummary: '14" · Klein 51603 1/2" EMT',
+    resultSummary: 'Mark at 9"',
+    params: { heightText: '14"', specKey: 'Klein|51603|1/2" EMT' },
+  };
+
+  assert.equal(filterHistoryEntries([e1, e2], { kind: 'stub' }).length, 1);
+  assert.equal(filterHistoryEntries([e1, e2], { query: 'klein 14' }).length, 1);
+  assert.equal(filterHistoryEntries([e1, e2], { query: 'missing' }).length, 0);
+
+  const copied = formatHistoryCopyText(e1);
+  assert.ok(copied.includes('Offset Bend (6" · 30°)'));
+  assert.ok(copied.includes('Ideal 74-026 1/2" EMT'));
+  assert.ok(copied.includes('Spacing 12"'));
+
+  const exported = formatHistoryExportText([e1, e2], () => '12-14 08:00');
+  assert.ok(exported.startsWith('Conduit Bend Calc — Job History (2)\n'));
+  assert.ok(exported.includes('[12-14 08:00] 90° Stub'));
+  assert.equal(formatHistoryExportText([], () => ''), '');
 });

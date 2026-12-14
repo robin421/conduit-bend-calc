@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { HistoryStorage } from './historyStore.ts';
+import { convertLengthInputText, type UnitSystem } from './units.ts';
 
 /** AsyncStorage 存储键前缀。 */
 export const SCREEN_MEMORY_KEY_PREFIX = '@cbc:screen:';
@@ -177,4 +178,102 @@ export function useScreenMemory<T extends Record<string, unknown>>(
   );
 
   return [state, setMemory];
+}
+
+function inferLegacyUnitFromText(text: string): UnitSystem | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  if (/(mm|cm|\bm)\s*$/.test(t)) return 'metric';
+  if (/["'″′]|\/\d/.test(t)) return 'fractional';
+  return null;
+}
+
+/**
+ * 将记忆中的长度文本从记录时的单位（或旧文本推断的单位）换算为当前单位，
+ * 避免切换 Frac ↔ Dec ↔ mm 时把 `6"` 误当 `6 mm`。
+ */
+export function reconcileScreenMemoryUnit<
+  T extends Record<string, unknown> & { inputUnit?: UnitSystem },
+>(
+  memory: T,
+  targetUnit: UnitSystem,
+  lengthKeys: readonly (keyof T)[],
+): T {
+  const fromUnit = memory.inputUnit;
+  if (fromUnit === targetUnit) {
+    return memory;
+  }
+  let changed = memory.inputUnit !== targetUnit;
+  const next: Record<string, unknown> = { ...memory, inputUnit: targetUnit };
+  for (const key of lengthKeys) {
+    const raw = memory[key];
+    if (typeof raw !== 'string' || raw.trim() === '') continue;
+    const sourceUnit = fromUnit ?? inferLegacyUnitFromText(raw);
+    if (!sourceUnit || sourceUnit === targetUnit) continue;
+    const converted = convertLengthInputText(raw, sourceUnit, targetUnit);
+    if (converted !== raw) {
+      next[key as string] = converted;
+      changed = true;
+    }
+  }
+  return changed ? (next as T) : memory;
+}
+
+/**
+ * 带单位自动换算的工作台记忆 hook：
+ * - 切单位（Frac / Dec / mm）时自动按物理长度换算，不丢精度也不误当毫米/英寸；
+ * - 历史回填只需同时传入 `inputUnit: backfill.unit ?? unit`，即可跳过多余换算。
+ */
+export function useWorkbenchMemory<
+  T extends Record<string, unknown> & { inputUnit?: UnitSystem },
+>(
+  key: string,
+  initial: T,
+  unit: UnitSystem,
+  lengthKeys: readonly (keyof T)[],
+): [T, Dispatch<SetStateAction<T>>] {
+  const [memory, setMemory] = useScreenMemory<T>(key, { ...initial, inputUnit: unit });
+  const lengthKeysRef = useRef(lengthKeys);
+  lengthKeysRef.current = lengthKeys;
+
+  useEffect(() => {
+    setMemory((prev) => reconcileScreenMemoryUnit(prev, unit, lengthKeysRef.current));
+  }, [memory.inputUnit, setMemory, unit]);
+
+  return [memory, setMemory];
+}
+
+/* ---------- 跨计算器最近障碍高度共享（仅进程内，用于 1-tap 复用） ---------- */
+
+let sharedObstacleHeightInches: number | null = null;
+const sharedObstacleListeners = new Set<(inches: number | null) => void>();
+
+export function getSharedObstacleHeight(): number | null {
+  return sharedObstacleHeightInches;
+}
+
+export function setSharedObstacleHeight(inches: number | null): void {
+  const normalized =
+    inches !== null && Number.isFinite(inches) && inches > 0
+      ? Math.round(inches * 10000) / 10000
+      : null;
+  if (normalized === null || sharedObstacleHeightInches === normalized) {
+    return;
+  }
+  sharedObstacleHeightInches = normalized;
+  for (const listener of sharedObstacleListeners) {
+    listener(sharedObstacleHeightInches);
+  }
+}
+
+export function useSharedObstacleHeight(): number | null {
+  const [height, setHeight] = useState<number | null>(() => sharedObstacleHeightInches);
+  useEffect(() => {
+    setHeight(sharedObstacleHeightInches);
+    sharedObstacleListeners.add(setHeight);
+    return () => {
+      sharedObstacleListeners.delete(setHeight);
+    };
+  }, []);
+  return height;
 }

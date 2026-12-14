@@ -161,7 +161,12 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
     >
       {/* 行 1：品牌名 + 全局弯管器胶囊 */}
       <View style={styles.topRow}>
-        <View style={styles.brandLeft}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('paywall.backToCalculators')}
+          onPress={() => navigation.navigate('CalcHome')}
+          style={({ pressed }) => [styles.brandLeft, pressed ? { opacity: 0.78 } : null]}
+        >
           <Image
             source={require('../../assets/icon.png')}
             accessible={false}
@@ -175,7 +180,7 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
           >
             {PRODUCT_NAME}
           </Text>
-        </View>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('calc.benderA11y', { name: compactLabel })}

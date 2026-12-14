@@ -1,0 +1,5 @@
+What's new in v2.1.2:
+• Faster Bender preset search with quick switching for recent profiles
+• Smoother imperial/metric unit toggle and fraction keypad entry flow
+• Deduplicated calculation history with quicker copy and export
+• Clearer Play billing connection status and diagnostics

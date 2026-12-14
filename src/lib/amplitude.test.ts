@@ -13,10 +13,13 @@ import {
   createAmplitudeClient,
   DEFAULT_AMPLITUDE_API_KEY,
   isExcludedAnalyticsEnvironment,
+  isBillingTelemetryEvent,
   parseIncomingUtmParams,
   parseOfflineQueue,
   parseSessionState,
   resolveAmplitudeApiKey,
+  resolveAmplitudeEnvironment,
+  resolveBillingEnvironment,
   sanitizeEventProperties,
   sanitizeEventType,
   sanitizeIncomingUtmParams,
@@ -745,4 +748,133 @@ test('isExcludedAsync（firebase.test.lab）：拦截发送与离线入队', asy
   assert.equal(await client.markActivationIfNeeded({ tool_name: 'offset' }), false);
   assert.equal(calls, 0);
   assert.equal(storage.data[AMPLITUDE_OFFLINE_QUEUE_KEY], undefined);
+});
+
+test('统一遥测治理：10 个通用属性口径与 prod vs test/debug/sideload/mock 隔离', async () => {
+  const playRelease = resolveAmplitudeEnvironment({
+    platform: 'android',
+    appVersion: '2.1.1',
+    buildId: '19',
+    isDev: false,
+    installerSource: 'google_play',
+    isInternalTester: false,
+    isTestLab: false,
+    isAutomation: false,
+  });
+  assert.deepEqual(playRelease, {
+    app_version: '2.1.1',
+    build_id: '19',
+    build_type: 'release',
+    app_env: 'production',
+    installer_source: 'google_play',
+    is_internal_tester: false,
+    is_internal_build: false,
+    is_test_lab: false,
+    is_automation: false,
+  });
+  assert.notEqual(playRelease.app_version, playRelease.build_id);
+  // 客户端无服务端校验的 Google Play Release 必须为 unknown，绝不能盲标 production
+  assert.equal(resolveBillingEnvironment(playRelease), 'unknown');
+  assert.equal(resolveBillingEnvironment(playRelease, { serverVerifiedPurchase: true }), 'production');
+  assert.equal(resolveBillingEnvironment(playRelease, { isMockBilling: true }), 'debug_mock');
+
+  const debugEnv = resolveAmplitudeEnvironment({
+    platform: 'android',
+    appVersion: '2.1.1',
+    buildId: '19',
+    isDev: true,
+    installerSource: 'sideload',
+  });
+  assert.equal(debugEnv.build_type, 'debug');
+  assert.equal(debugEnv.app_env, 'development');
+  assert.equal(debugEnv.is_internal_build, true);
+  assert.equal(debugEnv.is_internal_tester, false);
+  assert.equal(resolveBillingEnvironment(debugEnv), 'license_test_or_sandbox');
+
+  const testerEnv = resolveAmplitudeEnvironment({
+    platform: 'android',
+    appVersion: '2.1.1',
+    buildId: '19',
+    isDev: false,
+    installerSource: 'google_play',
+    isInternalTester: true,
+  });
+  assert.equal(testerEnv.is_internal_tester, true);
+  assert.equal(testerEnv.is_internal_build, true);
+  assert.equal(testerEnv.app_env, 'internal');
+  assert.equal(resolveBillingEnvironment(testerEnv), 'license_test_or_sandbox');
+
+  const testLabEnv = resolveAmplitudeEnvironment({
+    platform: 'android',
+    appVersion: '2.1.1',
+    buildId: '19',
+    isDev: false,
+    installerSource: 'google_play',
+    isTestLab: true,
+    isAutomation: true,
+  });
+  assert.equal(testLabEnv.is_test_lab, true);
+  assert.equal(testLabEnv.is_automation, true);
+  assert.equal(resolveBillingEnvironment(testLabEnv), 'license_test_or_sandbox');
+
+  const webProd = resolveAmplitudeEnvironment({
+    platform: 'web',
+    appVersion: '2.1.1',
+    buildId: 'web-19',
+    isDev: false,
+    hostname: 'bendcalc.wattflow.net',
+    isTestLab: true, // Web 端始终强制 false
+    isAutomation: false,
+  });
+  assert.equal(webProd.installer_source, 'web');
+  assert.equal(webProd.is_test_lab, false);
+  assert.equal(webProd.app_env, 'production');
+
+  // 验证 billing_environment 只出现在付费/定价/结账/恢复/权益事件上，绝不污染普通计算事件
+  assert.equal(isBillingTelemetryEvent('pro_paywall_price_status'), true);
+  assert.equal(isBillingTelemetryEvent('pro_checkout_started'), true);
+  assert.equal(isBillingTelemetryEvent('pro_entitlement_granted'), true);
+  assert.equal(isBillingTelemetryEvent('calculation_completed'), false);
+  assert.equal(isBillingTelemetryEvent('history_saved'), false);
+
+  const storage = createMemoryStorage();
+  const sent: Array<any> = [];
+  const client = createAmplitudeClient({
+    storage,
+    platform: 'android',
+    appVersion: '2.1.1',
+    uuid: () => 'anon-gov-01',
+    resolveEnvironment: () => ({
+      common: playRelease,
+      billing: resolveBillingEnvironment(playRelease),
+    }),
+    fetchFn: (async (_url: string, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body ?? '{}')).events[0]);
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+
+  await client.logEvent('calculation_completed', {
+    tool_name: 'offset',
+    billing_environment: 'production', // 即使外部误传也不应写入非计费事件
+    purchaseToken: 'secret-tok',
+    email: 'leak@example.com',
+  });
+  await client.logEvent('pro_paywall_price_status', {
+    source: 'settings_screen',
+    price_loaded: true,
+    save_trigger: 'manual',
+  });
+
+  assert.equal(sent[0].event_properties.app_version, '2.1.1');
+  assert.equal(sent[0].event_properties.build_id, '19');
+  assert.equal(sent[0].event_properties.installer_source, 'google_play');
+  assert.equal('billing_environment' in sent[0].event_properties, false);
+  assert.equal('purchaseToken' in sent[0].event_properties, false);
+  assert.equal('email' in sent[0].event_properties, false);
+
+  assert.equal(sent[1].event_properties.billing_environment, 'unknown');
+  assert.equal(sent[1].event_properties.app_version, '2.1.1');
+  assert.equal(sent[1].event_properties.build_id, '19');
+  assert.equal(sent[1].event_properties.save_trigger, 'manual');
 });

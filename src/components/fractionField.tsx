@@ -31,6 +31,12 @@ interface FractionFieldProps {
   unitHint?: string;
   /** 所属计算器标识，透传给分数键盘用于会话结束汇总埋点 */
   toolName?: string;
+  /** 外部递增此 token 以直接打开本字段键盘（用于双字段 Next 跳转） */
+  openRequestToken?: number;
+  /** 点击键盘 Next 时跳转下一字段 */
+  onNext?: () => void;
+  /** 父屏已用 useWorkbenchMemory 完成物理长度换算时，跳过截断式符号清理 */
+  disableUnitSanitize?: boolean;
 }
 
 /**
@@ -49,15 +55,34 @@ export default function FractionField({
   angleMode = false,
   unitHint,
   toolName,
+  openRequestToken,
+  onNext,
+  disableUnitSanitize = false,
 }: FractionFieldProps) {
   const theme = useTheme();
   const { t } = useI18n();
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const webInputRef = useRef<TextInput>(null);
+  const lastOpenTokenRef = useRef(openRequestToken ?? 0);
 
-  // 单位切换时自动清理不匹配的旧单位符号
+  useEffect(() => {
+    if (openRequestToken !== undefined && openRequestToken !== lastOpenTokenRef.current) {
+      lastOpenTokenRef.current = openRequestToken;
+      if (Platform.OS === 'web') {
+        webInputRef.current?.focus();
+      } else {
+        setKeypadOpen(true);
+      }
+    }
+  }, [openRequestToken]);
+
+  // 单位切换时自动清理不匹配的旧单位符号（父组件未接管物理换算时兜底）
   const prevUnitRef = useRef(unit);
   useEffect(() => {
-    if (angleMode) return;
+    if (angleMode || disableUnitSanitize) {
+      prevUnitRef.current = unit;
+      return;
+    }
     if (prevUnitRef.current !== unit) {
       prevUnitRef.current = unit;
       const sanitized = sanitizeInputForUnit(value, unit);
@@ -65,7 +90,7 @@ export default function FractionField({
         onChangeText(sanitized);
       }
     }
-  }, [angleMode, onChangeText, unit, value]);
+  }, [angleMode, disableUnitSanitize, onChangeText, unit, value]);
 
   const parsed = useMemo(() => {
     const trimmed = value.trim();
@@ -135,8 +160,11 @@ export default function FractionField({
             ]}
           >
             <TextInput
+              ref={webInputRef}
               value={value}
               onChangeText={onChangeText}
+              onSubmitEditing={onNext}
+              returnKeyType={onNext ? 'next' : 'done'}
               placeholder={placeholder ?? t('workbench.tapToEnter')}
               placeholderTextColor={c.textSecondary}
               keyboardType={angleMode || unit === 'decimal' ? 'decimal-pad' : 'default'}
@@ -225,6 +253,7 @@ export default function FractionField({
           angleMode={angleMode}
           toolName={toolName}
           onChangeText={onChangeText}
+          onNext={onNext}
           onClose={() => setKeypadOpen(false)}
         />
       ) : null}

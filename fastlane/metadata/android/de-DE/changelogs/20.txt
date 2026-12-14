@@ -1,0 +1,5 @@
+Neu in v2.1.2:
+• Schnellere Suche nach Biege-Voreinstellungen mit Schnellwechsel für zuletzt genutzte Profile
+• Flüssigerer Wechsel zwischen Zoll/Metrisch und optimierter Brucheingabe per Tastenfeld
+• Bereinigter Berechnungsverlauf ohne Duplikate mit schnellerem Kopieren und Export
+• Klarerer Status der Abrechnungs- und Play-Store-Verbindung

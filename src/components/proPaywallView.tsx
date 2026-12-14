@@ -7,7 +7,7 @@ import { offsetFeasibility } from '../calculators/feasibility/feasibility';
 import { calculateOffset } from '../calculators/offset/offset';
 import { useI18n, type TranslationKey } from '../i18n';
 import { HISTORY_LIMIT } from '../lib/historyStore';
-import { purchaseMessageKey, type SkuFailureReason } from '../lib/iap';
+import { purchaseMessageKey, type BillingResponseName, type SkuFailureReason } from '../lib/iap';
 import { TEST_BEND_MARK } from '../lib/guidedCalibrationFlow';
 import {
   computeTakeUpComparison,
@@ -29,6 +29,8 @@ export interface ProPaywallViewProps {
   available: boolean;
   /** 价格未加载的原因，决定提示文案。 */
   failureReason?: SkuFailureReason | null;
+  /** 底层 Billing 响应码名称（用于区分商店不支持与普通断网）。 */
+  billingResponse?: BillingResponseName | null;
   isWeb?: boolean;
   error?: string | null;
   continuing?: boolean;
@@ -760,9 +762,15 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
             {t(
               props.failureReason === 'product_empty'
                 ? 'paywall.storeUnavailable.productEmpty'
-                : props.failureReason === 'connection_failed' || props.failureReason === 'timeout'
-                  ? 'paywall.storeUnavailable.connection'
-                  : 'paywall.storeUnavailableCaption',
+                : props.billingResponse === 'FEATURE_NOT_SUPPORTED' ||
+                    props.billingResponse === 'BILLING_UNAVAILABLE' ||
+                    props.billingResponse === 'PLAY_SERVICES_UNAVAILABLE'
+                  ? 'paywall.storeUnavailable.billingUnsupported'
+                  : props.failureReason === 'connection_failed' ||
+                      props.failureReason === 'timeout' ||
+                      props.failureReason === 'query_failed'
+                    ? 'paywall.storeUnavailable.connection'
+                    : 'paywall.storeUnavailableCaption',
             )}
           </Caption>
           <BigButton title={t('paywall.retryStore')} variant="secondary" onPress={props.onRetry} disabled={disabled} />

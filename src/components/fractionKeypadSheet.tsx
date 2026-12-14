@@ -37,6 +37,8 @@ interface FractionKeypadSheetProps {
   /** 所属计算器标识（用于会话结束一次性汇总埋点） */
   toolName?: string;
   onChangeText: (next: string) => void;
+  /** 双输入计算器上的"下一字段"回调 */
+  onNext?: () => void;
   onClose: () => void;
 }
 
@@ -59,6 +61,7 @@ export default function FractionKeypadSheet({
   angleMode = false,
   toolName,
   onChangeText,
+  onNext,
   onClose,
 }: FractionKeypadSheetProps) {
   const theme = useTheme();
@@ -97,7 +100,7 @@ export default function FractionKeypadSheet({
     }
   }, [visible, isFractional, allowDecimal, value]);
 
-  const handleFinishClose = () => {
+  const flushTelemetry = () => {
     const s = sessionStatsRef.current;
     if (s.edited) {
       const action = s.used16ths
@@ -114,7 +117,17 @@ export default function FractionKeypadSheet({
       });
       s.edited = false;
     }
+  };
+
+  const handleFinishClose = () => {
+    flushTelemetry();
     onClose();
+  };
+
+  const handleNextPress = () => {
+    flushTelemetry();
+    onClose();
+    onNext?.();
   };
 
   const emitFraction = (next: FractionDraft) => {
@@ -245,6 +258,30 @@ export default function FractionKeypadSheet({
               >
                 <CloseIcon size={18} color={c.textPrimary} />
               </Pressable>
+              {onNext ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleNextPress}
+                  style={({ pressed }) => [
+                    styles.nextBtn,
+                    {
+                      backgroundColor: c.surfaceElevated,
+                      borderColor: c.chipBorder,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: c.accentText,
+                      fontSize: 14,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {t('keypad.next')}
+                  </Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 onPress={handleFinishClose}
@@ -553,6 +590,15 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 8,
     paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nextBtn: {
+    minWidth: 58,
+    height: 40,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

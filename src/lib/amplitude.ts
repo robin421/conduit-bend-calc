@@ -7,19 +7,29 @@ import {
   AMPLITUDE_OFFLINE_QUEUE_CAP,
   AMPLITUDE_OFFLINE_QUEUE_KEY,
   AMPLITUDE_UTM_STORAGE_KEY,
+  BILLING_EVENT_TYPES,
   buildAmplitudeHttpBody,
   createAmplitudeClient,
   DEFAULT_AMPLITUDE_API_KEY,
+  isBillingTelemetryEvent,
   isExcludedAnalyticsEnvironment,
   parseIncomingUtmParams,
   resolveAmplitudeApiKey,
+  resolveAmplitudeEnvironment,
+  resolveBillingEnvironment,
   sanitizeEventProperties,
   sanitizeIncomingUtmParams,
   sanitizeUserProperties,
   WEB_AMPLITUDE_API_KEY,
+  type AmplitudeAppEnv,
+  type AmplitudeBuildType,
+  type AmplitudeCommonProperties,
+  type AmplitudeEnvironmentInput,
   type AmplitudeEventProperties,
+  type AmplitudeInstallerSource,
   type AmplitudeUserProperties,
   type AnalyticsExclusionOptions,
+  type BillingEnvironment,
   type IncomingUtmParams,
 } from './amplitudeCore';
 
@@ -28,19 +38,29 @@ export {
   AMPLITUDE_OFFLINE_QUEUE_CAP,
   AMPLITUDE_OFFLINE_QUEUE_KEY,
   AMPLITUDE_UTM_STORAGE_KEY,
+  BILLING_EVENT_TYPES,
   buildAmplitudeHttpBody,
   createAmplitudeClient,
   DEFAULT_AMPLITUDE_API_KEY,
+  isBillingTelemetryEvent,
   isExcludedAnalyticsEnvironment,
   parseIncomingUtmParams,
   resolveAmplitudeApiKey,
+  resolveAmplitudeEnvironment,
+  resolveBillingEnvironment,
   sanitizeEventProperties,
   sanitizeIncomingUtmParams,
   sanitizeUserProperties,
   WEB_AMPLITUDE_API_KEY,
+  type AmplitudeAppEnv,
+  type AmplitudeBuildType,
+  type AmplitudeCommonProperties,
+  type AmplitudeEnvironmentInput,
   type AmplitudeEventProperties,
+  type AmplitudeInstallerSource,
   type AmplitudeUserProperties,
   type AnalyticsExclusionOptions,
+  type BillingEnvironment,
   type IncomingUtmParams,
 };
 
@@ -115,25 +135,135 @@ function resolveWebSessionUtm(): Record<string, unknown> | undefined {
   return cachedWebSessionUtm as Record<string, unknown> | undefined;
 }
 
+interface NativeRuntimeEnv {
+  appVersion?: string;
+  buildId?: string;
+  buildType?: string;
+  installerSource?: AmplitudeInstallerSource;
+  isTestLab?: boolean;
+  isAutomation?: boolean;
+}
+
 let testLabCheckPromise: Promise<boolean> | null = null;
+let nativeRuntimeEnvPromise: Promise<NativeRuntimeEnv | null> | null = null;
+
+function getNativeRuntimeEnv(): Promise<NativeRuntimeEnv | null> {
+  if (Platform.OS !== 'android') {
+    return Promise.resolve(null);
+  }
+  if (!nativeRuntimeEnvPromise) {
+    const mod = (
+      NativeModules as {
+        JobReminderModule?: {
+          getRuntimeEnvironment?: () => Promise<NativeRuntimeEnv>;
+          isFirebaseTestLab?: () => Promise<boolean>;
+        };
+      }
+    ).JobReminderModule;
+    if (mod && typeof mod.getRuntimeEnvironment === 'function') {
+      nativeRuntimeEnvPromise = mod
+        .getRuntimeEnvironment()
+        .then((res) => (res && typeof res === 'object' ? res : null))
+        .catch(() => null);
+    } else {
+      nativeRuntimeEnvPromise = Promise.resolve(null);
+    }
+  }
+  return nativeRuntimeEnvPromise;
+}
 
 function isAndroidTestLab(): Promise<boolean> {
   if (Platform.OS !== 'android') {
     return Promise.resolve(false);
   }
   if (!testLabCheckPromise) {
-    const mod = (NativeModules as { JobReminderModule?: { isFirebaseTestLab?: () => Promise<boolean> } })
-      .JobReminderModule;
-    if (!mod || typeof mod.isFirebaseTestLab !== 'function') {
+    const mod = (
+      NativeModules as {
+        JobReminderModule?: {
+          isFirebaseTestLab?: () => Promise<boolean>;
+          getRuntimeEnvironment?: () => Promise<NativeRuntimeEnv>;
+        };
+      }
+    ).JobReminderModule;
+    if (!mod) {
       testLabCheckPromise = Promise.resolve(false);
-    } else {
+    } else if (typeof mod.isFirebaseTestLab === 'function') {
       testLabCheckPromise = mod
         .isFirebaseTestLab()
         .then((res) => Boolean(res))
         .catch(() => false);
+    } else {
+      testLabCheckPromise = getNativeRuntimeEnv().then((env) => Boolean(env?.isTestLab));
     }
   }
   return testLabCheckPromise;
+}
+
+function readEnvFlag(name: string): boolean {
+  const val = typeof process !== 'undefined' ? process.env?.[name]?.trim().toLowerCase() : undefined;
+  return val === '1' || val === 'true';
+}
+
+function readEnvString(name: string): string | undefined {
+  const val = typeof process !== 'undefined' ? process.env?.[name]?.trim() : undefined;
+  return val && val.length > 0 ? val : undefined;
+}
+
+let cachedResolvedEnv: { common: AmplitudeCommonProperties; billing: BillingEnvironment } | null = null;
+
+async function resolveCurrentAmplitudeEnvironment(): Promise<{
+  common: AmplitudeCommonProperties;
+  billing: BillingEnvironment;
+}> {
+  if (cachedResolvedEnv) {
+    return cachedResolvedEnv;
+  }
+  const native = await getNativeRuntimeEnv();
+  const isDev =
+    native?.buildType === 'debug' ||
+    (native?.buildType !== 'release' && typeof __DEV__ !== 'undefined' && Boolean(__DEV__));
+  const hostname =
+    typeof window !== 'undefined' && window.location ? window.location.hostname : undefined;
+  const webdriver =
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as { webdriver?: boolean }).webdriver);
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : undefined;
+  const webBotOrHeadless = Boolean(
+    userAgent && /Googlebot|Bingbot|HeadlessChrome|Playwright|Puppeteer/i.test(userAgent),
+  );
+  const isInternalTester = readEnvFlag('EXPO_PUBLIC_INTERNAL_TESTER');
+  const isInternalBuildFlag =
+    readEnvFlag('EXPO_PUBLIC_INTERNAL_BUILD') ||
+    readEnvString('EXPO_PUBLIC_APP_ENV')?.toLowerCase() === 'internal';
+  const defaultBuildId =
+    Platform.OS === 'android'
+      ? String(appConfig.expo.android.versionCode)
+      : readEnvString('EXPO_PUBLIC_BUILD_ID') ?? `web-${appConfig.expo.android.versionCode}`;
+
+  const common = resolveAmplitudeEnvironment({
+    platform: Platform.OS,
+    appVersion: native?.appVersion?.trim() || appConfig.expo.version,
+    buildId: native?.buildId?.trim() || defaultBuildId,
+    isDev,
+    hostname,
+    installerSource:
+      Platform.OS === 'web'
+        ? 'web'
+        : (native?.installerSource ?? 'unknown'),
+    isInternalTester,
+    isInternalBuildFlag,
+    isTestLab: Boolean(native?.isTestLab),
+    isAutomation:
+      Boolean(native?.isAutomation) ||
+      webdriver ||
+      webBotOrHeadless ||
+      readEnvFlag('EXPO_PUBLIC_IS_AUTOMATION'),
+  });
+  const billing = resolveBillingEnvironment(common, {
+    serverVerifiedPurchase: false,
+  });
+  cachedResolvedEnv = { common, billing };
+  return cachedResolvedEnv;
 }
 
 const client = createAmplitudeClient({
@@ -145,6 +275,7 @@ const client = createAmplitudeClient({
   isExcluded: isCurrentEnvironmentExcluded,
   isExcludedAsync: isAndroidTestLab,
   defaultEventProperties: resolveWebSessionUtm,
+  resolveEnvironment: resolveCurrentAmplitudeEnvironment,
 });
 
 /** 初始化 Amplitude（读取/生成匿名 device_id 与 session_id，刷新离线队列，原生冷启动发送 app_open）；静默容错。 */

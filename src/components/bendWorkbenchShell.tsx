@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
 import { useTheme } from '../theme';
 import BendWorkbenchHeader from './bendWorkbenchHeader';
 import JobReminderChip from './jobReminderChip';
+import QuickUnitToggle from './quickUnitToggle';
 import { WebBreadcrumbBar } from './webCalcShell';
 
 interface BendWorkbenchShellProps {
@@ -61,44 +63,74 @@ export default function BendWorkbenchShell({
         <BendWorkbenchHeader activeRoute={activeRoute} />
       )}
 
-      <ScrollView
+      <KeyboardAvoidingView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          {
-            maxWidth,
-            paddingHorizontal: wideDesktop ? 24 : 10,
-            paddingTop: wideDesktop ? 18 : 8,
-            paddingBottom: wideDesktop ? 28 : 14,
-            gap: wideDesktop ? 16 : 8,
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {wideDesktop ? (
-          <View style={styles.desktopRow}>
-            <View style={styles.desktopLeft}>
-              {controls}
-              {extra}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            {
+              maxWidth,
+              paddingHorizontal: wideDesktop ? 24 : 10,
+              paddingTop: wideDesktop ? 18 : 8,
+              paddingBottom: wideDesktop ? 28 : 14,
+              gap: wideDesktop ? 16 : 8,
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          showsVerticalScrollIndicator={false}
+        >
+          {wideDesktop ? (
+            <View style={styles.desktopRow}>
+              <View style={styles.desktopLeft}>
+                {controls}
+                <View
+                  style={[
+                    styles.unitBar,
+                    {
+                      backgroundColor: theme.colors.card,
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radius,
+                    },
+                  ]}
+                >
+                  <QuickUnitToggle />
+                </View>
+                {extra}
+              </View>
+              <View style={styles.desktopRight}>
+                {telemetry}
+                {warnings}
+                {diagram}
+              </View>
             </View>
-            <View style={styles.desktopRight}>
+          ) : (
+            <>
               {telemetry}
               {warnings}
               {diagram}
-            </View>
-          </View>
-        ) : (
-          <>
-            {telemetry}
-            {warnings}
-            {diagram}
-            {controls}
-            {extra}
-            {!isWeb ? <JobReminderChip route={activeRoute} summary={title} /> : null}
-          </>
-        )}
-      </ScrollView>
+              {controls}
+              <View
+                style={[
+                  styles.unitBar,
+                  {
+                    backgroundColor: theme.colors.card,
+                    borderColor: theme.colors.border,
+                    borderRadius: theme.radius,
+                  },
+                ]}
+              >
+                <QuickUnitToggle />
+              </View>
+              {extra}
+              {!isWeb ? <JobReminderChip route={activeRoute} summary={title} /> : null}
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -130,5 +162,10 @@ const styles = StyleSheet.create({
     flex: 54,
     gap: 12,
     minWidth: 0,
+  },
+  unitBar: {
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
   },
 });

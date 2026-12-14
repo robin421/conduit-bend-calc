@@ -127,6 +127,16 @@ export function isExcludedAnalyticsEnvironment(opts?: AnalyticsExclusionOptions)
 
 /** 严格事件属性白名单：禁止上传任何 PII、用户输入尺寸、历史记录或支付凭证。 */
 const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
+  'app_version',
+  'build_id',
+  'build_type',
+  'app_env',
+  'installer_source',
+  'is_internal_tester',
+  'is_internal_build',
+  'is_test_lab',
+  'is_automation',
+  'billing_environment',
   'bend_type',
   'tool_name',
   'unit_system',
@@ -155,6 +165,7 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'billing_response',
   'stage',
   'trigger',
+  'save_trigger',
   'load_ms',
   'delta_bucket',
   'has_personal_data',
@@ -164,6 +175,159 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'utm_campaign',
   'cta_placement',
 ]);
+
+export type AmplitudeBuildType = 'debug' | 'release' | 'preview';
+export type AmplitudeAppEnv = 'development' | 'internal' | 'preview' | 'production';
+export type AmplitudeInstallerSource = 'google_play' | 'sideload' | 'other_store' | 'web' | 'unknown';
+export type BillingEnvironment =
+  | 'license_test_or_sandbox'
+  | 'debug_mock'
+  | 'production'
+  | 'unknown';
+
+export interface AmplitudeEnvironmentInput {
+  platform: string;
+  appVersion: string;
+  buildId?: string;
+  isDev?: boolean;
+  hostname?: string;
+  installerSource?: AmplitudeInstallerSource;
+  isInternalTester?: boolean;
+  isInternalBuildFlag?: boolean;
+  isTestLab?: boolean;
+  isAutomation?: boolean;
+}
+
+export interface AmplitudeCommonProperties {
+  app_version: string;
+  build_id: string;
+  build_type: AmplitudeBuildType;
+  app_env: AmplitudeAppEnv;
+  installer_source: AmplitudeInstallerSource;
+  is_internal_tester: boolean;
+  is_internal_build: boolean;
+  is_test_lab: boolean;
+  is_automation: boolean;
+}
+
+export const BILLING_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'pro_paywall_viewed',
+  'pro_paywall_sku_loaded',
+  'pro_paywall_price_status',
+  'pro_paywall_dismissed',
+  'pro_paywall_demo_interacted',
+  'pro_preview_changed',
+  'pro_buy_tapped',
+  'pro_retry_tapped',
+  'pro_checkout_started',
+  'pro_purchase_result',
+  'pro_restore_started',
+  'pro_restore_result',
+  'pro_entitlement_granted',
+  'pro_next_step_started',
+]);
+
+export function isBillingTelemetryEvent(eventType: string): boolean {
+  return BILLING_EVENT_TYPES.has(sanitizeEventType(eventType));
+}
+
+function isNonProdWebHost(hostname?: string): boolean {
+  const host = (hostname ?? '').trim().toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.local') ||
+    host.endsWith('.pages.dev')
+  );
+}
+
+/**
+ * 解析 9 个全量通用遥测属性：
+ * - `app_version`（语义版本号）严格独立于 `build_id`（versionCode / build id）；
+ * - `is_internal_tester` 仅认显式标志，绝不猜测。
+ */
+export function resolveAmplitudeEnvironment(
+  input: AmplitudeEnvironmentInput,
+): AmplitudeCommonProperties {
+  const host = (input.hostname ?? '').trim().toLowerCase();
+  const isPreviewHost = input.platform === 'web' && host.endsWith('.pages.dev');
+  const buildType: AmplitudeBuildType = input.isDev
+    ? 'debug'
+    : isPreviewHost
+      ? 'preview'
+      : 'release';
+
+  const installerSource: AmplitudeInstallerSource =
+    input.platform === 'web' ? 'web' : (input.installerSource ?? 'unknown');
+
+  const isInternalTester = input.isInternalTester === true;
+  const isTestLab = input.platform === 'web' ? false : input.isTestLab === true;
+  const isAutomation = input.isAutomation === true;
+  const isInternalBuild = Boolean(
+    input.isDev ||
+      input.isInternalBuildFlag ||
+      isInternalTester ||
+      (input.platform === 'web' && isNonProdWebHost(host)),
+  );
+
+  let appEnv: AmplitudeAppEnv;
+  if (buildType === 'debug') {
+    appEnv = 'development';
+  } else if (buildType === 'preview') {
+    appEnv = 'preview';
+  } else if (isInternalBuild || isTestLab || isAutomation) {
+    appEnv = 'internal';
+  } else {
+    appEnv = 'production';
+  }
+
+  const appVersion = input.appVersion.trim() || 'unknown';
+  const rawBuildId = input.buildId?.trim();
+  const buildId = rawBuildId && rawBuildId.length > 0 ? rawBuildId : 'unknown';
+
+  return {
+    app_version: appVersion,
+    build_id: buildId,
+    build_type: buildType,
+    app_env: appEnv,
+    installer_source: installerSource,
+    is_internal_tester: isInternalTester,
+    is_internal_build: isInternalBuild,
+    is_test_lab: isTestLab,
+    is_automation: isAutomation,
+  };
+}
+
+/**
+ * 解析 `billing_environment`（仅用于 paywall/price/checkout/restore/entitlement 事件）：
+ * - mock 网关 -> `debug_mock`
+ * - debug / internal / tester / test_lab / automation / 非 Play 原生侧载 -> `license_test_or_sandbox`
+ * - 服务端已验证（Play Developer API purchaseType == 0）-> `production`
+ * - 无服务端验证的客户端 Google Play Release -> `unknown`（绝不把测试单盲算真实收入）
+ */
+export function resolveBillingEnvironment(
+  env: AmplitudeCommonProperties,
+  options?: { isMockBilling?: boolean; serverVerifiedPurchase?: boolean },
+): BillingEnvironment {
+  if (options?.isMockBilling === true) {
+    return 'debug_mock';
+  }
+  if (
+    env.build_type === 'debug' ||
+    env.is_internal_build ||
+    env.is_internal_tester ||
+    env.is_test_lab ||
+    env.is_automation ||
+    (env.installer_source !== 'google_play' && env.installer_source !== 'web')
+  ) {
+    return 'license_test_or_sandbox';
+  }
+  if (options?.serverVerifiedPurchase === true) {
+    return 'production';
+  }
+  return 'unknown';
+}
 
 /** 严格用户属性白名单：仅允许低基数状态维度，禁止上传任何 PII、尺寸或收据。 */
 const ALLOWED_USER_PROPERTY_KEYS = new Set<string>([
@@ -214,6 +378,9 @@ export interface AmplitudeClientDeps {
   isExcluded?: () => boolean;
   isExcludedAsync?: () => Promise<boolean>;
   defaultEventProperties?: () => Record<string, unknown> | undefined;
+  resolveEnvironment?: () =>
+    | Promise<{ common: AmplitudeCommonProperties; billing: BillingEnvironment }>
+    | { common: AmplitudeCommonProperties; billing: BillingEnvironment };
 }
 
 export function generateAnonymousDeviceId(): string {
@@ -530,16 +697,34 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     const currentTime = now();
     const { deviceId: resolvedDeviceId, sessionId } = await ensureDeviceAndSession(currentTime);
     const defaultProps = resolveDefaultEventProperties();
+    let envDefaults: Record<string, unknown> | undefined;
+    if (deps.resolveEnvironment) {
+      try {
+        const resolved = await deps.resolveEnvironment();
+        envDefaults = {
+          ...resolved.common,
+          ...(isBillingTelemetryEvent(eventType) ? { billing_environment: resolved.billing } : {}),
+        };
+      } catch {
+        envDefaults = undefined;
+      }
+    }
     let mergedEventProperties: Record<string, unknown> | undefined;
-    if (defaultProps && eventProperties) {
-      mergedEventProperties = { ...defaultProps };
-      for (const [key, value] of Object.entries(eventProperties)) {
-        if (value !== undefined) {
-          mergedEventProperties[key] = value;
+    if (envDefaults || defaultProps || eventProperties) {
+      mergedEventProperties = {
+        ...(envDefaults ?? {}),
+        ...(defaultProps ?? {}),
+      };
+      if (eventProperties) {
+        for (const [key, value] of Object.entries(eventProperties)) {
+          if (value !== undefined) {
+            mergedEventProperties[key] = value;
+          }
         }
       }
-    } else {
-      mergedEventProperties = eventProperties ?? defaultProps;
+      if (deps.resolveEnvironment && !isBillingTelemetryEvent(eventType)) {
+        delete mergedEventProperties.billing_environment;
+      }
     }
     const body = buildAmplitudeHttpBody({
       apiKey,
