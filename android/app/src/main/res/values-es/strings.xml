@@ -1,0 +1,11 @@
+<resources>
+  <string name="widget_conduit_desc">Referencia rápida de multiplicadores de bayoneta (offset) y encogimiento EMT con accesos directos</string>
+  <string name="shortcut_offset_short">Bayoneta</string>
+  <string name="shortcut_offset_long">Calculadora de Bayoneta / Offset</string>
+  <string name="shortcut_stub_short">Subida 90°</string>
+  <string name="shortcut_stub_long">Calculadora de Subida 90°</string>
+  <string name="shortcut_saddle_short">Silla 3 pts</string>
+  <string name="shortcut_saddle_long">Calculadora de Silla de 3 Puntos</string>
+  <string name="shortcut_fill_short">Llenado NEC</string>
+  <string name="shortcut_fill_long">Llenado de Tubo Conduit NEC</string>
+</resources>

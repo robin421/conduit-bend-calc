@@ -1,12 +1,12 @@
-Deja de desperdiciar tubo conduit con dobleces a prueba y error. Doblador de Tubos EMT Conduit es la calculadora rápida y 100% offline creada para electricistas comerciales, industriales y aprendices en México y Latinoamérica.
+Ahorra tubo EMT y evita dobleces a prueba y error. Doblador de Tubos EMT Conduit es la dobladora de tubos conduit y calculadora eléctrica NEC 100% offline para electricistas comerciales, industriales y aprendices en México y Latinoamérica.
 
-Calcula separación exacta entre marcas, contracción (shrink) y marcas de subida de 90° en segundos. Cambia con un toque entre fracciones reales de cinta métrica (1/16"), pulgadas decimales y milímetros (mm/cm)—sin hacer conversiones mentales arriba de la escalera.
+Calcula separación exacta entre marcas, contracción (shrink), subidas de 90° y llenado NEC al instante. Cambia con un toque entre fracciones reales de cinta métrica (1/16"), pulgadas decimales y milímetros (mm/cm)—sin hacer conversiones mentales arriba de la escalera.
 
 ----------------------------------------
 CALCULADORAS DE DOBLADO DE CONDUIT
 ----------------------------------------
-• Desplazamiento (Offset): Ingresa la altura del obstáculo y el ángulo (10°, 15°, 22.5°, 30°, 45°, 60°). Obtén la distancia entre marcas y la contracción al instante con diagrama visual de doblez.
-• Subida de 90° (Stub-Up): Ingresa la altura final y aplica automáticamente la recogida (take-up) para darte la primera marca exacta. Preajustes rápidos para 1/2", 3/4" y 1" EMT, además de soporte para IMC y Rigid.
+• Desplazamiento / Bayoneta (Offset): Ingresa la altura del obstáculo y el ángulo (10°, 15°, 22.5°, 30°, 45°, 60°). Obtén multiplicador, distancia entre marcas y encogimiento (contracción) al instante con diagrama visual de doblez.
+• Subida de 90° (Stub-Up): Ingresa la altura final y aplica automáticamente la deducción o recogida (take-up) para darte la primera marca exacta. Preajustes rápidos para 1/2", 3/4" y 1" EMT, IMC y tubo rígido (Rigid).
 • Silla de 3 Puntos (3-Point Saddle): Libra obstáculos angostos y conductos redondos con marca central, marcas laterales y contracción exacta.
 • Silla de 4 Puntos (4-Point Saddle): Libra ductos rectangulares y obstáculos anchos con doble desplazamiento y parte superior plana.
 • Desplazamiento Compuesto (Rolling Offset): Resuelve desplazamientos combinados en altura y recorrido lateral.
