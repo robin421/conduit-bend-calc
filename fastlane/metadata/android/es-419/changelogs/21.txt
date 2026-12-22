@@ -1,0 +1,3 @@
+Novedades en v2.1.3:
+• Llenado de conducto y caída de tensión: los botones de calibre como 250, 4/0 y 500 kcmil ya se ven en una sola línea
+• Cuadrículas de opciones más claras y fáciles de tocar en pantallas pequeñas

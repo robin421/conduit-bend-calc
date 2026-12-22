@@ -1,0 +1,3 @@
+Nouveautés de la v2.1.3 :
+• Remplissage de conduit et chute de tension : les boutons de calibre comme 250, 4/0 et 500 kcmil restent sur une seule ligne
+• Grilles d'options plus lisibles sur les petits écrans

@@ -14,6 +14,8 @@ interface BigButtonProps {
   disabled?: boolean;
   loading?: boolean;
   expanded?: boolean;
+  /** 密集网格（如每行 5–6 个的线规/管径选项）：收窄左右内边距，标题强制单行并允许轻微缩字，避免 "250"、"4/0" 被折成两行 */
+  dense?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -26,6 +28,7 @@ export default function BigButton({
   disabled = false,
   loading = false,
   expanded,
+  dense = false,
   style,
 }: BigButtonProps) {
   const theme = useTheme();
@@ -75,6 +78,7 @@ export default function BigButton({
           borderColor: theme.colors.border,
           opacity: loading ? 0.85 : disabled ? 0.4 : 1,
         },
+        dense ? styles.dense : null,
         style,
       ]}
     >
@@ -86,6 +90,9 @@ export default function BigButton({
           <View style={styles.content}>
             {loading ? <ActivityIndicator size="small" color={textColor} /> : null}
             <Text
+              numberOfLines={dense ? 1 : undefined}
+              adjustsFontSizeToFit={dense}
+              minimumFontScale={dense ? 0.8 : undefined}
               style={{
                 color: textColor,
                 fontSize: theme.fontSize.body,
@@ -110,6 +117,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     overflow: 'hidden',
+  },
+  dense: {
+    paddingHorizontal: 4,
   },
   content: {
     flexDirection: 'row',

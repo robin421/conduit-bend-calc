@@ -77,7 +77,7 @@ export default function ConduitFillScreen() {
 
   const leftColumn = (
     <Card style={{ padding: theme.spacing.md, gap: theme.spacing.md }}>
-      <OptionRow label={t('conduitFill.racewayShort')} options={RACEWAY_TYPES} value={m.raceway} format={(r) => RACEWAY_LABEL[r]} onChange={(raceway) => { noteReviewInteraction(); setM((p) => ({ ...p, raceway })); }} />
+      <OptionRow label={t('conduitFill.racewayShort')} options={RACEWAY_TYPES} value={m.raceway} dense format={(r) => RACEWAY_LABEL[r]} onChange={(raceway) => { noteReviewInteraction(); setM((p) => ({ ...p, raceway })); }} />
       <OptionRow label={t('conduitFill.tradeShort')} options={TRADE_SIZES} value={m.trade} perRow={5} format={tradeLabel} onChange={(trade) => { noteReviewInteraction(); setM((p) => ({ ...p, trade })); }} />
       <OptionRow label={t('conduitFill.wireShort')} options={WIRE_SIZES} value={m.wire} perRow={6} onChange={(wire) => { noteReviewInteraction(); setM((p) => ({ ...p, wire })); }} />
       <NumberField

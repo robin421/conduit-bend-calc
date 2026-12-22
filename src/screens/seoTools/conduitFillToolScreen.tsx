@@ -281,6 +281,7 @@ export default function ConduitFillToolScreen() {
               <OptionRow
                 label={t('conduitFill.racewayLabel')}
                 options={RACEWAY_TYPES}
+                dense
                 value={raceway}
                 format={(r) => RACEWAY_LABEL[r]}
                 onChange={(next) => {

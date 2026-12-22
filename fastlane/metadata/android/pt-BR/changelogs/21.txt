@@ -1,0 +1,3 @@
+Novidades na v2.1.3:
+• Preenchimento de eletroduto e queda de tensão: botões de bitola como 250, 4/0 e 500 kcmil agora ficam em uma só linha
+• Grades de opções mais legíveis em telas pequenas
