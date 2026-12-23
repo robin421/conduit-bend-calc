@@ -6,6 +6,7 @@ import {
   buildFaqPageJsonLd,
   buildHomeCanonicalUrl,
   buildRelatedLinks,
+  getPracticeLink,
   buildWebApplicationJsonLd,
   findSeoToolPageByPath,
   getRelatedCalculatorsTitle,
@@ -233,6 +234,16 @@ test('es related links 用西语 h1 / tagline，路径保留 /es/ 前缀，标�
   assert.equal(home?.path, '/es/');
   assert.equal(getRelatedCalculatorsTitle(), 'Related calculators');
   assert.equal(getRelatedCalculatorsTitle('es'), 'Calculadoras relacionadas');
+});
+
+test('练习题外链只出现在英语的电压降和线径页', () => {
+  for (const page of SEO_TOOL_PAGES) {
+    const link = getPracticeLink(page.key);
+    const expected = page.key === 'voltageDrop' || page.key === 'wireSize';
+    assert.equal(link !== null, expected, page.key);
+    if (link) assert.match(link.url, /^https:\/\/electrician\.wattflow\.net\/us\//);
+    assert.equal(getPracticeLink(page.key, 'es'), null);
+  }
 });
 
 test('文案不含 emoji（title / tagline / FAQ / related）', () => {

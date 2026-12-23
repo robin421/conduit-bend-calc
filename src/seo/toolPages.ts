@@ -890,6 +890,37 @@ export function buildRelatedLinks(
   ];
 }
 
+/* ---------- 电工练习题站外链（屏幕 / 静态 shell 同源） ---------- */
+
+export interface PracticeLink {
+  url: string;
+  title: string;
+  description: string;
+}
+
+const PRACTICE_LINKS: Partial<Record<SeoToolKey, PracticeLink>> = {
+  voltageDrop: {
+    url: 'https://electrician.wattflow.net/us/',
+    title: 'Practice voltage drop and circuit math',
+    description:
+      'Free practice questions on ideal DC circuits, with worked answers.',
+  },
+  wireSize: {
+    url: 'https://electrician.wattflow.net/us/electrical-theory-questions/',
+    title: 'Practice electrical theory questions',
+    description:
+      'Free theory questions with short explanations. NEC rules are not covered.',
+  },
+};
+
+/** 练习题站只有英语内容适合这里，西语页不显示；其他工具页返回 null。 */
+export function getPracticeLink(
+  key: SeoToolKey,
+  lang: Lang = DEFAULT_LANG,
+): PracticeLink | null {
+  return lang === 'en' ? PRACTICE_LINKS[key] ?? null : null;
+}
+
 /* ---------- 站点 URL 与 Schema.org JSON-LD ---------- */
 
 export const SEO_SITE_URL = 'https://bendcalc.wattflow.net';
