@@ -248,18 +248,21 @@ export default function Kicked90ToolScreen() {
   const committedSignature = committed
     ? `${committed.stubInches}|${committed.kickInches}|${committed.size}|${committed.kickAngle}`
     : null;
-  const validCommittedSignature =
-    committedSignature && !committedTooShort ? committedSignature : null;
 
-  useCalculatorAnalytics('kicked90', validCommittedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview && !stubTooShort
+    ? `${preview.stubInches}|${preview.kickInches}|${preview.size}|${preview.kickAngle}`
+    : null;
+
+  useCalculatorAnalytics('kicked90', resultSignature, {
     unitSystem: unit === 'metric' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, validCommittedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'kicked90',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: validCommittedSignature,
+    signature: resultSignature,
     unitMode: unit,
   });
 

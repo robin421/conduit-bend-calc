@@ -180,15 +180,20 @@ export default function OffsetToolScreen() {
     ? `${committed.heightInches}|${committed.startInches ?? ''}|${committed.angle}`
     : null;
 
-  useCalculatorAnalytics('offset', committedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview
+    ? `${preview.heightInches}|${preview.startInches ?? ''}|${preview.angle}`
+    : null;
+
+  useCalculatorAnalytics('offset', resultSignature, {
     unitSystem: unit === 'metric' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'offset',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: committedSignature,
+    signature: resultSignature,
     unitMode: unit,
   });
 

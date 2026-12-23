@@ -184,18 +184,21 @@ export default function StubUpToolScreen() {
   const committedSignature = committed
     ? `${committed.heightInches}|${committed.size}`
     : null;
-  const validCommittedSignature =
-    committedSignature && !committedTooShort ? committedSignature : null;
 
-  useCalculatorAnalytics('stub', committedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview && !tooShort
+    ? `${preview.heightInches}|${preview.size}`
+    : null;
+
+  useCalculatorAnalytics('stub', resultSignature, {
     unitSystem: unit === 'metric' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'stub',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: validCommittedSignature,
+    signature: resultSignature,
     unitMode: unit,
   });
 

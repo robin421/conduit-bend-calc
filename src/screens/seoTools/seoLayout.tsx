@@ -1577,6 +1577,9 @@ export function useSeoAmplitudeCalculation(params: {
   unitMode: UnitSystem;
 }): void {
   const { calculator, toolName, pageSlug, signature, unitMode } = params;
+  const { lang } = useI18n();
+  // 显式传本页路径：卸载 flush 时地址栏可能已经是下一页。
+  const pagePath = buildCalculatorNavHref(`/${pageSlug}`, lang);
   const unitSystem = unitMode === 'metric' ? 'metric' : 'imperial';
   useDebouncedCalculationCompleted(
     calculator,
@@ -1589,11 +1592,13 @@ export function useSeoAmplitudeCalculation(params: {
         unit_system: opts.unitSystem,
         unit_mode: opts.unitMode ?? unitMode,
         page_slug: pageSlug,
+        page_path: pagePath,
       });
       trackAmplitudeActivationIfNeeded({
         calculator: bendType,
         tool_name: toolName,
         page_slug: pageSlug,
+        page_path: pagePath,
       });
     },
     unitMode,

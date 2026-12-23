@@ -388,12 +388,27 @@ gtag('config', '{gid}');
 </script>"""
 
 AMPLITUDE_WEB_API_KEY = "8e0f0f58b4e02e2a2583aae77b8c8d9b"
+try:
+  import json as _json
+  with open(os.path.join(os.path.dirname(__file__), "..", "app.json"), encoding="utf-8") as _f:
+    _app_cfg = _json.load(_f).get("expo", {})
+    _AMP_APP_VERSION = str(_app_cfg.get("version") or "unknown")
+    _AMP_BUILD_ID = os.environ.get("EXPO_PUBLIC_BUILD_ID") or f"web-{_app_cfg.get('android', {}).get('versionCode', 'unknown')}"
+except Exception:
+  _AMP_APP_VERSION = "unknown"
+  _AMP_BUILD_ID = "web"
+
 AMPLITUDE_TEMPLATE = """<script>
 (function(){{
   var KEY={api_key};
   var SLUG={page_slug};
+  var APP_VER={app_version};
+  var BUILD_ID={build_id};
   var LS_KEY='@conduit_amplitude_device_id';
   var UTM_KEY='@conduit_amplitude_utm';
+  // Same keys as the SPA (src/lib/webPageContext.ts, amplitudeCore.ts): landing -> calculator stays one session.
+  var ENTRY_KEY='@conduit_amplitude_entry';
+  var SESSION_KEY='@conduit_amplitude_session';
   function isExcluded(){{
     try{{
       var h=(window.location&&window.location.hostname||'').toLowerCase();
@@ -441,6 +456,33 @@ AMPLITUDE_TEMPLATE = """<script>
     return out;
   }}
   var sessionUtm=getSessionUtm();
+  function pagePath(){{
+    var p=(window.location&&window.location.pathname)||'/';
+    if(p.charAt(p.length-1)!=='/'&&!/\.html$/.test(p))p+='/';
+    return p.slice(0,100);
+  }}
+  function getEntry(){{
+    try{{
+      var saved=JSON.parse(window.sessionStorage.getItem(ENTRY_KEY)||'null');
+      if(saved&&typeof saved.entry_source==='string'&&typeof saved.landing_path==='string')return saved;
+    }}catch(_){{}}
+    var m=/^[a-z-]+:\/\/([^\/?#:]+)/i.exec(document.referrer||'');
+    var host=m?m[1].toLowerCase().slice(0,100):'';
+    var map=[[/(^|\.)google\./,'google'],[/(^|\.)bing\.com$/,'bing'],[/(^|\.)duckduckgo\.com$/,'duckduckgo'],[/(^|\.)yahoo\./,'yahoo'],[/(^|\.)(chatgpt|openai)\.com$/,'chatgpt'],[/(^|\.)perplexity\.ai$/,'perplexity'],[/(^|\.)(youtube\.com|youtu\.be)$/,'youtube'],[/(^|\.)reddit\.com$/,'reddit'],[/(^|\.)facebook\.com$/,'facebook']];
+    var src='direct';
+    if(sessionUtm.utm_source)src=sessionUtm.utm_source;
+    else if(host&&host===window.location.hostname.toLowerCase())src='internal';
+    else if(host.indexOf('com.google.')===0)src='google';
+    else if(host){{
+      src='referral';
+      for(var i=0;i<map.length;i++)if(map[i][0].test(host)){{src=map[i][1];break;}}
+    }}
+    var out={{entry_source:src,landing_path:pagePath()}};
+    if(host)out.referrer_domain=host;
+    try{{window.sessionStorage.setItem(ENTRY_KEY,JSON.stringify(out));}}catch(_){{}}
+    return out;
+  }}
+  var entry=getEntry();
   if(isExcluded()){{window.__ampTrack=function(){{}};return;}}
   function getDeviceId(){{
     try{{
@@ -451,12 +493,37 @@ AMPLITUDE_TEMPLATE = """<script>
       return id;
     }}catch(_){{return 'web-anon-'+Date.now().toString(16);}}
   }}
-  var sid=Date.now();
+  var fallbackSid=Date.now();
+  function getSessionId(now){{
+    try{{
+      var s=JSON.parse(window.localStorage.getItem(SESSION_KEY)||'null');
+      var ok=s&&typeof s.sessionId==='number'&&typeof s.lastActiveAt==='number'&&now-s.lastActiveAt<=1800000&&now>=s.lastActiveAt-60000;
+      var id=ok?s.sessionId:now;
+      window.localStorage.setItem(SESSION_KEY,JSON.stringify({{sessionId:id,lastActiveAt:now}}));
+      return id;
+    }}catch(_){{return fallbackSid;}}
+  }}
   function send(ev,src){{
     try{{
       if(!navigator.sendBeacon)return;
       var now=Date.now();
-      var props={{page_slug:SLUG,source:src}};
+      var props={{
+        app_version:APP_VER,
+        build_id:BUILD_ID,
+        build_type:'release',
+        app_env:'production',
+        installer_source:'web',
+        is_internal_tester:false,
+        is_internal_build:false,
+        is_test_lab:false,
+        is_automation:false,
+        page_slug:SLUG,
+        page_path:pagePath(),
+        entry_source:entry.entry_source,
+        landing_path:entry.landing_path,
+        source:src
+      }};
+      if(entry.referrer_domain)props.referrer_domain=entry.referrer_domain;
       if(ev==='google_play_cta_clicked'){{
         props.utm_source='web_seo';
         props.utm_medium='article_cta';
@@ -471,10 +538,11 @@ AMPLITUDE_TEMPLATE = """<script>
         api_key:KEY,
         events:[{{
           device_id:getDeviceId(),
-          session_id:sid,
+          session_id:getSessionId(now),
           event_type:ev,
           time:now,
           platform:'web',
+          app_version:APP_VER,
           language:navigator.language||'en',
           event_properties:props
         }}]
@@ -2783,7 +2851,13 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
     amp_script = AMPLITUDE_TEMPLATE.format(
         api_key=json.dumps(AMPLITUDE_WEB_API_KEY),
         page_slug=json.dumps(page["slug"]),
+        app_version=json.dumps(_AMP_APP_VERSION),
+        build_id=json.dumps(_AMP_BUILD_ID),
     )
+    # Guides without one matching bend open the home page: also offer the core bends one tap away.
+    quick_links = page.get("quick_links")
+    if not quick_links and tool_url in (f"{base_url}/", f"{base_url}/es/"):
+        quick_links = [(f"/{slug}/", label) for slug, label in tools_list[:3]]
     faqs = page.get("faqs", [])
     raw_body = page["body"] + render_faq_section(faqs, lang)
     body = enhance_body_html(
@@ -2791,7 +2865,7 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
         tool_url,
         page["cta_label"],
         base_url,
-        page.get("quick_links"),
+        quick_links,
         lang,
         build_play_url(page["slug"], "hero_play_cta"),
     )

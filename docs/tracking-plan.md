@@ -18,7 +18,7 @@
 | 事件 | 触发 | 关键属性 | 平台 |
 |---|---|---|---|
 | `calculator_open` | 计算器屏挂载 | `tool_name`, `bend_type`, `platform` | Android + Web（1.12.5 起） |
-| `calculation_completed` | 结果签名变化，1000ms 防抖 | `tool_name`, `unit_system`, `unit_mode`, `platform` | 全部 |
+| `calculation_completed` | 结果签名变化，1000ms 防抖。Web 工具页跟随实时显示的结果，不需要点 Save to history（2026-12-23 起；之前只在点保存或切换选项时触发，口径不可比） | `tool_name`, `unit_system`, `unit_mode`, `platform`, `page_slug`, `page_path` | 全部 |
 | `activation_completed` | 设备首次 `calculation_completed` | 同上 | 全部 |
 | `result_copied` | 点 Copy result | `tool_name` / `calculator` | 全部 |
 | `unit_system_changed` | 切换单位 | `from`, `to` | 全部 |
@@ -68,6 +68,14 @@
 | `seo_nav_clicked` / `web_quick_calc_*` / `web_banner_dismissed` | Web 导航与小工具 | — |
 
 安装归因：App 端没有读取 Install Referrer，需要用 Play Console「获取 → 来源」按 `utm_campaign` 查看。
+
+**Web 公共归因属性**（2026-12-23 起，所有 Web 事件自动携带，来源 `src/lib/webPageContext.ts`，静态文章页在 `scripts/gen-seo-pages.py` 同步实现）：
+- `page_path`：事件发生页的路径，不含 query；
+- `entry_source`：会话入口，UTM 优先，否则按来源域名归类（google / bing / chatgpt / … / referral / internal / direct）；
+- `landing_path`：会话首个页面；
+- `referrer_domain`：来源域名，只有域名。
+
+`seo_landing_viewed` 只在静态文章页触发；工具页和首页看 `screen_view` + `page_path`。静态页和 SPA 共用 device_id 与 session_id，可以直接做会话漏斗。Web 工具页保存历史上报的是 `seo_history_saved`，不是 `history_saved`。
 
 ### 6. 其它
 `review_request_*`, `feedback_*`, `cross_promo_tapped`（Billin 卡，已冻结，30 天后按点击数据决定是否移除）, `language_changed`。

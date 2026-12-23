@@ -287,15 +287,20 @@ export default function VoltageDropToolScreen() {
       ? `${committed.metal}|${committed.size}|${committed.amps}|${committed.distance}|${committed.distanceUnit}|${committed.volts}|${committed.phase}|${committed.limit}`
       : null;
 
-  useCalculatorAnalytics('voltage_drop', committedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview && result
+    ? `${preview.metal}|${preview.size}|${preview.amps}|${preview.distance}|${preview.distanceUnit}|${preview.volts}|${preview.phase}|${preview.limit}`
+    : null;
+
+  useCalculatorAnalytics('voltage_drop', resultSignature, {
     unitSystem: distanceUnit === 'm' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'voltage_drop',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: committedSignature,
+    signature: resultSignature,
     unitMode: distanceUnit === 'm' ? 'metric' : 'fractional',
   });
 
