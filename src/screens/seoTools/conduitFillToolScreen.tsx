@@ -142,15 +142,20 @@ export default function ConduitFillToolScreen() {
     ? `${committed.raceway}|${committed.trade}|${committed.wire}|${committed.count ?? ''}`
     : null;
 
-  useCalculatorAnalytics('conduit_fill', committedSignature, {
+  // 展示结果来自用户当前选择；默认组合未操作时不计。
+  const resultSignature = result && !countInvalid && (committed || validCount !== undefined)
+    ? `${raceway}|${trade}|${wire}|${validCount ?? ''}`
+    : null;
+
+  useCalculatorAnalytics('conduit_fill', resultSignature, {
     unitSystem: 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'conduit_fill',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: committedSignature,
+    signature: resultSignature,
     unitMode: 'fractional',
   });
 

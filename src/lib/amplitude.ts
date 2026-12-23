@@ -32,6 +32,13 @@ import {
   type BillingEnvironment,
   type IncomingUtmParams,
 } from './amplitudeCore';
+import {
+  normalizePagePath,
+  parseWebEntry,
+  resolveWebEntry,
+  WEB_ENTRY_STORAGE_KEY,
+  type WebEntryContext,
+} from './webPageContext';
 
 export {
   AMPLITUDE_API_ENDPOINT,
@@ -133,6 +140,41 @@ function resolveWebSessionUtm(): Record<string, unknown> | undefined {
     /* ignore privacy mode / corrupted JSON */
   }
   return cachedWebSessionUtm as Record<string, unknown> | undefined;
+}
+
+let cachedWebEntry: WebEntryContext | undefined;
+
+/**
+ * Web 事件统一携带 page_path 与会话入口。必须在调用 log* 时同步取值：
+ * 事件在队列里异步发送，等到发送时 URL 可能已经切走。Native 返回空对象。
+ */
+function webPageProperties(): Record<string, unknown> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location) {
+    return {};
+  }
+  if (!cachedWebEntry) {
+    try {
+      cachedWebEntry =
+        parseWebEntry(window.sessionStorage?.getItem(WEB_ENTRY_STORAGE_KEY)) ?? undefined;
+    } catch {
+      /* ignore privacy mode */
+    }
+  }
+  if (!cachedWebEntry) {
+    const utmSource = resolveWebSessionUtm()?.utm_source;
+    cachedWebEntry = resolveWebEntry({
+      pathname: window.location.pathname,
+      referrer: typeof document !== 'undefined' ? document.referrer : '',
+      hostname: window.location.hostname,
+      utmSource: typeof utmSource === 'string' ? utmSource : undefined,
+    });
+    try {
+      window.sessionStorage?.setItem(WEB_ENTRY_STORAGE_KEY, JSON.stringify(cachedWebEntry));
+    } catch {
+      /* ignore privacy mode / storage write errors */
+    }
+  }
+  return { ...cachedWebEntry, page_path: normalizePagePath(window.location.pathname) };
 }
 
 interface NativeRuntimeEnv {
@@ -312,17 +354,20 @@ export function logAmplitudeEvent(
   eventType: string,
   eventProperties?: Record<string, unknown>,
 ): void {
-  void client.logEvent(eventType, eventProperties);
+  void client.logEvent(eventType, { ...webPageProperties(), ...eventProperties });
 }
 
-/** 上报页面浏览事件。 */
-export function logAmplitudeScreenView(screenName: string): void {
-  void client.logScreenView(screenName);
+/** 上报页面浏览事件；Web 端由导航状态传入 pagePath（onStateChange 时地址栏可能还没更新）。 */
+export function logAmplitudeScreenView(screenName: string, pagePath?: string): void {
+  void client.logScreenView(screenName, {
+    ...webPageProperties(),
+    ...(pagePath ? { page_path: normalizePagePath(pagePath) } : {}),
+  });
 }
 
 /** 首次成功计算时触发一次 activation_completed（本地持久化去重）。 */
 export function trackAmplitudeActivationIfNeeded(
   eventProperties?: Record<string, unknown>,
 ): void {
-  void client.markActivationIfNeeded(eventProperties);
+  void client.markActivationIfNeeded({ ...webPageProperties(), ...eventProperties });
 }

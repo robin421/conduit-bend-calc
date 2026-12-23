@@ -184,15 +184,20 @@ export default function FourPointSaddleToolScreen() {
     ? `${committed.heightInches}|${committed.widthInches}|${committed.angle}`
     : null;
 
-  useCalculatorAnalytics('saddle4', committedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview
+    ? `${preview.heightInches}|${preview.widthInches}|${preview.angle}`
+    : null;
+
+  useCalculatorAnalytics('saddle4', resultSignature, {
     unitSystem: unit === 'metric' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'saddle4',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: committedSignature,
+    signature: resultSignature,
     unitMode: unit,
   });
 

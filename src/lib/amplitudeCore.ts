@@ -156,6 +156,10 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'lang',
   'target',
   'page_slug',
+  'page_path',
+  'entry_source',
+  'landing_path',
+  'referrer_domain',
   'sku_status',
   'price_loaded',
   'dismiss_method',
@@ -791,9 +795,9 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     logEvent(eventType: string, eventProperties?: Record<string, unknown>): Promise<boolean> {
       return serialize(() => sendEventInternal(eventType, eventProperties)).catch(() => false);
     },
-    logScreenView(screenName: string): Promise<boolean> {
+    logScreenView(screenName: string, eventProperties?: Record<string, unknown>): Promise<boolean> {
       return serialize(() =>
-        sendEventInternal('screen_view', { screen_name: screenName }),
+        sendEventInternal('screen_view', { ...eventProperties, screen_name: screenName }),
       ).catch(() => false);
     },
     markActivationIfNeeded(eventProperties?: Record<string, unknown>): Promise<boolean> {

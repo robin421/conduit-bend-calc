@@ -164,15 +164,20 @@ export default function ShrinkToolScreen() {
     ? `${committed.heightInches}|${committed.angle}|${committed.mode}`
     : null;
 
-  useCalculatorAnalytics('shrink', committedSignature, {
+  // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
+  const resultSignature = preview
+    ? `${preview.heightInches}|${preview.angle}|${preview.mode}`
+    : null;
+
+  useCalculatorAnalytics('shrink', resultSignature, {
     unitSystem: unit === 'metric' ? 'metric' : 'imperial',
   });
-  useSeoToolCalculateAnalytics(TOOL_NAME, committedSignature);
+  useSeoToolCalculateAnalytics(TOOL_NAME, resultSignature);
   useSeoAmplitudeCalculation({
     calculator: 'shrink',
     toolName: TOOL_NAME,
     pageSlug: PAGE.slug,
-    signature: committedSignature,
+    signature: resultSignature,
     unitMode: unit,
   });
 

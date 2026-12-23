@@ -31,10 +31,24 @@ import DownloadBanner from './src/components/downloadBanner';
 import RootStack, { rootLinking, type RootStackParamList } from './src/navigation/rootStack';
 import { getNavigationTheme, useTheme } from './src/theme';
 
+/**
+ * 占位路由不报 screen_view，等真实屏幕挂载后由 onStateChange 上报：
+ * Native 是恢复上次弯形前的 CalcHome；Web 是懒加载完成前的 RootTabs（否则首页每次访问记两次）。
+ */
+function isPlaceholderRoute(name: string): boolean {
+  return name === (Platform.OS === 'web' ? 'RootTabs' : 'CalcHome');
+}
+
 export default function App() {
   const theme = useTheme();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const currentRouteRef = useRef<string | undefined>(undefined);
+  const currentPagePath = (): string | undefined => {
+    const state = navigationRef.getRootState();
+    return Platform.OS === 'web' && state
+      ? rootLinking.getPathFromState?.(state, rootLinking.config)
+      : undefined;
+  };
   useEffect(() => {
     // Pro 内购初始化：fire-and-forget，内部 fail-closed（未验证购买一律 locked），异常直接吞掉。
     // Web 端经 proInit.web.ts no-op，避免把 react-native-iap 打进首屏。
@@ -103,24 +117,22 @@ export default function App() {
         documentTitle={{ enabled: false }}
         onReady={() => {
           const initial = navigationRef.getCurrentRoute()?.name;
-          // Native 冷启动等待 CalcStack 异步恢复上次弯形时，容器名暂为 CalcHome；
-          // 跳过占位 screen_view，待真实弯形屏（Offset 等）渲染后由 onStateChange 准确上报。
-          if (!initial || (Platform.OS !== 'web' && initial === 'CalcHome')) {
+          if (!initial || isPlaceholderRoute(initial)) {
             return;
           }
           currentRouteRef.current = initial;
           logFirebaseScreenView(initial);
-          logAmplitudeScreenView(initial);
+          logAmplitudeScreenView(initial, currentPagePath());
         }}
         onStateChange={() => {
           const next = navigationRef.getCurrentRoute()?.name;
-          if (!next || (Platform.OS !== 'web' && next === 'CalcHome')) {
+          if (!next || isPlaceholderRoute(next)) {
             return;
           }
           if (next !== currentRouteRef.current) {
             currentRouteRef.current = next;
             logFirebaseScreenView(next);
-            logAmplitudeScreenView(next);
+            logAmplitudeScreenView(next, currentPagePath());
             if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
               applySeoHead(getLang(), window.location.pathname);
             }
