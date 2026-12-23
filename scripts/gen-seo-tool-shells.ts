@@ -23,6 +23,7 @@ import {
   buildCanonicalUrl,
   buildFaqPageJsonLd,
   buildRelatedLinks,
+  getPracticeLink,
   buildWebApplicationJsonLd,
   getRelatedCalculatorsTitle,
   getSeoToolPageCopy,
@@ -591,6 +592,7 @@ function buildRelatedSectionHtml(
       return `<li><a href="${href}">${escapeHtml(link.title)}</a>${description}</li>`;
     })
     .join('\n      ');
+  const practice = getPracticeLink(page.key, lang);
   return [
     `<nav aria-label="${escapeHtml(heading)}" style="margin-top:2rem;border-top:1px solid #ddd;padding-top:1rem;">`,
     `  <h2>${escapeHtml(heading)}</h2>`,
@@ -598,6 +600,11 @@ function buildRelatedSectionHtml(
     `      ${items}`,
     '  </ul>',
     '</nav>',
+    ...(practice
+      ? [
+          `<p><a href="${escapeHtml(practice.url)}">${escapeHtml(practice.title)}</a> <span>${escapeHtml(practice.description)}</span></p>`,
+        ]
+      : []),
   ].join('\n');
 }
 

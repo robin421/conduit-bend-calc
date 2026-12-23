@@ -1270,6 +1270,9 @@ will ever pull through that conduit.</li>
 then stub-ups to exact heights on the first try. Each has a dedicated calculator and
 guide on this site &mdash; start with the offset, since it teaches multipliers and
 shrink, the two ideas behind everything else.</p>
+<p>Studying for your apprenticeship too? Try these free
+<a href="https://electrician.wattflow.net/us/electrical-theory-questions/">electrical theory
+practice questions</a>, each with a short explanation.</p>
 """,
     ),
     # Batch 3 (2026-09-29): long-tail formula / markings / sizing / technique pages.

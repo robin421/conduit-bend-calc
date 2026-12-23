@@ -45,7 +45,7 @@ import { OFFSET_ANGLES, OFFSET_CONSTANTS, TAKE_UP_OPTIONS } from '../../constant
 import type { OffsetAngle } from '../../constants';
 import type { RootStackParamList } from '../../navigation/rootStack';
 import { SEO_TOOL_SCREENS, type SeoScreenName } from '../../navigation/seoRoutes';
-import { buildRelatedLinks, getRelatedCalculatorsTitle, getSeoToolPage, type SeoToolKey, type SeoToolPageMeta } from '../../seo/toolPages';
+import { buildRelatedLinks, getPracticeLink, getRelatedCalculatorsTitle, getSeoToolPage, type SeoToolKey, type SeoToolPageMeta } from '../../seo/toolPages';
 import {
   trackEvent,
   trackInternalLinkClick,
@@ -1549,6 +1549,8 @@ export function RelatedCalculators({
   const theme = useTheme();
   const { lang } = useI18n();
   const links = buildRelatedLinks(current, lang);
+  // 仅 Web：原生 App 是离线工具，不放站外链接。
+  const practice = Platform.OS === 'web' ? getPracticeLink(current.key, lang) : null;
   return (
     <SeoSection title={getRelatedCalculatorsTitle(lang)} style={styles.readingMeasure}>
       <View style={{ gap: theme.spacing.md }}>
@@ -1577,6 +1579,31 @@ export function RelatedCalculators({
             ) : null}
           </View>
         ))}
+        {practice ? (
+          <View style={{ gap: 2 }}>
+            <AnchorText
+              href={practice.url}
+              style={{
+                color: theme.colors.primaryText,
+                fontSize: theme.fontSize.body,
+                fontWeight: theme.fontWeight.semibold,
+                textDecorationLine: 'underline',
+              }}
+              onPress={() => trackInternalLinkClick(toolName, 'electrician_prep')}
+            >
+              {practice.title}
+            </AnchorText>
+            <Text
+              style={{
+                color: theme.colors.textSecondary,
+                fontSize: theme.fontSize.secondary,
+                lineHeight: 20,
+              }}
+            >
+              {practice.description}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </SeoSection>
   );
