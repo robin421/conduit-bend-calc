@@ -17,6 +17,7 @@ import html
 import os
 import re
 import sys
+from pathlib import Path
 from urllib.parse import quote, urlparse
 
 PLAY_URL = "https://play.google.com/store/apps/details?id=com.robin421.conduitbendcalc"
@@ -120,6 +121,57 @@ body {
   outline: 2px solid #806000;
   outline-offset: 2px;
 }
+.os-ios .play-cta, .os-ios a[href*="play.google.com"] { display: none !important; }
+.mini-calc {
+  margin: 16px 0;
+  padding: 16px;
+  background: #FFFFFF;
+  border: 2px solid #0F2B46;
+  border-radius: 8px;
+}
+.mini-calc h2 { margin: 0 0 12px; }
+.mini-calc fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+.mini-calc legend, .mini-calc label.field { display: block; margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
+.mini-calc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; margin-bottom: 4px; }
+.mini-calc input[type="text"] {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1px solid #52677B;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #0F2B46;
+  font: inherit;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.mini-calc-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.mini-calc-options label { position: relative; }
+.mini-calc-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mini-calc-options span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 1px solid #52677B;
+  border-radius: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mini-calc-options input:checked + span { background: #0F2B46; border-color: #0F2B46; color: #FFFFFF; }
+.mini-calc-options input:focus-visible + span, .mini-calc input[type="text"]:focus-visible { outline: 2px solid #806000; outline-offset: 2px; }
+.mini-calc-error { margin: 0 0 4px; min-height: 1.5em; color: #B42318; font-size: .85rem; line-height: 1.5; visibility: hidden; }
+.mini-calc-results { margin: 0; padding: 12px 16px; background: #0F2B46; border-radius: 8px; color: #FFFFFF; }
+.mini-calc-results div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.mini-calc-results dt { font-size: .9rem; color: #D9E2EB; }
+.mini-calc-results dd { margin: 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini-calc-results div:first-child dd { font-size: 1.75rem; color: #F4C317; line-height: 1.2; }
+.mini-calc-app { margin-top: 12px; padding: 12px; border: 1px solid #D9E2EB; border-radius: 8px; background: #F5F8FB; }
+.mini-calc-app .hero-cta { padding: 8px 18px; line-height: 1.3; text-align: center; }
+.mini-calc-app p { margin: 0 0 10px; font-size: .95rem; line-height: 1.5; }
 .topbar-cta:focus-visible {
   outline-color: #F4C317;
 }
@@ -322,6 +374,13 @@ a { color: #0F2B46; }
 }
 """
 
+# iPhone / iPad visitors have no app to install: flag them before first paint so CSS hides store links.
+IOS_FLAG_SNIPPET = (
+    "<script>if(/iphone|ipad|ipod/i.test(navigator.userAgent)||"
+    "(/macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1))"
+    "document.documentElement.className+=' os-ios'</script>"
+)
+
 PAGE_TEMPLATE = """<!DOCTYPE html>
 <html lang="{html_lang}">
 <head>
@@ -345,6 +404,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <meta name="twitter:title" content="{title}" />
 <meta name="twitter:description" content="{desc}" />
 <style>{css}</style>
+{ios_flag}
 {ga4}
 {amp_script}
 {faq_jsonld}
@@ -364,7 +424,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <aside class="side-col">
 <div class="cta">
 <p><strong>{sidebar_try_prefix}</strong> <a href="{tool_url}" onclick="if(window.__ampTrack)window.__ampTrack('seo_landing_cta_clicked','sidebar_cta')">{cta_label}</a> &mdash; {sidebar_try_suffix}</p>
-<p><a href="{play_url}" target="_blank" rel="noopener noreferrer" onclick="if(window.gtag)gtag('event','google_play_click',{{source:'seo_page'}});if(window.__ampTrack)window.__ampTrack('google_play_cta_clicked','sidebar_play_cta')">{sidebar_play_text}</a> {sidebar_play_suffix}</p>
+<p class="play-cta"><a href="{play_url}" target="_blank" rel="noopener noreferrer" onclick="if(window.gtag)gtag('event','google_play_click',{{source:'seo_page'}});if(window.__ampTrack)window.__ampTrack('google_play_cta_clicked','sidebar_play_cta')">{sidebar_play_text}</a> {sidebar_play_suffix}</p>
 </div>
 <nav class="related" aria-label="{related_aria}">
 <p><strong>{related_heading}</strong></p>
@@ -409,12 +469,14 @@ AMPLITUDE_TEMPLATE = """<script>
   // Same keys as the SPA (src/lib/webPageContext.ts, amplitudeCore.ts): landing -> calculator stays one session.
   var ENTRY_KEY='@conduit_amplitude_entry';
   var SESSION_KEY='@conduit_amplitude_session';
+  var INTERNAL_KEY='@conduit_internal_tester';
   function isExcluded(){{
     try{{
       var h=(window.location&&window.location.hostname||'').toLowerCase();
       if(h==='localhost'||h==='127.0.0.1'||h==='0.0.0.0'||h.endsWith('.local')||h.endsWith('.pages.dev'))return true;
       if(navigator.webdriver)return true;
-      if(/Googlebot|Bingbot|HeadlessChrome|Playwright|Puppeteer/i.test(navigator.userAgent||''))return true;
+      // Same pattern as BOT_USER_AGENT_PATTERN in src/lib/amplitudeCore.ts.
+      if(/[^u]bot\\b|crawl|spider|slurp|HeadlessChrome|Playwright|Puppeteer|PhantomJS|Google-|GoogleOther|Lighthouse|facebookexternalhit/i.test(navigator.userAgent||''))return true;
     }}catch(_){{}}
     return false;
   }}
@@ -426,6 +488,18 @@ AMPLITUDE_TEMPLATE = """<script>
     var keys=['utm_source','utm_medium','utm_campaign'];
     var out={{}};
     var hasUrl=false;
+    // First touch wins: a later utm_* in the same session never replaces the first one.
+    try{{
+      var raw=window.sessionStorage&&window.sessionStorage.getItem(UTM_KEY);
+      var parsed=raw?JSON.parse(raw):null;
+      if(parsed&&typeof parsed==='object'){{
+        for(var j=0;j<keys.length;j++){{
+          var cc=cleanUtm(parsed[keys[j]]||'');
+          if(cc)out[keys[j]]=cc;
+        }}
+      }}
+      if(Object.keys(out).length)return out;
+    }}catch(_){{}}
     try{{
       if(window.location&&window.location.search&&typeof URLSearchParams==='function'){{
         var sp=new URLSearchParams(window.location.search);
@@ -438,21 +512,7 @@ AMPLITUDE_TEMPLATE = """<script>
     }}catch(_){{}}
     if(hasUrl){{
       try{{if(window.sessionStorage)window.sessionStorage.setItem(UTM_KEY,JSON.stringify(out));}}catch(_){{}}
-      return out;
     }}
-    try{{
-      var raw=window.sessionStorage&&window.sessionStorage.getItem(UTM_KEY);
-      if(raw){{
-        var parsed=JSON.parse(raw);
-        if(parsed&&typeof parsed==='object'){{
-          for(var j=0;j<keys.length;j++){{
-            var kk=keys[j];
-            var cc=cleanUtm(parsed[kk]||'');
-            if(cc)out[kk]=cc;
-          }}
-        }}
-      }}
-    }}catch(_){{}}
     return out;
   }}
   var sessionUtm=getSessionUtm();
@@ -493,6 +553,29 @@ AMPLITUDE_TEMPLATE = """<script>
       return id;
     }}catch(_){{return 'web-anon-'+Date.now().toString(16);}}
   }}
+  // Visitor environment: same rules as src/lib/webClient.ts (compared in src/seo/staticPages.test.ts).
+  function getClient(){{
+    var ua=navigator.userAgent||'',touch=navigator.maxTouchPoints||0,os='other',internal=false;
+    if(/android/i.test(ua))os='android';
+    else if(/iphone|ipad|ipod/i.test(ua))os='ios';
+    else if(/windows/i.test(ua))os='windows';
+    else if(/macintosh|mac os x/i.test(ua))os=touch>1?'ios':'macos';
+    else if(/linux|cros|x11/i.test(ua))os='linux';
+    var device=os==='ios'?(/iphone|ipod/i.test(ua)?'mobile':'tablet'):os==='android'?(/mobile/i.test(ua)?'mobile':'tablet'):'desktop';
+    var m=/[?&]internal=([01])(?:&|#|$)/.exec(window.location.search||'');
+    try{{
+      var stored=window.localStorage.getItem(INTERNAL_KEY);
+      internal=m?m[1]==='1':stored==='1';
+      if(internal)window.localStorage.setItem(INTERNAL_KEY,'1');
+      else if(stored!==null)window.localStorage.removeItem(INTERNAL_KEY);
+    }}catch(_){{internal=Boolean(m&&m[1]==='1');}}
+    return {{os:os,device:device,internal:internal}};
+  }}
+  var client=getClient();
+  function isAutomated(){{
+    var e=window.event;
+    return Boolean((navigator.languages&&navigator.languages.length===0)||(window.outerWidth===0&&window.outerHeight===0)||(e&&e.type==='click'&&e.isTrusted===false));
+  }}
   var fallbackSid=Date.now();
   function getSessionId(now){{
     try{{
@@ -503,7 +586,7 @@ AMPLITUDE_TEMPLATE = """<script>
       return id;
     }}catch(_){{return fallbackSid;}}
   }}
-  function send(ev,src){{
+  function send(ev,src,extra){{
     try{{
       if(!navigator.sendBeacon)return;
       var now=Date.now();
@@ -513,27 +596,32 @@ AMPLITUDE_TEMPLATE = """<script>
         build_type:'release',
         app_env:'production',
         installer_source:'web',
-        is_internal_tester:false,
+        is_internal_tester:client.internal,
         is_internal_build:false,
         is_test_lab:false,
-        is_automation:false,
+        is_automation:isAutomated(),
+        os_family:client.os,
+        device_category:client.device,
+        app_lang:document.documentElement.lang||'en',
         page_slug:SLUG,
         page_path:pagePath(),
         entry_source:entry.entry_source,
         landing_path:entry.landing_path,
+        referrer_domain:entry.referrer_domain||'direct',
         source:src
       }};
-      if(entry.referrer_domain)props.referrer_domain=entry.referrer_domain;
+      for(var k in extra||{{}})props[k]=extra[k];
       if(ev==='google_play_cta_clicked'){{
-        props.utm_source='web_seo';
-        props.utm_medium='article_cta';
-        props.utm_campaign=SLUG;
+        // play_utm_* is what the store link carries; utm_* below stays the visitor's own source.
         props.cta_placement=src;
-      }}else{{
-        if(sessionUtm.utm_source)props.utm_source=sessionUtm.utm_source;
-        if(sessionUtm.utm_medium)props.utm_medium=sessionUtm.utm_medium;
-        if(sessionUtm.utm_campaign)props.utm_campaign=sessionUtm.utm_campaign;
+        props.play_utm_source='web_seo';
+        props.play_utm_medium='article_cta';
+        props.play_utm_campaign=SLUG.replace(/\\//g,'_');
+        props.play_utm_content=src;
       }}
+      if(sessionUtm.utm_source)props.utm_source=sessionUtm.utm_source;
+      if(sessionUtm.utm_medium)props.utm_medium=sessionUtm.utm_medium;
+      if(sessionUtm.utm_campaign)props.utm_campaign=sessionUtm.utm_campaign;
       var body=JSON.stringify({{
         api_key:KEY,
         events:[{{
@@ -544,7 +632,8 @@ AMPLITUDE_TEMPLATE = """<script>
           platform:'web',
           app_version:APP_VER,
           language:navigator.language||'en',
-          event_properties:props
+          event_properties:props,
+          user_properties:{{is_internal_tester:client.internal,is_automation:props.is_automation}}
         }}]
       }});
       navigator.sendBeacon('https://api2.amplitude.com/2/httpapi',body);
@@ -1643,6 +1732,10 @@ the bender's actual bend radius.</p>
 PAGES += [
     dict(
         slug="offset-multiplier-guide",
+        mini_calc=dict(
+            kind="offset", angle="30", height="4",
+            results=dict(spacing='8"', shrink='1"'),
+        ),
         title="Conduit Offset Multiplier Chart \u2014 How to Use It",
         desc="Offset multiplier chart for conduit bending: what the multiplier is, "
              "the cosecant table for 10\u00b0\u201360\u00b0, and how to get mark spacing right.",
@@ -1916,6 +2009,10 @@ _GUIDE3_PLAY = html.escape(build_play_url("3-point-saddle-3-inch-pipe-marks", "i
 PAGES += [
     dict(
         slug="6-inch-offset-3-4-emt-30-degrees",
+        mini_calc=dict(
+            kind="offset", conduit="3/4 EMT", angle="30", height="6", distance="36",
+            results=dict(spacing='12"', shrink='1-1/2"', mark1='37-1/2"', mark2='25-1/2"'),
+        ),
         alt_en="6-inch-offset-3-4-emt-30-degrees",
         alt_es="es/offset-6-pulgadas-emt-3-4-30-grados",
         title='6" Offset in 3/4" EMT at 30\u00b0: Exact Marks & Shrink',
@@ -2046,6 +2143,10 @@ after rotating 180&deg;.</p>
     ),
     dict(
         slug="1-2-emt-90-stub-up-take-up-fix",
+        mini_calc=dict(
+            kind="stub", size="1/2", height="14-3/8",
+            results=dict(mark='9-3/8"', takeup='5"'),
+        ),
         alt_en="1-2-emt-90-stub-up-take-up-fix",
         alt_es="es/doblez-90-emt-1-2-ajuste-deduccion",
         title='Why Your 1/2" EMT 90\u00b0 Stub Lands Short (+ Take-Up Fix)',
@@ -2168,6 +2269,10 @@ with a Greenlee 555 hook deduct (7&quot;) puts you <strong>2&quot; off</strong> 
     ),
     dict(
         slug="3-point-saddle-3-inch-pipe-marks",
+        mini_calc=dict(
+            kind="saddle3", angle="45", height="3", distance="36",
+            results=dict(spacing='7-1/2"', shrink='9/16"', mark1='29-1/16"', mark2='36-9/16"', mark3='44-1/16"'),
+        ),
         alt_en="3-point-saddle-3-inch-pipe-marks",
         alt_es="es/silla-3-puntos-tubo-3-pulgadas-marcas",
         title='3-Point Saddle Over a 3" Pipe: 45\u00b0/22.5\u00b0 Marks & Shrink',
@@ -2294,6 +2399,10 @@ PAGES += [
     dict(
         lang="es",
         slug="es/offset-6-pulgadas-emt-3-4-30-grados",
+        mini_calc=dict(
+            kind="offset", conduit="3/4 EMT", angle="30", height="6", distance="36",
+            results=dict(spacing='12"', shrink='1-1/2"', mark1='37-1/2"', mark2='25-1/2"'),
+        ),
         alt_en="6-inch-offset-3-4-emt-30-degrees",
         alt_es="es/offset-6-pulgadas-emt-3-4-30-grados",
         title='Offset de 6" en EMT 3/4" a 30\u00b0: Marcas y Contracci\u00f3n',
@@ -2426,6 +2535,10 @@ la marca con claridad despu&eacute;s de girar 180&deg;.</p>
     dict(
         lang="es",
         slug="es/doblez-90-emt-1-2-ajuste-deduccion",
+        mini_calc=dict(
+            kind="stub", size="1/2", height="14-3/8",
+            results=dict(mark='9-3/8"', takeup='5"'),
+        ),
         alt_en="1-2-emt-90-stub-up-take-up-fix",
         alt_es="es/doblez-90-emt-1-2-ajuste-deduccion",
         title='Doblez de 90\u00b0 en EMT 1/2": Ajuste de Deducci\u00f3n y Marcas',
@@ -2551,6 +2664,10 @@ al instante.</p>
     dict(
         lang="es",
         slug="es/silla-3-puntos-tubo-3-pulgadas-marcas",
+        mini_calc=dict(
+            kind="saddle3", angle="45", height="3", distance="36",
+            results=dict(spacing='7-1/2"', shrink='9/16"', mark1='29-1/16"', mark2='36-9/16"', mark3='44-1/16"'),
+        ),
         alt_en="3-point-saddle-3-inch-pipe-marks",
         alt_es="es/silla-3-puntos-tubo-3-pulgadas-marcas",
         title='Silla de 3 Puntos para Obst\u00e1culo de 3": Marcas 45\u00b0/22.5\u00b0',
@@ -2751,6 +2868,7 @@ def enhance_body_html(
     quick_links: list | None = None,
     lang: str = "en",
     play_url: str | None = None,
+    mini_calc_html: str = "",
 ) -> str:
     """Wrap tables in .table-wrap and inject a hero CTA bar after the lead paragraph.
 
@@ -2799,8 +2917,100 @@ def enhance_body_html(
         f'</div>\n'
     )
     if "</p>" in wrapped:
-        return wrapped.replace("</p>", "</p>" + hero_cta, 1)
-    return hero_cta + wrapped
+        return wrapped.replace("</p>", "</p>" + mini_calc_html + hero_cta, 1)
+    return mini_calc_html + hero_cta + wrapped
+
+
+MINI_CALC_JS = Path(__file__).with_name("seo-mini-calc.js").read_text()
+
+MINI_CALC_COPY = {
+    "en": dict(
+        title="Instant calculator",
+        size="EMT size",
+        angle=dict(offset="Bend angle", saddle3="Center bend angle"),
+        height=dict(offset="Offset height (in)", stub="Finished stub height (in)", saddle3="Obstacle height (in)"),
+        distance="Fixed end to obstacle (in)",
+        error="Some marks do not fit these numbers.",
+        out=dict(
+            offset=dict(spacing="Distance between marks", shrink="Shrink", mark1="Mark 1 (obstacle side)", mark2="Mark 2 (fixed-end side)"),
+            stub=dict(mark="Mark from conduit end", takeup="Take-up"),
+            saddle3=dict(spacing="Side marks from center", shrink="Center mark shrink", mark1="Mark 1 (left side)", mark2="Mark 2 (center)", mark3="Mark 3 (right side)"),
+        ),
+        app="Need this offline on the jobsite? Save bend history, switch EMT/IMC/Rigid sizes, and view bend marks in the mobile app.",
+        button="Get Free App on Google Play",
+    ),
+    "es": dict(
+        title="Calculadora instant\u00e1nea",
+        size="Di\u00e1metro EMT",
+        angle=dict(offset="\u00c1ngulo de doblado", saddle3="\u00c1ngulo del doblez central"),
+        height=dict(offset="Altura del desplazamiento (pulg)", stub="Altura terminada de la subida (pulg)", saddle3="Altura del obst\u00e1culo (pulg)"),
+        distance="Extremo fijo al obst\u00e1culo (pulg)",
+        error="Algunas marcas no caben con estos n\u00fameros.",
+        out=dict(
+            offset=dict(spacing="Distancia entre marcas", shrink="Contracci\u00f3n", mark1="Marca 1 (lado del obst\u00e1culo)", mark2="Marca 2 (lado del extremo fijo)"),
+            stub=dict(mark="Marca desde el extremo", takeup="Deducci\u00f3n"),
+            saddle3=dict(spacing="Marcas laterales desde el centro", shrink="Contracci\u00f3n en la marca central", mark1="Marca 1 (lado izquierdo)", mark2="Marca 2 (centro)", mark3="Marca 3 (lado derecho)"),
+        ),
+        app="\u00bfLo necesitas sin conexi\u00f3n en la obra? Guarda tu historial de dobleces, cambia entre EMT, IMC y r\u00edgido, y consulta las marcas en la app m\u00f3vil.",
+        button="Descargar app gratis en Google Play",
+    ),
+}
+
+
+def render_mini_calc(page: dict) -> str:
+    """Prefilled calculator with its first result already in the HTML; '' if the page has none.
+
+    page["mini_calc"]["results"] holds the expected readings for the prefilled scenario.
+    src/seo/staticPages.test.ts recomputes them, so a wrong value fails the tests.
+    """
+    calc = page.get("mini_calc")
+    if not calc:
+        return ""
+    kind = calc["kind"]
+    copy = MINI_CALC_COPY[page.get("lang", "en")]
+
+    def options(name: str, label: str, values: list[str], suffix: str) -> str:
+        items = "".join(
+            f'<label><input type="radio" name="{name}" value="{value}"{" checked" if value == calc[name] else ""}>'
+            f"<span>{value}{suffix}</span></label>"
+            for value in values
+        )
+        return f'<fieldset><legend>{html.escape(label)}</legend><div class="mini-calc-options">{items}</div></fieldset>'
+
+    def field(name: str, label: str) -> str:
+        return (
+            f'<label class="field">{html.escape(label)}'
+            f'<input type="text" name="{name}" value="{calc[name]}" autocomplete="off"></label>'
+        )
+
+    if kind == "stub":
+        choices = options("size", copy["size"], ["1/2", "3/4", "1"], "&quot;")
+    else:
+        angles = ["10", "15", "22.5", "30", "45", "60"] if kind == "offset" else ["45", "60"]
+        choices = options("angle", copy["angle"][kind], angles, "&deg;")
+    fields = field("height", copy["height"][kind])
+    if "distance" in calc:
+        fields += field("distance", copy["distance"])
+    rows = "".join(
+        f'<div><dt>{html.escape(copy["out"][kind][key])}</dt><dd data-out="{key}">{html.escape(value)}</dd></div>'
+        for key, value in calc["results"].items()
+    )
+    conduit = f' data-conduit="{calc["conduit"]}"' if "conduit" in calc else ""
+    play_url = html.escape(build_play_url(page["slug"], "post_calc_result"))
+    return f"""
+<section class="mini-calc" data-kind="{kind}"{conduit} aria-labelledby="mini-calc-title">
+<h2 id="mini-calc-title">{html.escape(copy["title"])}</h2>
+{choices}
+<div class="mini-calc-fields">{fields}</div>
+<p class="mini-calc-error" role="status">{html.escape(copy["error"])}</p>
+<dl class="mini-calc-results" aria-live="polite">{rows}</dl>
+<div class="mini-calc-app play-cta" hidden>
+<p>{html.escape(copy["app"])}</p>
+<a class="hero-cta" href="{play_url}" target="_blank" rel="noopener noreferrer" onclick="if(window.gtag)gtag('event','google_play_click',{{source:'seo_page'}});if(window.__ampTrack)window.__ampTrack('google_play_cta_clicked','post_calc_result')">{html.escape(copy["button"])}</a>
+</div>
+</section>
+<script>{MINI_CALC_JS}</script>
+"""
 
 
 def render_hreflang_links(page: dict, base_url: str) -> str:
@@ -2871,6 +3081,7 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
         quick_links,
         lang,
         build_play_url(page["slug"], "hero_play_cta"),
+        render_mini_calc(page),
     )
     return PAGE_TEMPLATE.format(
         html_lang=lang,
@@ -2911,6 +3122,7 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
         play_url=html.escape(play_url),
         related=related,
         css=BASE_CSS.strip(),
+        ios_flag=IOS_FLAG_SNIPPET,
         ga4=ga4,
         amp_script=amp_script,
         faq_jsonld=render_faq_jsonld(faqs, lang),

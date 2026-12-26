@@ -263,6 +263,7 @@ export default function RollingOffsetToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <View

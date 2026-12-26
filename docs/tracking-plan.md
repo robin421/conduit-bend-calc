@@ -76,7 +76,7 @@
 ### 5. Web → Play
 | 事件 | 触发 | 关键属性 |
 |---|---|---|
-| `google_play_cta_clicked` | 任意 Web 端 Play 下载入口 | `source` = seo_tool_cta / download_banner / paysheet / pro_preview（后两个从 1.12.5 起），`page_slug`, `cta_placement`, `utm_*` |
+| `google_play_cta_clicked` | 任意 Web 端 Play 下载入口（iOS 不显示任何入口） | `source` = seo_tool_cta / download_banner / post_calc_card / paysheet / pro_preview 等，`page_slug`, `cta_placement`（计算后卡片为 `post_calc_result`），`os_family`, `utm_*`, `play_utm_*` |
 | `seo_nav_clicked` / `web_quick_calc_*` / `web_banner_dismissed` | Web 导航与小工具 | — |
 
 安装归因：App 端没有读取 Install Referrer，需要用 Play Console「获取 → 来源」按 `utm_campaign` 查看。
@@ -89,11 +89,25 @@
 
 `seo_landing_viewed` 只在静态文章页触发；工具页和首页看 `screen_view` + `page_path`。静态页和 SPA 共用 device_id 与 session_id，可以直接做会话漏斗。Web 工具页保存历史上报的是 `seo_history_saved`，不是 `history_saved`。
 
+**T97 新增**（所有 Web 事件自动携带，来源 `src/lib/webClient.ts` + `webPageContext.ts`，静态文章页由 `gen-seo-pages.py` 同步实现）：
+- `page_slug`、`os_family`（ios / android / windows / macos / …）、`device_category`、`app_lang`；没有来源时 `referrer_domain` = `direct`；
+- `utm_*` = **访客自己的来源**，取会话首次触达值（sessionStorage）；`play_utm_*` = **我们写进 Play 商店链接的参数**。T97 之前 `google_play_cta_clicked.utm_source` 存的是后者（如 `web_seo`），旧图表的这类筛选要改用 `play_utm_source`；
+- `calculation_completed.source`：`seo_embedded_calc`（文章页内嵌小计算器）/ `seo_tool`（工具页）/ `home_quick_calc`（首页快捷计算）/ `calculator_screen`（完整计算器）；另带 `bend_type`、`conduit_size`。`conduit_size` 只报标准规格；没选为 `not_selected`，自定义弯管器只报 `custom`，不上传用户起的名字；
+- 预填示例不计数，用户改动后才计。离开页面或切后台时立即补发尚未到 1 秒的那一次。切换单位会算一次新计算。
+
+**内部与机器人流量**：
+- 直接不发送：localhost、`*.pages.dev`、`navigator.webdriver`、已识别的爬虫 UA；
+- 发送但打标：`is_internal_tester`（在正式站打开一次 `?internal=1` 即可长期标记本浏览器，`?internal=0` 取消）、`is_automation`（无语言、窗口尺寸为 0、非真人触发的点击）。两者同时是事件属性和用户属性；
+- 统计口径：漏斗图一律加 `is_internal_tester != true` 且 `is_automation != true`；
+- 盲区：使用正常 UA 且模拟真实点击的机器人在前端无法识别。发布 Shorts 后几分钟内的零星 Play 点击应视为疑似链接检查，不要据此判断转化率。
+
+**iOS Web**：全部功能免费（`access = unlocked`），不显示下载引导，因此计算 Play 点击率时分母要排除 `os_family = ios`。
+
 ### 6. 其它
 `review_request_*`（v2.1 起 Native 空闲触发 `source` 新增 `workbench_switch` / `tab_idle` / `copy_result`，且弹窗打开时自动阻塞不打扰）、`review_store_open`（`source` 支持 `home` / `reference` / `settings`）、`feedback_*`、`cross_promo_tapped`（`source` 支持 `home` / `reference` / `settings`）、`language_changed`。
 
 ## User properties
-`is_pro`, `unit_system`, `app_lang`（白名单 `ALLOWED_USER_PROPERTY_KEYS`）。`app_version` 和 `platform` 随每个事件上报。
+`is_pro`, `unit_system`, `app_lang`, `is_internal_tester`, `is_automation`（白名单 `ALLOWED_USER_PROPERTY_KEYS`）。`app_version` 和 `platform` 随每个事件上报。
 
 ## 新增事件流程
 1. 在 `growthEvents.ts` 加事件名，新属性同时加到 `GrowthEventParams` 和 `ALLOWED_EVENT_PROPERTY_KEYS`。

@@ -19,6 +19,8 @@ import AngleBar from '../components/angleBar';
 import BendGuide from '../components/bendGuide';
 import BendWorkbenchShell from '../components/bendWorkbenchShell';
 import Card from '../components/card';
+import { PostCalcCtaCard } from '../components/playStoreCta';
+import { conduitSizeForSpec } from '../lib/conduitSize';
 import FieldTelemetryCard from '../components/fieldTelemetryCard';
 import FractionField from '../components/fractionField';
 import WarningBar from '../components/warningBar';
@@ -213,7 +215,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
     onReviewInteraction: noteReviewInteraction,
   });
   useCalculatorAnalytics('rolling', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('rolling', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('rolling', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const spacingMeasurement =
     calibratedSpacing !== null ? formatMeasurement(calibratedSpacing, unit) : undefined;
@@ -337,6 +339,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
       warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
       diagram={diagram}
       controls={controls}
+      extra={activeSignature ? <PostCalcCtaCard pageSlug="RollingOffset" /> : undefined}
     />
   );
 }

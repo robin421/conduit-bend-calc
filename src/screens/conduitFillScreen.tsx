@@ -5,6 +5,7 @@ import { calculateConduitFill } from '../calculators/conduitFill/conduitFill';
 import Card from '../components/card';
 import NumberField, { parseNumberInput } from '../components/numberField';
 import OptionRow from '../components/optionRow';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -43,7 +44,7 @@ export default function ConduitFillScreen() {
   const fillStatus = result && (result.fits === false || result.maxConductors === 0) ? 'impossible' : 'ok';
   const noteReviewInteraction = useReviewOnSuccessfulCalc(signature, fillStatus);
   useCalculatorAnalytics('conduit_fill', signature);
-  useFirebaseCalculationCompleted('conduit_fill', signature);
+  useFirebaseCalculationCompleted('conduit_fill', signature, { conduitSize: `${m.trade} ${m.raceway}` });
 
   const warnings: LayoutWarning[] = [];
   if (result?.fits === false) {
@@ -105,6 +106,7 @@ export default function ConduitFillScreen() {
         }}
         rows={rows}
       />
+      {signature ? <PostCalcCtaCard pageSlug="ConduitFill" /> : null}
       <WarningBar warnings={warnings} />
       <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
         {t('conduitFill.necNoteNative')}

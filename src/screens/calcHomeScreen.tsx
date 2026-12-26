@@ -37,7 +37,7 @@ import {
   WireSizeIcon,
   type IconProps,
 } from '../components/toolIcons';
-import WebQuickCalculator from '../components/webQuickCalculator';
+import WebQuickCalculator, { type QuickCalcMode } from '../components/webQuickCalculator';
 import { PlayStoreCtaCard } from '../components/playStoreCta';
 import {
   isWideDesktopViewport,
@@ -99,6 +99,14 @@ const GROUPS: ReadonlyArray<{
   { key: 'bender', titleKey: 'home.group.bender' },
 ];
 
+const QUICK_CALC_SCREENS = {
+  offset: 'Offset',
+  stub: 'Stub',
+  saddle3: 'ThreePointSaddle',
+  voltage_drop: 'VoltageDrop',
+  wire_sizing: 'WireSize',
+} as const satisfies Record<QuickCalcMode, keyof CalcStackParamList>;
+
 export default function CalcHomeScreen({ navigation }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -108,6 +116,8 @@ export default function CalcHomeScreen({ navigation }: Props) {
   const [pendingTask, setPendingTask] = useState<PendingProTask | null>(null);
   const [recent, setRecent] = useState<HistoryEntry | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  // 算完后快速计算器内已有安装卡，下方的大卡让位，不重复推销。
+  const [quickCalculated, setQuickCalculated] = useState(false);
   const [starter, setStarter] = useState<{ starterUsed: boolean; successfulCalcCount: number } | null>(null);
 
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
@@ -208,16 +218,19 @@ export default function CalcHomeScreen({ navigation }: Props) {
     }
   };
 
+  const openQuickCalcTool = (mode: QuickCalcMode) => {
+    navigation.navigate(QUICK_CALC_SCREENS[mode]);
+  };
+
   const mainColumn = (
     <View style={{ gap: theme.spacing.md, flex: isWideWeb ? 3 : undefined }}>
       {mobileWeb ? (
         <>
           {/* 手机 Web 首屏：快速计算器直接展开，紧跟安装入口。 */}
-          <WebQuickCalculator
-            onOpenStub={() => navigation.navigate('Stub')}
-            onOpenOffset={() => navigation.navigate('Offset')}
-          />
-          <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="below_quick_calc" />
+          <WebQuickCalculator onOpenTool={openQuickCalcTool} onCalculated={() => setQuickCalculated(true)} />
+          {quickCalculated ? null : (
+            <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="below_quick_calc" />
+          )}
         </>
       ) : null}
       {(pendingPurchase || phase === 'purchasing' || (access === 'unlocked' && pendingTask)) ? (
@@ -385,7 +398,7 @@ export default function CalcHomeScreen({ navigation }: Props) {
                     >
                       {t(entry.nameKey)}
                     </Text>
-                    {entry.pro && (access === 'locked' || Platform.OS === 'web') ? (
+                    {entry.pro && access === 'locked' ? (
                       <Text
                         style={[
                           styles.proPill,
@@ -409,7 +422,7 @@ export default function CalcHomeScreen({ navigation }: Props) {
                       marginTop: theme.spacing.xs,
                     }}
                   >
-                    {entry.pro && (access === 'locked' || Platform.OS === 'web')
+                    {entry.pro && access === 'locked'
                       ? t('home.tool.guidedCalibration.descTryFree')
                       : t(entry.descriptionKey)}
                   </Text>
@@ -445,11 +458,10 @@ export default function CalcHomeScreen({ navigation }: Props) {
           <View style={styles.wideColumns}>
             {mainColumn}
             <View style={[styles.stickySidebar, { gap: theme.spacing.md }]}>
-              <WebQuickCalculator
-                onOpenStub={() => navigation.navigate('Stub')}
-                onOpenOffset={() => navigation.navigate('Offset')}
-              />
-              <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="sidebar" />
+              <WebQuickCalculator onOpenTool={openQuickCalcTool} onCalculated={() => setQuickCalculated(true)} />
+              {quickCalculated ? null : (
+                <PlayStoreCtaCard source="home_cta" pageSlug="home" medium="home_cta" placement="sidebar" />
+              )}
             </View>
           </View>
         ) : (

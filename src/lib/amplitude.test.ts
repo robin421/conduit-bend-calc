@@ -280,7 +280,7 @@ test('sanitizeEventProperties：放行 Value-First 漏斗离散/布尔维度并�
     base_take_up: 5,
     measured_take_up: 5.375,
     delta_inches: 0.375,
-    conduit_size: '1/2" EMT',
+    conduit_size: '1/2 EMT',
     profile_name: 'My Shop Klein',
   });
 
@@ -292,6 +292,8 @@ test('sanitizeEventProperties：放行 Value-First 漏斗离散/布尔维度并�
     delta_bucket: 'large',
     has_personal_data: true,
     has_hidden_history: true,
+    // 页面上选中的标准管径（枚举值），不是用户实测的尺寸。
+    conduit_size: '1/2 EMT',
   });
 });
 
@@ -391,6 +393,14 @@ test('isExcludedAnalyticsEnvironment：屏蔽 dev / localhost / pages.dev / webd
   assert.equal(isExcludedAnalyticsEnvironment({ userAgent: 'HeadlessChrome/120.0' }), true);
   assert.equal(isExcludedAnalyticsEnvironment({ userAgent: 'Playwright/1.45' }), true);
   assert.equal(isExcludedAnalyticsEnvironment({ userAgent: 'Puppeteer/22.0' }), true);
+
+  assert.equal(isExcludedAnalyticsEnvironment({ userAgent: 'Mozilla/5.0 (compatible; AhrefsBot/7.0)' }), true);
+  assert.equal(isExcludedAnalyticsEnvironment({ userAgent: 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0)' }), true);
+  // CUBOT 是真实手机品牌，不能当成爬虫
+  assert.equal(
+    isExcludedAnalyticsEnvironment({ userAgent: 'Mozilla/5.0 (Linux; Android 13; CUBOT P80) Chrome/120.0 Mobile' }),
+    false,
+  );
 
   // forceSend 强制放行
   assert.equal(

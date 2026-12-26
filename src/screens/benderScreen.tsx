@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import BenderPicker from '../components/benderPicker';
 import BigButton from '../components/bigButton';
@@ -23,7 +23,7 @@ export default function BenderScreen({ route, navigation }: Props) {
   const { spec, setSpec } = useBenderSpec();
   const { specs: customSpecs, addSpec } = useCustomSpecs();
   const conduitTypeFilter = route.params?.conduitTypeFilter;
-  const showFreeTryBadge = access === 'locked' || Platform.OS === 'web';
+  const showFreeTryBadge = access === 'locked';
 
   const handleChange = useCallback(
     (next: BenderSpec) => {

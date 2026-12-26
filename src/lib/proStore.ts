@@ -36,6 +36,7 @@ import type { HistoryStorage } from './historyStore.ts';
 import { createPurchaseFinisher, purchaseKey } from './purchaseCompletion.ts';
 import type { PurchasePhase, ProScene } from './proFlow.ts';
 import type { GrowthEvent, GrowthEventParams } from './growthEvents.ts';
+import { isIosWeb } from './webClient.ts';
 
 export interface BuyResult {
   ok: boolean;
@@ -189,7 +190,8 @@ export function createProStore(
   }
   function snapshot(): ProAccessState {
     const { purchased, ...rest } = state;
-    return { ...rest, access: resolveProAccess(state.skuAvailability, purchased) };
+    // 没有 iOS 版 App 可买，iPhone / iPad 网页端直接开放全部功能。
+    return { ...rest, access: isIosWeb() ? 'unlocked' : resolveProAccess(state.skuAvailability, purchased) };
   }
   async function persistEntitlement(purchased: boolean): Promise<void> {
     try { await storage.setItem(PRO_ENTITLEMENT_STORAGE_KEY, serializeProEntitlement({ purchased })); } catch { /* retain in-memory entitlement */ }

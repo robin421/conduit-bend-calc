@@ -282,6 +282,7 @@ export default function FourPointSaddleToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+        calculated={resultSignature !== null}
         input={
           <SeoCard>
             <View

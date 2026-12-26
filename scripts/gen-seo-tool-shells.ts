@@ -647,7 +647,7 @@ function buildStaticPageContentHtml(
     `    <h1 style="margin-top:0;">${escapeHtml(copy.h1)}</h1>`,
     `    <p class="tagline" style="font-size:1.05rem;color:#475569;">${escapeHtml(copy.tagline)}</p>`,
     cheatSheet,
-    '    <section class="app-cta" style="margin:1.5rem 0;padding:16px;background:#F5F8FB;border:1px solid #D9E2EB;border-radius:8px;">',
+    '    <section class="app-cta play-cta" style="margin:1.5rem 0;padding:16px;background:#F5F8FB;border:1px solid #D9E2EB;border-radius:8px;">',
     `      <p style="margin:0 0 8px;font-weight:700;">${escapeHtml(ctaTitle)}</p>`,
     `      <p style="margin:0;"><a href="${escapeHtml(playUrl)}" rel="noopener noreferrer" style="display:inline-block;background:#F4C317;color:#0F2B46;font-weight:700;padding:10px 16px;border-radius:8px;text-decoration:none;">${escapeHtml(ctaButton)}</a></p>`,
     '    </section>',

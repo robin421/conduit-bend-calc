@@ -241,7 +241,7 @@ export default function CalibrationScreen({ route, navigation }: Props) {
     if (!built) {
       return;
     }
-    if (access === 'locked' || Platform.OS === 'web') {
+    if (access === 'locked') {
       const now = Date.now();
       const baseTakeUp = spec.takeUp;
       const measuredTakeUp = built.takeUp;

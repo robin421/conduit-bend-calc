@@ -90,7 +90,9 @@ export function sanitizeIncomingUtmParams(raw: unknown): IncomingUtmParams {
   return result;
 }
 
-const BOT_USER_AGENT_PATTERN = /Googlebot|Bingbot|HeadlessChrome|Playwright|Puppeteer/i;
+/** `[^u]` 排除 CUBOT 手机的真实用户。静态文章页在 gen-seo-pages.py 有同一份正则。 */
+const BOT_USER_AGENT_PATTERN =
+  /[^u]bot\b|crawl|spider|slurp|HeadlessChrome|Playwright|Puppeteer|PhantomJS|Google-|GoogleOther|Lighthouse|facebookexternalhit/i;
 
 export interface AnalyticsExclusionOptions {
   isDev?: boolean;
@@ -178,6 +180,16 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'utm_medium',
   'utm_campaign',
   'cta_placement',
+  'conduit_size',
+  'os_family',
+  'device_category',
+  'app_lang',
+  'is_internal_tester',
+  'is_automation',
+  'play_utm_source',
+  'play_utm_medium',
+  'play_utm_campaign',
+  'play_utm_content',
 ]);
 
 export type AmplitudeBuildType = 'debug' | 'release' | 'preview';
@@ -338,6 +350,8 @@ const ALLOWED_USER_PROPERTY_KEYS = new Set<string>([
   'is_pro',
   'unit_system',
   'app_lang',
+  'is_internal_tester',
+  'is_automation',
 ]);
 
 const MAX_STRING_VALUE_LEN = 100;
@@ -651,13 +665,16 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
   async function sendBatch(events: AmplitudeEventPayload[]): Promise<boolean> {
     if (!fetchFn || !apiKey || events.length === 0) return false;
     try {
+      const payload = JSON.stringify({ api_key: apiKey, events });
       const response = await fetchFn(AMPLITUDE_API_ENDPOINT, {
         method: 'POST',
+        // 离开页面时发出的请求也要送达（Native 忽略该项）；浏览器限制 keepalive 正文 64 KB，补传大队列时关闭。
+        keepalive: payload.length < 30_000,
         headers: {
           'Content-Type': 'application/json',
           Accept: '*/*',
         },
-        body: JSON.stringify({ api_key: apiKey, events }),
+        body: payload,
       });
       return Boolean(response && response.ok);
     } catch {

@@ -58,6 +58,7 @@ import {
   SeoResultCard,
   SeoWorkspace,
   useSeoAmplitudeCalculation,
+  useUserSignature,
 } from './seoLayout';
 
 const PAGE = getSeoToolPage('wireSize');
@@ -99,9 +100,10 @@ export default function WireSizeToolScreen() {
   const { lang, t } = useI18n();
   const copy = getSeoToolPageCopy(PAGE, lang);
 
-  const [ampsText, setAmpsText] = useState('');
+  // 预填 FAQ 里的例子：16 A 连续负载 → 按 20 A 选 12 AWG 铜线，打开即见结果。
+  const [ampsText, setAmpsText] = useState('16');
   const [metal, setMetal] = useState<ConductorMetal>('copper');
-  const [continuous, setContinuous] = useState<boolean>(false);
+  const [continuous, setContinuous] = useState<boolean>(true);
   const [column, setColumn] = useState<ColumnChoice>('auto');
   const [committed, setCommitted] = useState<CommittedWireSize | null>(null);
   const { entries, loaded, add, clear } = useSeoHistory('wireSize');
@@ -176,9 +178,9 @@ export default function WireSizeToolScreen() {
       : null;
 
   // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
-  const resultSignature = preview && result
+  const resultSignature = useUserSignature(preview && result
     ? `${preview.metal}|${preview.amps}|${preview.continuous}|${preview.column}|${result.size}`
-    : null;
+    : null, committed !== null);
 
   useCalculatorAnalytics('wire_sizing', resultSignature, {
     unitSystem: 'imperial',
@@ -272,6 +274,7 @@ export default function WireSizeToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <NumberField

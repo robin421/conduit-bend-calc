@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { trackGrowthEvent } from '../lib/growth';
 import { BILLIN_TRADE_TOOLS, buildTradeToolPlayUrl } from '../lib/tradeToolsMatrix';
+import { isIosWeb } from '../lib/webClient';
 import { useTheme } from '../theme';
 import Card from './card';
 import { ChevronRightIcon } from './toolIcons';
@@ -10,6 +11,8 @@ import { ChevronRightIcon } from './toolIcons';
 export default function TradeToolsCard({ source }: { source: 'home' | 'reference' | 'settings' }) {
   const theme = useTheme();
   const { t } = useI18n();
+  // 全是 Google Play 上的 App，iPhone / iPad 网页访客装不了。
+  if (isIosWeb()) return null;
 
   return (
     <Card style={{ gap: theme.spacing.sm }}>

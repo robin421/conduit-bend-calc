@@ -241,7 +241,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     calibrationDraft={calibrationDraft}
     totalHistoryCount={totalHistoryCount}
     phase={actions.has('buy') && state.phase === 'idle' ? 'loading' : state.phase}
-    unlocked={Platform.OS !== 'web' && state.access === 'unlocked'}
+    unlocked={state.access === 'unlocked'}
     available={state.skuAvailability === 'available'}
     price={state.productPrice}
     failureReason={state.skuFailureReason}

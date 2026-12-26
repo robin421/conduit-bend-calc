@@ -200,6 +200,7 @@ export default function StubUpToolScreen() {
     pageSlug: PAGE.slug,
     signature: resultSignature,
     unitMode: unit,
+    conduitSize: `${size} EMT`,
   });
 
   useEffect(() => {
@@ -267,6 +268,7 @@ export default function StubUpToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+        calculated={resultSignature !== null}
         input={
           <SeoCard>
             <View

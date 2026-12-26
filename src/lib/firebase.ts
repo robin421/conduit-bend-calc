@@ -203,10 +203,11 @@ export function logFirebaseGrowthEvent(name: GrowthEvent, params: GrowthEventPar
  * 与 analytics.ts 的 useCalculatorAnalytics 使用同一 signature 语义，
  * signature 只在本地做变化检测，从不随事件发送。
  */
+/** `conduitSize` 目前只有 Web 实现会上报（firebase.web.ts）。 */
 export function useFirebaseCalculationCompleted(
   bendType: CalculatorSlug,
   signature: string | null,
-  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug },
+  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug; conduitSize?: string },
 ): void {
   const unitSystem = options?.unitSystem ?? (options?.unitMode === 'metric' ? 'metric' : 'imperial');
   // calculator_open 也进 Amplitude：原生端 analytics.trackEvent 只走 gtag（no-op），

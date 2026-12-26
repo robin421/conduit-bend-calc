@@ -19,6 +19,8 @@ import AngleBar from '../components/angleBar';
 import BendGuide from '../components/bendGuide';
 import BendWorkbenchShell from '../components/bendWorkbenchShell';
 import Card from '../components/card';
+import { PostCalcCtaCard } from '../components/playStoreCta';
+import { conduitSizeForSpec } from '../lib/conduitSize';
 import FieldTelemetryCard, {
   type TelemetryMarkItem,
 } from '../components/fieldTelemetryCard';
@@ -279,7 +281,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
     onReviewInteraction: noteReviewInteraction,
   });
   useCalculatorAnalytics('offset', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('offset', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('offset', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const distance = calibratedDistance !== null ? formatMeasurement(calibratedDistance, unit) : undefined;
   const distanceSub = calibratedDistance !== null ? formatTotalInchesHint(calibratedDistance, unit) ?? undefined : undefined;
@@ -525,6 +527,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
       warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
       diagram={diagram}
       controls={controls}
+      extra={activeSignature ? <PostCalcCtaCard pageSlug="Offset" /> : undefined}
     />
   );
 }

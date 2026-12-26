@@ -39,6 +39,8 @@ import {
   WEB_ENTRY_STORAGE_KEY,
   type WebEntryContext,
 } from './webPageContext';
+import { pageSlugFromPath, webClientProperties } from './webClient';
+import { getLang } from '../i18n/store';
 
 export {
   AMPLITUDE_API_ENDPOINT,
@@ -112,40 +114,49 @@ function isCurrentEnvironmentExcluded(): boolean {
 
 let cachedWebSessionUtm: IncomingUtmParams | undefined;
 
+/** 首触 UTM：同一会话内后来的 utm_* 不覆盖第一次的来源。 */
 function resolveWebSessionUtm(): Record<string, unknown> | undefined {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return undefined;
   }
-  const search = window.location?.search ?? '';
-  const fromUrl = parseIncomingUtmParams(search);
-  if (Object.keys(fromUrl).length > 0) {
-    cachedWebSessionUtm = fromUrl;
-    try {
-      window.sessionStorage?.setItem(AMPLITUDE_UTM_STORAGE_KEY, JSON.stringify(fromUrl));
-    } catch {
-      /* ignore privacy mode / storage write errors */
-    }
-    return fromUrl as Record<string, unknown>;
+  if (cachedWebSessionUtm) {
+    return cachedWebSessionUtm as Record<string, unknown>;
   }
   try {
     const raw = window.sessionStorage?.getItem(AMPLITUDE_UTM_STORAGE_KEY);
-    if (raw) {
-      const parsed = sanitizeIncomingUtmParams(JSON.parse(raw));
-      if (Object.keys(parsed).length > 0) {
-        cachedWebSessionUtm = parsed;
-        return parsed as Record<string, unknown>;
-      }
+    const stored = raw ? sanitizeIncomingUtmParams(JSON.parse(raw)) : {};
+    if (Object.keys(stored).length > 0) {
+      cachedWebSessionUtm = stored;
+      return stored as Record<string, unknown>;
     }
   } catch {
     /* ignore privacy mode / corrupted JSON */
   }
-  return cachedWebSessionUtm as Record<string, unknown> | undefined;
+  const fromUrl = parseIncomingUtmParams(window.location?.search ?? '');
+  if (Object.keys(fromUrl).length === 0) {
+    return undefined;
+  }
+  cachedWebSessionUtm = fromUrl;
+  try {
+    window.sessionStorage?.setItem(AMPLITUDE_UTM_STORAGE_KEY, JSON.stringify(fromUrl));
+  } catch {
+    /* ignore privacy mode / storage write errors */
+  }
+  return fromUrl as Record<string, unknown>;
 }
 
 let cachedWebEntry: WebEntryContext | undefined;
 
+/** 访客环境；内部测试构建（EXPO_PUBLIC_INTERNAL_TESTER）的标记不能被浏览器侧的 false 覆盖。 */
+function webEnvironmentProperties(): Record<string, string | boolean> {
+  const properties = webClientProperties();
+  return 'is_internal_tester' in properties && readEnvFlag('EXPO_PUBLIC_INTERNAL_TESTER')
+    ? { ...properties, is_internal_tester: true }
+    : properties;
+}
+
 /**
- * Web 事件统一携带 page_path 与会话入口。必须在调用 log* 时同步取值：
+ * Web 事件统一携带页面、会话入口与访客环境。必须在调用 log* 时同步取值：
  * 事件在队列里异步发送，等到发送时 URL 可能已经切走。Native 返回空对象。
  */
 function webPageProperties(): Record<string, unknown> {
@@ -174,7 +185,15 @@ function webPageProperties(): Record<string, unknown> {
       /* ignore privacy mode / storage write errors */
     }
   }
-  return { ...cachedWebEntry, page_path: normalizePagePath(window.location.pathname) };
+  const pagePath = normalizePagePath(window.location.pathname);
+  return {
+    referrer_domain: 'direct',
+    ...cachedWebEntry,
+    ...webEnvironmentProperties(),
+    app_lang: getLang(),
+    page_path: pagePath,
+    page_slug: pageSlugFromPath(pagePath),
+  };
 }
 
 interface NativeRuntimeEnv {
@@ -273,7 +292,8 @@ async function resolveCurrentAmplitudeEnvironment(): Promise<{
   const webBotOrHeadless = Boolean(
     userAgent && /Googlebot|Bingbot|HeadlessChrome|Playwright|Puppeteer/i.test(userAgent),
   );
-  const isInternalTester = readEnvFlag('EXPO_PUBLIC_INTERNAL_TESTER');
+  const isInternalTester =
+    readEnvFlag('EXPO_PUBLIC_INTERNAL_TESTER') || webEnvironmentProperties().is_internal_tester === true;
   const isInternalBuildFlag =
     readEnvFlag('EXPO_PUBLIC_INTERNAL_BUILD') ||
     readEnvString('EXPO_PUBLIC_APP_ENV')?.toLowerCase() === 'internal';
@@ -323,6 +343,8 @@ const client = createAmplitudeClient({
 /** 初始化 Amplitude（读取/生成匿名 device_id 与 session_id，刷新离线队列，原生冷启动发送 app_open）；静默容错。 */
 export async function initAmplitude(): Promise<void> {
   resolveWebSessionUtm();
+  const { is_internal_tester, is_automation } = webEnvironmentProperties();
+  client.setUserProperties({ is_internal_tester, is_automation });
   await client.init();
   if (Platform.OS !== 'web') {
     void client.logEvent('app_open', {
@@ -361,7 +383,9 @@ export function logAmplitudeEvent(
 export function logAmplitudeScreenView(screenName: string, pagePath?: string): void {
   void client.logScreenView(screenName, {
     ...webPageProperties(),
-    ...(pagePath ? { page_path: normalizePagePath(pagePath) } : {}),
+    ...(pagePath
+      ? { page_path: normalizePagePath(pagePath), page_slug: pageSlugFromPath(normalizePagePath(pagePath)) }
+      : {}),
   });
 }
 

@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppBrandBar from '../../components/appBrandBar';
 import CalculatorDrawer from '../../components/calculatorDrawer';
-import { PlayStoreInlineLink } from '../../components/playStoreCta';
+import { PlayStoreInlineLink, PostCalcCtaCard, usePlayCta } from '../../components/playStoreCta';
 import LanguageSwitcher from '../../components/languageSwitcher';
 import { CopyIcon, MenuIcon } from '../../components/toolIcons';
 import { useI18n } from '../../i18n';
@@ -59,7 +59,8 @@ import {
 } from '../../lib/analytics';
 import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from '../../lib/amplitude';
 import { copyToClipboard } from '../../lib/clipboard';
-import { buildGooglePlayUrl } from '../../lib/homeContent';
+import { CONDUIT_SIZE_NOT_SELECTED } from '../../lib/conduitSize';
+import { isIosWeb } from '../../lib/webClient';
 import type { SeoHistoryEntry } from '../../lib/seoHistory';
 import { formatLength, type UnitSystem } from '../../lib/units';
 import { useDebouncedCalculationCompleted } from '../../lib/useDebouncedCalculationCompleted';
@@ -1191,9 +1192,12 @@ export function SeoHistoryList({
 export function SeoCalcLayout({
   input,
   result,
+  calculated,
 }: {
   input: ReactNode;
   result: ReactNode;
+  /** 访客已算出自己的结果（预填示例不算）：安装入口从一行链接换成说明卡。 */
+  calculated: boolean;
 }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
@@ -1201,14 +1205,18 @@ export function SeoCalcLayout({
   const wideDesktop = Platform.OS === 'web' && isWideDesktopViewport(width);
   const landscape = wideDesktop || (width > height && width >= 600);
   // 结果正下方的一行式安装入口：桌面在右栏首屏内，手机紧跟结果卡（完整卡片仍在历史之后）。
-  const playLink = activeTool ? (
-    <PlayStoreInlineLink
-      source="seo_tool_inline"
-      pageSlug={getSeoToolPage(activeTool).slug}
-      medium="tool_cta"
-      placement="under_result"
-    />
-  ) : null;
+  const pageSlug = activeTool ? getSeoToolPage(activeTool).slug : null;
+  const playLink =
+    pageSlug === null ? null : calculated ? (
+      <PostCalcCtaCard pageSlug={pageSlug} />
+    ) : (
+      <PlayStoreInlineLink
+        source="seo_tool_inline"
+        pageSlug={pageSlug}
+        medium="tool_cta"
+        placement="under_result"
+      />
+    );
   if (!landscape) {
     return (
       <>
@@ -1228,7 +1236,7 @@ export function SeoCalcLayout({
       <View style={{ flex: wideDesktop ? 11 : 1, gap: theme.spacing.sm }}>
         {input}
       </View>
-      <View style={{ flex: wideDesktop ? 9 : 1 }}>
+      <View style={{ flex: wideDesktop ? 9 : 1, gap: calculated ? theme.spacing.md : 0 }}>
         {result}
         {playLink}
       </View>
@@ -1610,6 +1618,18 @@ export function RelatedCalculators({
 }
 
 /**
+ * 带预填示例的工具页：示例结果不算访客的计算，改过输入或点过计算后才返回签名。
+ */
+export function useUserSignature(signature: string | null, committed: boolean): string | null {
+  const [prefilled] = useState(signature);
+  const touched = useRef(false);
+  if (committed || signature !== prefilled) {
+    touched.current = true;
+  }
+  return touched.current ? signature : null;
+}
+
+/**
  * SEO 工具页 Amplitude 计算完成上报（1000ms 防抖 + 卸载 flush + 签名去重，零 PII）。
  * 同步触发首次激活事件 activation_completed。
  */
@@ -1619,8 +1639,17 @@ export function useSeoAmplitudeCalculation(params: {
   pageSlug: string;
   signature: string | null;
   unitMode: UnitSystem;
+  /** 页面上选中的管径，如 `1/2 EMT`；没有管径选项的计算器不传。 */
+  conduitSize?: string;
 }): void {
-  const { calculator, toolName, pageSlug, signature, unitMode } = params;
+  const {
+    calculator,
+    toolName,
+    pageSlug,
+    signature,
+    unitMode,
+    conduitSize = CONDUIT_SIZE_NOT_SELECTED,
+  } = params;
   const { lang } = useI18n();
   // 显式传本页路径：卸载 flush 时地址栏可能已经是下一页。
   const pagePath = buildCalculatorNavHref(`/${pageSlug}`, lang);
@@ -1630,20 +1659,19 @@ export function useSeoAmplitudeCalculation(params: {
     signature,
     unitSystem,
     (bendType, opts) => {
-      logAmplitudeEvent('calculation_completed', {
+      const props = {
         calculator: bendType,
+        bend_type: bendType,
         tool_name: toolName,
+        conduit_size: conduitSize,
         unit_system: opts.unitSystem,
         unit_mode: opts.unitMode ?? unitMode,
         page_slug: pageSlug,
         page_path: pagePath,
-      });
-      trackAmplitudeActivationIfNeeded({
-        calculator: bendType,
-        tool_name: toolName,
-        page_slug: pageSlug,
-        page_path: pagePath,
-      });
+        source: 'seo_tool',
+      };
+      logAmplitudeEvent('calculation_completed', props);
+      trackAmplitudeActivationIfNeeded(props);
     },
     unitMode,
   );
@@ -1662,27 +1690,15 @@ export function SeoAppCtaCard({
 }) {
   const theme = useTheme();
   const { t } = useI18n();
-  const playUrl = buildGooglePlayUrl({
-    source: 'web_seo',
+  const { playUrl, onPress: handlePress } = usePlayCta({
+    source: 'seo_tool_cta',
+    pageSlug: toolSlug,
     medium: 'tool_cta',
-    campaign: toolSlug,
-    content: 'below_result',
+    placement: 'below_result',
+    toolName,
   });
 
-  const handlePress = useCallback(() => {
-    trackEvent('google_play_click', {
-      source: 'seo_tool_cta',
-      tool_name: toolName,
-    });
-    logAmplitudeEvent('google_play_cta_clicked', {
-      source: 'seo_tool_cta',
-      page_slug: toolSlug,
-      utm_source: 'web_seo',
-      utm_medium: 'tool_cta',
-      utm_campaign: toolSlug,
-      cta_placement: 'below_result',
-    });
-  }, [toolName, toolSlug]);
+  if (isIosWeb()) return null;
 
   const bullets = [t('appCta.bullet1'), t('appCta.bullet2'), t('appCta.bullet3')];
 

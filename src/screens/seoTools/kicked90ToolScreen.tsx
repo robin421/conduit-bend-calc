@@ -264,6 +264,7 @@ export default function Kicked90ToolScreen() {
     pageSlug: PAGE.slug,
     signature: resultSignature,
     unitMode: unit,
+    conduitSize: `${size} EMT`,
   });
 
   useEffect(() => {
@@ -356,6 +357,7 @@ export default function Kicked90ToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <View

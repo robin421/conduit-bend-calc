@@ -15,18 +15,17 @@ import {
 
 import {
   detectClientDevice,
-  bannerLinksToPlay,
   getDownloadBannerCopy,
   DOWNLOAD_BANNER_DISMISS_DAYS,
   DOWNLOAD_BANNER_DISMISS_KEY,
 } from '../lib/downloadBannerCopy';
-import { buildGooglePlayUrl } from '../lib/homeContent';
+import { isIosWeb } from '../lib/webClient';
 import { isMobileNavViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { isSeoToolPath } from '../seo/toolPages';
 import { logAmplitudeEvent } from '../lib/amplitude';
-import { trackEvent } from '../lib/analytics';
 import { useI18n } from '../i18n';
 import { useTheme } from '../theme';
+import { usePlayCta } from './playStoreCta';
 
 /** Banner 固定高度；同值用作内容区占位，避免遮挡。 */
 export const DOWNLOAD_BANNER_HEIGHT = 48;
@@ -115,8 +114,15 @@ export default function DownloadBanner() {
   const { lang } = useI18n();
   const { width } = useWindowDimensions();
   const [visible, setVisible] = useState(
-    () => Platform.OS === 'web' && !isDismissedWithinWindow() && !isSeoRoute(),
+    // 没有 iOS 版，iPhone / iPad 访客不展示。
+    () => Platform.OS === 'web' && !isIosWeb() && !isDismissedWithinWindow() && !isSeoRoute(),
   );
+  const { playUrl, onPress } = usePlayCta({
+    source: 'download_banner',
+    pageSlug: resolvePageSlug(),
+    medium: 'banner',
+    placement: 'top_banner',
+  });
 
   if (Platform.OS !== 'web' || !visible) {
     return null;
@@ -129,13 +135,6 @@ export default function DownloadBanner() {
   };
 
   const device = detectClientDevice();
-  const pageSlug = resolvePageSlug();
-  const playUrl = buildGooglePlayUrl({
-    source: 'web_seo',
-    medium: 'banner',
-    campaign: pageSlug,
-    content: 'top_banner',
-  });
   const bannerCopy = getDownloadBannerCopy(device, lang);
   const mobile = isMobileNavViewport(width);
   const containerMaxWidth = workspaceMaxWidth(width);
@@ -202,70 +201,28 @@ export default function DownloadBanner() {
               </Text>
             )}
           </View>
-          {bannerLinksToPlay(device) ? (
-            <AnchorText
-              accessibilityRole="link"
-              accessibilityLabel="Get the Conduit Bend Calc app on Google Play"
-              href={playUrl}
-              hrefAttrs={{ target: '_blank', rel: 'noopener noreferrer' }}
-              onPress={() => {
-                // gtag 同步 push 到 dataLayer，不阻塞 <a> 默认跳转。
-                trackEvent('google_play_click', { source: 'banner' });
-                logAmplitudeEvent('google_play_cta_clicked', {
-                  source: 'download_banner',
-                  page_slug: pageSlug,
-                  utm_source: 'web_seo',
-                  utm_medium: 'banner',
-                  utm_campaign: pageSlug,
-                  cta_placement: 'top_banner',
-                  target: device,
-                });
-              }}
-              style={
-                [
-                  styles.getButton,
-                  styles.getText,
-                  {
-                    backgroundColor: 'transparent',
-                    borderWidth: 1,
-                    borderColor: theme.colors.primaryText,
-                    color: theme.colors.primaryText,
-                    borderRadius: 999,
-                  },
-                ] as StyleProp<TextStyle>
-              }
-            >
-              {bannerCopy.button}
-            </AnchorText>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Acknowledge offline notice"
-              onPress={() => {
-                trackEvent('offline_notice_ack', { device });
-                handleDismiss();
-              }}
-              hitSlop={6}
-              style={[
+          <AnchorText
+            accessibilityRole="link"
+            accessibilityLabel="Get the Conduit Bend Calc app on Google Play"
+            href={playUrl}
+            hrefAttrs={{ target: '_blank', rel: 'noopener noreferrer' }}
+            onPress={onPress}
+            style={
+              [
                 styles.getButton,
+                styles.getText,
                 {
                   backgroundColor: 'transparent',
                   borderWidth: 1,
                   borderColor: theme.colors.primaryText,
+                  color: theme.colors.primaryText,
                   borderRadius: 999,
                 },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.getText,
-                  { color: theme.colors.primaryText },
-                ]}
-              >
-                {bannerCopy.button}
-              </Text>
-            </Pressable>
-          )}
+              ] as StyleProp<TextStyle>
+            }
+          >
+            {bannerCopy.button}
+          </AnchorText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Dismiss download banner"

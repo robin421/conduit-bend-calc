@@ -287,6 +287,7 @@ export default function OffsetToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+        calculated={resultSignature !== null}
         input={
           <SeoCard>
             <View

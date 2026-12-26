@@ -5,6 +5,7 @@ import { calculateWireSize, defaultTempColumn } from '../calculators/wireSize/wi
 import Card from '../components/card';
 import NumberField, { parseNumberInput } from '../components/numberField';
 import OptionRow from '../components/optionRow';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -85,6 +86,7 @@ export default function WireSizeScreen() {
         }
         hint={t('wireSize.enterLoadHint')}
       />
+      {signature ? <PostCalcCtaCard pageSlug="WireSize" /> : null}
       <WarningBar warnings={warnings} />
       <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
         {t('wireSize.necNote')}

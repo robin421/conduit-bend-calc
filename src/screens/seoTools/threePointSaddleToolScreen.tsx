@@ -268,6 +268,7 @@ export default function ThreePointSaddleToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <View

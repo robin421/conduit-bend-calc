@@ -15,6 +15,8 @@ import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
 import BendGuide from '../components/bendGuide';
 import BendWorkbenchShell from '../components/bendWorkbenchShell';
 import Card from '../components/card';
+import { PostCalcCtaCard } from '../components/playStoreCta';
+import { conduitSizeForSpec } from '../lib/conduitSize';
 import FieldTelemetryCard from '../components/fieldTelemetryCard';
 import FractionField from '../components/fractionField';
 import WarningBar from '../components/warningBar';
@@ -180,7 +182,7 @@ export default function Kicked90Screen({ route, navigation }: Props) {
     onReviewInteraction: noteReviewInteraction,
   });
   useCalculatorAnalytics('kicked90', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('kicked90', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('kicked90', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const gainMeasurement =
     calibratedGain !== null ? formatMeasurement(calibratedGain, unit) : undefined;
@@ -332,6 +334,7 @@ export default function Kicked90Screen({ route, navigation }: Props) {
       warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
       diagram={diagram}
       controls={controls}
+      extra={activeSignature ? <PostCalcCtaCard pageSlug="Kicked90" /> : undefined}
     />
   );
 }
