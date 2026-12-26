@@ -88,7 +88,9 @@ export function sanitizeIncomingUtmParams(raw: unknown): IncomingUtmParams {
   return result;
 }
 
-const BOT_USER_AGENT_PATTERN = /Googlebot|Bingbot|HeadlessChrome|Playwright|Puppeteer/i;
+/** `[^u]` 排除 CUBOT 手机的真实用户。静态文章页在 gen-seo-pages.py 有同一份正则。 */
+const BOT_USER_AGENT_PATTERN =
+  /[^u]bot\b|crawl|spider|slurp|HeadlessChrome|Playwright|Puppeteer|PhantomJS|Google-|GoogleOther|Lighthouse|facebookexternalhit/i;
 
 export interface AnalyticsExclusionOptions {
   isDev?: boolean;
@@ -165,6 +167,16 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'utm_medium',
   'utm_campaign',
   'cta_placement',
+  'conduit_size',
+  'os_family',
+  'device_category',
+  'app_lang',
+  'is_internal_tester',
+  'is_automation',
+  'play_utm_source',
+  'play_utm_medium',
+  'play_utm_campaign',
+  'play_utm_content',
 ]);
 
 /** 严格用户属性白名单：仅允许低基数状态维度，禁止上传任何 PII、尺寸或收据。 */
@@ -172,6 +184,8 @@ const ALLOWED_USER_PROPERTY_KEYS = new Set<string>([
   'is_pro',
   'unit_system',
   'app_lang',
+  'is_internal_tester',
+  'is_automation',
 ]);
 
 const MAX_STRING_VALUE_LEN = 100;
@@ -444,6 +458,8 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     try {
       const response = await fetchFn(AMPLITUDE_API_ENDPOINT, {
         method: 'POST',
+        // 离开页面时发出的请求也要送达（Native 忽略该项）。
+        keepalive: true,
         headers: {
           'Content-Type': 'application/json',
           Accept: '*/*',

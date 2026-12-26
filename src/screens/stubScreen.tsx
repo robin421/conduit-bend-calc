@@ -27,6 +27,8 @@ import WebCalcShell from '../components/webCalcShell';
 import ImperialInput from '../components/imperialInput';
 import QuickUnitToggle from '../components/quickUnitToggle';
 import ResultActions from '../components/resultActions';
+import { conduitSizeForSpec } from '../lib/conduitSize';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import { stubFeasibility } from '../calculators/feasibility/feasibility';
@@ -196,7 +198,7 @@ export default function StubScreen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, 800, focused);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useCalculatorAnalytics('stub', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('stub', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('stub', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const [recentBends, setRecentBends] = useState<HistoryEntry[]>([]);
 
@@ -390,6 +392,7 @@ export default function StubScreen({ route, navigation }: Props) {
         rows={[{ label: t('stub.takeUp'), value: takeUpMeasurement.value, unit: takeUpMeasurement.unit }]}
         hint={hint}
       />
+      {activeSignature ? <PostCalcCtaCard pageSlug="Stub" /> : null}
 
       <WarningBar warnings={warnings} />
 

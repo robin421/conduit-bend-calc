@@ -55,6 +55,7 @@ import {
   SeoResultCard,
   SeoWorkspace,
   useSeoAmplitudeCalculation,
+  useUserSignature,
 } from './seoLayout';
 
 const PAGE = getSeoToolPage('voltageDrop');
@@ -97,12 +98,13 @@ export default function VoltageDropToolScreen() {
   const { lang, t } = useI18n();
   const copy = getSeoToolPageCopy(PAGE, lang);
 
+  // 预填一条常见支路（120 V · 12 AWG 铜 · 16 A · 100 ft），打开即见结果。
   const [phase, setPhase] = useState<Phase>(1);
   const [voltsText, setVoltsText] = useState('120');
   const [metal, setMetal] = useState<ConductorMetal>('copper');
   const [size, setSize] = useState<WireSize>('12');
-  const [ampsText, setAmpsText] = useState('');
-  const [distanceText, setDistanceText] = useState('');
+  const [ampsText, setAmpsText] = useState('16');
+  const [distanceText, setDistanceText] = useState('100');
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>('ft');
   const [limitKey, setLimitKey] = useState<LimitKey>('branch');
   const [committed, setCommitted] = useState<CommittedVoltageDrop | null>(null);
@@ -288,9 +290,9 @@ export default function VoltageDropToolScreen() {
       : null;
 
   // 埋点跟随页面实时显示的结果（preview），不依赖用户点 Save to history。
-  const resultSignature = preview && result
+  const resultSignature = useUserSignature(preview && result
     ? `${preview.metal}|${preview.size}|${preview.amps}|${preview.distance}|${preview.distanceUnit}|${preview.volts}|${preview.phase}|${preview.limit}`
-    : null;
+    : null, committed !== null);
 
   useCalculatorAnalytics('voltage_drop', resultSignature, {
     unitSystem: distanceUnit === 'm' ? 'metric' : 'imperial',
@@ -404,6 +406,7 @@ export default function VoltageDropToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <OptionRow

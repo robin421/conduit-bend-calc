@@ -18,6 +18,8 @@ import FeasibilityPanel from '../components/feasibilityPanel';
 import ImperialInput from '../components/imperialInput';
 import QuickUnitToggle from '../components/quickUnitToggle';
 import ResultActions from '../components/resultActions';
+import { conduitSizeForSpec } from '../lib/conduitSize';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -184,7 +186,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, 800, focused);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useCalculatorAnalytics('offset', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('offset', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('offset', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const handleClear = useCallback(() => {
     setMemory({ heightText: '', angle: DEFAULT_ANGLE });
@@ -264,6 +266,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
         ]}
         hint={!result ? t('calc.enterValuesHint') : undefined}
       />
+      {activeSignature ? <PostCalcCtaCard pageSlug="Offset" /> : null}
 
       <WarningBar warnings={warnings} />
 

@@ -157,6 +157,7 @@ export default function ConduitFillToolScreen() {
     pageSlug: PAGE.slug,
     signature: resultSignature,
     unitMode: 'fractional',
+    conduitSize: `${trade} ${raceway}`,
   });
 
   const committedResult = useMemo(
@@ -281,6 +282,7 @@ export default function ConduitFillToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+          calculated={resultSignature !== null}
           input={
             <SeoCard>
               <OptionRow

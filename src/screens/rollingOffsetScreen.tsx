@@ -16,6 +16,8 @@ import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
 import ExpectedActualFeedback from '../components/expectedActualFeedback';
 import FeasibilityPanel from '../components/feasibilityPanel';
 import ImperialInput from '../components/imperialInput';
+import { conduitSizeForSpec } from '../lib/conduitSize';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -203,7 +205,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, 800, focused);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useCalculatorAnalytics('rolling', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('rolling', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('rolling', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const handleClear = useCallback(() => {
     setMemory({ riseText: '', rollText: '', angle: DEFAULT_ANGLE });
@@ -312,6 +314,7 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
         }
         hint={hint}
       />
+      {activeSignature ? <PostCalcCtaCard pageSlug="RollingOffset" /> : null}
 
       <WarningBar warnings={warnings} />
 

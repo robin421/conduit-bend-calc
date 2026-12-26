@@ -370,7 +370,7 @@ function DialInChooser({
   const { t } = useI18n();
   const { unit } = useUnitSystem();
   const { access } = useProAccess();
-  const unlocked = Platform.OS !== 'web' && access === 'unlocked';
+  const unlocked = access === 'unlocked';
 
   return (
     <WebCalcShell
@@ -526,7 +526,7 @@ function QuickCheckWizard({
     if (!profile) {
       return;
     }
-    if (Platform.OS !== 'web' && access === 'unlocked') {
+    if (access === 'unlocked') {
       upsertProfile(profile);
       setActiveProfile(profile.id);
       trackGrowthEvent('bender_calibrated', { source: 'guided' });

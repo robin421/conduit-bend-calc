@@ -291,7 +291,7 @@ HOME_STATIC_HTML = f"""<!-- static-seo-home-start -->
         <li><a href="/offset-multiplier-guide/" style="display:inline-block;background:#FFFFFF;border:1px solid #D9E2EB;border-radius:8px;padding:8px 12px;color:#0F2B46;font-size:14px;text-decoration:none;">Offset Multiplier Guide</a></li>
       </ul>
     </nav>
-    <p style="margin:0;"><a href="{html.escape(PLAY_URL_HOME)}" style="display:inline-block;background:#F4C317;color:#0F2B46;font-weight:700;padding:10px 16px;border-radius:8px;text-decoration:none;">Get Conduit Bend Calc on Google Play</a></p>
+    <p class="play-cta" style="margin:0;"><a href="{html.escape(PLAY_URL_HOME)}" style="display:inline-block;background:#F4C317;color:#0F2B46;font-weight:700;padding:10px 16px;border-radius:8px;text-decoration:none;">Get Conduit Bend Calc on Google Play</a></p>
   </main>
 </div>
 <!-- static-seo-home-end -->"""
@@ -333,7 +333,7 @@ HOME_STATIC_HTML_ES = f"""<!-- static-seo-home-start -->
         <li><a href="/es/silla-3-puntos-tubo-3-pulgadas-marcas/" style="display:inline-block;background:#FFFFFF;border:1px solid #D9E2EB;border-radius:8px;padding:8px 12px;color:#0F2B46;font-size:14px;text-decoration:none;">Silla de 3 Puntos Sobre Tubo de 3&quot;: Marcas 45&deg;/22.5&deg;</a></li>
       </ul>
     </nav>
-    <p style="margin:0;"><a href="{html.escape(PLAY_URL_HOME_ES)}" rel="noopener noreferrer" style="display:inline-block;background:#F4C317;color:#0F2B46;font-weight:700;padding:10px 16px;border-radius:8px;text-decoration:none;">Descargar Conduit Bend Calc en Google Play</a></p>
+    <p class="play-cta" style="margin:0;"><a href="{html.escape(PLAY_URL_HOME_ES)}" rel="noopener noreferrer" style="display:inline-block;background:#F4C317;color:#0F2B46;font-weight:700;padding:10px 16px;border-radius:8px;text-decoration:none;">Descargar Conduit Bend Calc en Google Play</a></p>
   </main>
 </div>
 <!-- static-seo-home-end -->"""
@@ -370,6 +370,16 @@ def strip_seo_head(doc: str) -> str:
     return cleaned
 
 
+# 没有 iOS 版 App：首帧之前给 iPhone / iPad 打标记，静态外壳里的 Play 链接由 CSS 隐藏。
+# 同一判断在 src/lib/webClient.ts isIosWeb 与 gen-seo-pages.py IOS_FLAG_SNIPPET。
+IOS_FLAG_SNIPPET = (
+    "<style>.os-ios .play-cta{display:none!important}</style>"
+    "<script>if(/iphone|ipad|ipod/i.test(navigator.userAgent)||"
+    "(/macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1))"
+    "document.documentElement.className+=' os-ios'</script>\n"
+)
+
+
 def build_home_html(template: str, html_lang: str, seo_block: str, home_static_html: str) -> str:
     doc = strip_seo_head(template)
     if re.search(r'<html\b[^>]*\blang="[^"]*"', doc, flags=re.IGNORECASE):
@@ -383,6 +393,8 @@ def build_home_html(template: str, html_lang: str, seo_block: str, home_static_h
     else:
         doc = re.sub(r"<html\b", f'<html lang="{html_lang}"', doc, count=1, flags=re.IGNORECASE)
     doc = doc.replace("</head>", seo_block + "</head>", 1)
+    if IOS_FLAG_SNIPPET not in doc:
+        doc = doc.replace("</head>", IOS_FLAG_SNIPPET + "</head>", 1)
     if GA4_SNIPPET and "googletagmanager.com/gtag/js" not in doc:
         doc = doc.replace("</head>", GA4_SNIPPET + "</head>", 1)
     if CF_BEACON_SNIPPET and "cloudflareinsights.com/beacon" not in doc:

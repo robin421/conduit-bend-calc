@@ -6,6 +6,7 @@
  */
 
 import { logAmplitudeEvent, trackAmplitudeActivationIfNeeded } from './amplitude';
+import { CONDUIT_SIZE_NOT_SELECTED } from './conduitSize';
 import { normalizeToolName, type CalculatorSlug } from './analytics.ts';
 import type { ProPaywallViewedParams, UnitSystemSlug } from './firebase.ts';
 import type { GrowthEvent, GrowthEventParams } from './growthEvents';
@@ -20,24 +21,23 @@ export function logFirebaseScreenView(_screenName: string): void {}
 
 export function logFirebaseCalculationCompleted(
   bendType: CalculatorSlug,
-  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug },
+  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug; conduitSize?: string },
 ): void {
   const unitSystem = options?.unitSystem ?? (options?.unitMode === 'metric' ? 'metric' : 'imperial');
   const unitMode: UnitSystemSlug = options?.unitMode ?? (unitSystem === 'metric' ? 'metric' : 'fractional');
   const toolName = normalizeToolName(bendType);
-  logAmplitudeEvent('calculation_completed', {
+  const props = {
+    calculator: bendType,
     bend_type: bendType,
     tool_name: toolName,
+    conduit_size: options?.conduitSize ?? CONDUIT_SIZE_NOT_SELECTED,
     unit_system: unitSystem,
     unit_mode: unitMode,
     platform: 'web',
-  });
-  trackAmplitudeActivationIfNeeded({
-    tool_name: toolName,
-    unit_system: unitSystem,
-    unit_mode: unitMode,
-    platform: 'web',
-  });
+    source: 'calculator_screen',
+  };
+  logAmplitudeEvent('calculation_completed', props);
+  trackAmplitudeActivationIfNeeded(props);
 }
 
 export function logFirebaseUnitSystemChanged(
@@ -66,7 +66,7 @@ export function logFirebaseGrowthEvent(_name: GrowthEvent, _params: GrowthEventP
 export function useFirebaseCalculationCompleted(
   bendType: CalculatorSlug,
   signature: string | null,
-  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug },
+  options?: { unitSystem?: 'imperial' | 'metric'; unitMode?: UnitSystemSlug; conduitSize?: string },
 ): void {
   const unitSystem = options?.unitSystem ?? (options?.unitMode === 'metric' ? 'metric' : 'imperial');
   // calculator_open 也进 Amplitude：原生端 analytics.trackEvent 只走 gtag（no-op），
@@ -82,7 +82,7 @@ export function useFirebaseCalculationCompleted(
     bendType,
     signature,
     unitSystem,
-    logFirebaseCalculationCompleted,
+    (type, opts) => logFirebaseCalculationCompleted(type, { ...opts, conduitSize: options?.conduitSize }),
     options?.unitMode,
   );
 }

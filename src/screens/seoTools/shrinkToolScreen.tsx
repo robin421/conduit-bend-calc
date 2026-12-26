@@ -250,6 +250,7 @@ export default function ShrinkToolScreen() {
 
       <SeoWorkspace>
         <SeoCalcLayout
+        calculated={resultSignature !== null}
         input={
           <SeoCard>
             <View

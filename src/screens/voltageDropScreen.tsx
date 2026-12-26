@@ -6,6 +6,7 @@ import type { Phase } from '../calculators/voltageDrop/voltageDrop';
 import Card from '../components/card';
 import NumberField, { parseNumberInput } from '../components/numberField';
 import OptionRow from '../components/optionRow';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -107,6 +108,7 @@ export default function VoltageDropScreen() {
         }
         hint={t('voltageDrop.enterLoadLengthHint')}
       />
+      {signature ? <PostCalcCtaCard pageSlug="VoltageDrop" /> : null}
       <WarningBar warnings={warnings} />
       <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
         {t('voltageDrop.necNote')}

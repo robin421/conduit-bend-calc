@@ -65,7 +65,14 @@ export function useDebouncedCalculationCompleted(
   }, [bendType, signature, unitSystem, unitMode, flush]);
 
   useEffect(() => {
+    // Web：算完 1 秒内就关标签页时，组件不会卸载，靠页面隐藏事件补发。
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    const isWeb = typeof document !== 'undefined';
+    if (isWeb) document.addEventListener('visibilitychange', onHidden);
     return () => {
+      if (isWeb) document.removeEventListener('visibilitychange', onHidden);
       flush();
     };
   }, [flush]);

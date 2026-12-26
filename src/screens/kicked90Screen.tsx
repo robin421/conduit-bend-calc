@@ -16,6 +16,8 @@ import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
 import ExpectedActualFeedback from '../components/expectedActualFeedback';
 import FeasibilityPanel from '../components/feasibilityPanel';
 import ImperialInput from '../components/imperialInput';
+import { conduitSizeForSpec } from '../lib/conduitSize';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -192,7 +194,7 @@ export default function Kicked90Screen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, 800, focused);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useCalculatorAnalytics('kicked90', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('kicked90', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('kicked90', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const handleClear = useCallback(() => {
     setMemory({ kickText: '', lengthText: '' });
@@ -284,6 +286,7 @@ export default function Kicked90Screen({ route, navigation }: Props) {
         }}
         hint={hint}
       />
+      {activeSignature ? <PostCalcCtaCard pageSlug="Kicked90" /> : null}
 
       <WarningBar warnings={warnings} />
 

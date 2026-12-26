@@ -20,6 +20,8 @@ import FeasibilityPanel from '../components/feasibilityPanel';
 import ImperialInput from '../components/imperialInput';
 import QuickUnitToggle from '../components/quickUnitToggle';
 import ResultActions from '../components/resultActions';
+import { conduitSizeForSpec } from '../lib/conduitSize';
+import { PostCalcCtaCard } from '../components/playStoreCta';
 import ResultGroup from '../components/resultGroup';
 import WarningBar from '../components/warningBar';
 import WebCalcShell from '../components/webCalcShell';
@@ -197,7 +199,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, 800, focused);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   useCalculatorAnalytics('saddle3', activeSignature, { unitSystem });
-  useFirebaseCalculationCompleted('saddle3', activeSignature, { unitSystem, unitMode: unit });
+  useFirebaseCalculationCompleted('saddle3', activeSignature, { unitSystem, unitMode: unit, conduitSize: conduitSizeForSpec(spec) });
 
   const handleClear = useCallback(() => {
     setMemory({ heightText: '', angle: DEFAULT_ANGLE });
@@ -296,6 +298,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
         ]}
         hint={hint}
       />
+      {activeSignature ? <PostCalcCtaCard pageSlug="ThreePointSaddle" /> : null}
 
       <WarningBar warnings={warnings} />
 
