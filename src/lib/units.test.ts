@@ -138,6 +138,23 @@ test('parseFieldValue: 首帧初值与输入框使用同一套解析', () => {
   assert.equal(parseFieldValue('0', 'fractional'), null);
   assert.equal(parseFieldValue('abc', 'metric'), null);
   assert.equal(parseFieldValue('45°', 'fractional', true), 45);
+  assert.equal(parseFieldValue('22,5°', 'metric', true), 22.5);
   assert.equal(parseFieldValue('90', 'fractional', true), null);
   assert.equal(parseFieldValue('0', 'fractional', true), null);
+});
+
+test('parseMetric: 西语小数逗号归一，多逗号仍拒绝', () => {
+  assert.ok(Math.abs((parseMetric('12,5') ?? 0) - 12.5 / 25.4) < 1e-9);
+  assert.ok(Math.abs((parseMetric('1,5 m') ?? 0) - 1500 / 25.4) < 1e-9);
+  assert.equal(parseMetric('1,2,3'), null);
+  assert.equal(parseMetric('12,5,0 mm'), null);
+});
+
+test('3/4 EMT 30° Offset 英制↔公制 Shrink 换算一致', () => {
+  const heightInches = 6; // 152.4 mm
+  const shrinkInches = heightInches * 0.25; // 1.5" = 38.1 mm
+  assert.deepEqual(formatMeasurement(shrinkInches, 'fractional'), { value: '1-1/2"', unit: '' });
+  assert.deepEqual(formatMeasurement(shrinkInches, 'metric'), { value: '38.1', unit: 'mm' });
+  const heightMm150Inches = parseMetric('150 mm')!;
+  assert.deepEqual(formatMeasurement(heightMm150Inches * 0.25, 'metric'), { value: '37.5', unit: 'mm' });
 });

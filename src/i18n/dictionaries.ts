@@ -813,8 +813,11 @@ export const en = {
   'lookup.sectionExpandA11y': '{title}, tap to expand',
   'lookup.offsetSection': 'Offset angle multipliers',
   'lookup.shrinkPerInShort': 'Shrink/in',
+  'lookup.shrinkPer100mmShort': 'Shrink/100mm',
   'lookup.offsetFormulaNote':
     'Spacing = obstacle height × multiplier; shrink = height × shrink/in',
+  'lookup.offsetFormulaNoteMetric':
+    'Spacing = obstacle height × multiplier; shrink = height × (shrink / 100mm)',
   'lookup.stubSection': '90° Stub Take-up (EMT)',
   'lookup.sizeCol': 'Size',
   'lookup.stubFormulaNote': 'Mark = target height − take-up',
@@ -1846,8 +1849,11 @@ export const es: Record<TranslationKey, string> = {
   'lookup.sectionExpandA11y': '{title}, toca para expandir',
   'lookup.offsetSection': 'Multiplicadores de desplazamiento',
   'lookup.shrinkPerInShort': 'Contrac./pulg.',
+  'lookup.shrinkPer100mmShort': 'Contrac./100mm',
   'lookup.offsetFormulaNote':
     'Distancia = altura del obstáculo × multiplicador; contracción = altura × contrac./pulg.',
+  'lookup.offsetFormulaNoteMetric':
+    'Separación = altura × multiplicador; contracción = altura × (contrac. / 100mm)',
   'lookup.stubSection': 'Recogida de subida de 90° (EMT)',
   'lookup.sizeCol': 'Tamaño',
   'lookup.stubFormulaNote': 'Marca = altura objetivo − recogida',

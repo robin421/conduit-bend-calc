@@ -232,6 +232,48 @@ test('metric：所有长度标注输出 mm，不含英寸符号', () => {
   );
   assert.ok(dKick);
   assert.ok(dKick.notes.some((n) => n.text.includes('Total gain') && n.text.includes('mm')));
+  assert.equal(dOffset.pipeStrip?.zeroLabel, '0 mm');
+  assert.equal(dStub.pipeStrip?.zeroLabel, '0 mm');
+  assert.equal(dKick.pipeStrip?.zeroLabel, '0 mm');
+});
+
+test('offset 公制图解：shrink 避开右上角放大图标区，rise 不覆盖 OBSTACLE 中心', () => {
+  const vw = 340;
+  const d = buildBendDiagram(
+    {
+      unit: 'metric',
+      kind: 'offset',
+      height: 150 / 25.4,
+      thetaDeg: 30,
+      spacingDisplay: 300 / 25.4,
+      shrinkDisplay: 37.5 / 25.4,
+    },
+    vw,
+    208,
+  );
+  assert.ok(d);
+  assert.equal(d.pipeStrip?.zeroLabel, '0 mm');
+
+  const shrinkNote = d.notes.find((n) => n.text.includes('shrink'));
+  assert.ok(shrinkNote, 'should have shrink note');
+  const shrinkHalfW = estimateTextWidth(shrinkNote.text, 11) / 2 + 4;
+  if (shrinkNote.point.y - 11 * 0.85 < 38) {
+    assert.ok(
+      shrinkNote.point.x + shrinkHalfW <= vw - 41,
+      `shrink note right edge ${shrinkNote.point.x + shrinkHalfW} must clear expand btn (${vw - 42})`,
+    );
+  }
+
+  const obs = d.obstacles.find((o) => o.kind === 'rect');
+  const riseNote = d.notes.find((n) => n.text.includes('Rise'));
+  assert.ok(obs && obs.kind === 'rect');
+  assert.ok(riseNote);
+  const obsCenterX = obs.x + obs.width / 2;
+  const riseHalfW = estimateTextWidth(riseNote.text, 11) / 2 + 4;
+  assert.ok(
+    riseNote.point.x + riseHalfW < obsCenterX,
+    `rise note right edge ${riseNote.point.x + riseHalfW} should stay left of OBSTACLE center ${obsCenterX}`,
+  );
 });
 
 test('多语言 labels：西语图解不含硬编码英文 shrink / Rotation / Total gain / SHOE UP', () => {

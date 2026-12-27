@@ -375,6 +375,10 @@ function resolveUpperLabels(
     const halfW = estimateTextWidth(l.text, l.fontSize) / 2 + 4;
     l.x = clamp(l.x, halfW, Math.max(halfW, viewW - halfW));
     l.y = clamp(l.y, l.minY, l.maxY);
+    // 避让右上角 BendGuide 放大图标（top: 6, right: 6, 28×28；预留 [viewW-42, 0, viewW, 38]）
+    if (l.y - l.fontSize * 0.85 < 38 && l.x + halfW > viewW - 42) {
+      l.x = Math.max(halfW, viewW - 42 - halfW);
+    }
   };
   for (const l of labels) {
     if (l.movable) clampLabel(l);
@@ -447,6 +451,7 @@ function buildPipeStrip(
     orientation: 'up' | 'down' | 'notch';
     tone: 'mark' | 'accent';
   }>,
+  unit: UnitSystem = 'fractional',
 ): PipeLayoutStrip | null {
   if (viewH - splitY < 46) {
     return null;
@@ -471,7 +476,7 @@ function buildPipeStrip(
     pipeY,
     pipeStartX: r1(startX),
     pipeEndX: r1(endX),
-    zeroLabel: '0"',
+    zeroLabel: unit === 'metric' ? '0 mm' : '0"',
     marks: items.map((item, i) => ({
       x: r1(rawXs[i]),
       label: item.label,
@@ -581,7 +586,11 @@ function buildOffsetDiagram(
     { point: pt(Math.min(viewW - 48, obsX + obsW * 0.5), Math.max(14, yHigh - 17)), text: shrinkText, tone: 'note' },
   ];
   if (obsX - m1.x > 52) {
-    notes.push({ point: pt(riseDimX - 2, (yHigh + yLow) / 2 + 3), text: riseLabel, tone: 'note' });
+    notes.push({
+      point: pt(Math.max(46, Math.min(riseDimX - 30, (m1.x + riseDimX) / 2)), (yHigh + yLow) / 2 + 12),
+      text: riseLabel,
+      tone: 'note',
+    });
   }
 
   resolveUpperLabels(marks, dimensions, angles, notes, viewW, splitY);
@@ -604,7 +613,7 @@ function buildOffsetDiagram(
           orientation: 'down',
           tone: 'accent',
         },
-      ])
+      ], unit)
     : null;
 
   return {
@@ -708,7 +717,7 @@ function buildStubDiagram(
           orientation: 'up',
           tone: 'mark',
         },
-      ])
+      ], unit)
     : null;
 
   return {
@@ -813,7 +822,7 @@ function buildSaddle3Diagram(
         { frac: 0.22, label: `M1 −${sideText}`, subLabel: datumText, orientation: 'up', tone: 'mark' },
         { frac: 0.52, label: `M2 (${labels?.center ?? 'CENTER'})`, subLabel: notchText, orientation: 'notch', tone: 'accent' },
         { frac: 0.82, label: `M3 +${sideText}`, subLabel: datumText, orientation: 'up', tone: 'mark' },
-      ])
+      ], unit)
     : null;
 
   return {
@@ -927,7 +936,7 @@ function buildSaddle4Diagram(
         { frac: 0.38, label: `M2 +${legText}`, subLabel: '180°', orientation: 'down', tone: 'accent' },
         { frac: 0.62, label: `M3 +${flatText}`, subLabel: '180°', orientation: 'down', tone: 'accent' },
         { frac: 0.86, label: `M4 +${legText}`, subLabel: datumText, orientation: 'up', tone: 'mark' },
-      ])
+      ], unit)
     : null;
 
   return {
@@ -1047,7 +1056,7 @@ function buildRollingDiagram(
     ? buildPipeStrip(viewW, viewH, splitY, [
         { frac: 0.30, label: 'M1', subLabel: `${shoeUp} · ${rollAngleDeg.toFixed(0)}°`, orientation: 'up', tone: 'mark' },
         { frac: 0.72, label: `M2 +${spacingText}`, subLabel: rotate180, orientation: 'down', tone: 'accent' },
-      ])
+      ], unit)
     : null;
 
   return {
@@ -1140,7 +1149,7 @@ function buildKicked90Diagram(
     ? buildPipeStrip(viewW, viewH, splitY, [
         { frac: 0.28, label: 'M1 (90°)', subLabel: datumText, orientation: 'up', tone: 'mark' },
         { frac: 0.72, label: `M2 +${straightText}`, subLabel: `${fmtAngle(kickAngleDeg)}`, orientation: 'up', tone: 'accent' },
-      ])
+      ], unit)
     : null;
 
   return {

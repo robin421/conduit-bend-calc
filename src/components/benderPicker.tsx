@@ -16,7 +16,7 @@ import { useBenderProfiles } from '../lib/benderProfileStore';
 import { formatSignedDelta } from '../lib/pendingCalibrationDraftStore';
 import { matchesConduitType, type ConduitType } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
-import { formatLength } from '../lib/units';
+import { formatLength, normalizeDecimalSeparator } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
@@ -223,8 +223,8 @@ export default function BenderPicker({
     }
     const created = createCustomSpec(
       customName,
-      Number(customR),
-      Number(customTakeUp),
+      Number(normalizeDecimalSeparator(customR.trim())),
+      Number(normalizeDecimalSeparator(customTakeUp.trim())),
     );
     if (!created) {
       setCustomError(t('benderPicker.customError'));

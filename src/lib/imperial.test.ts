@@ -22,6 +22,9 @@ test('parseImperial: 其它合法格式', () => {
   assert.equal(parseImperial('3-1/2"'), 3.5);
   assert.equal(parseImperial('3 1/2"'), 3.5);
   assert.equal(parseImperial('3.5"'), 3.5);
+  assert.equal(parseImperial('6,5'), 6.5);
+  assert.equal(parseImperial('6,5"'), 6.5);
+  assert.equal(parseImperial("1' 2,5\""), 14.5);
   assert.equal(parseImperial('2 ft 3.5 in'), 27.5);
 });
 
@@ -31,6 +34,7 @@ test('parseImperial: 非法输入返回 null', () => {
   assert.equal(parseImperial('   '), null);
   assert.equal(parseImperial('-6"'), null);
   assert.equal(parseImperial('1/0"'), null);
+  assert.equal(parseImperial('1,2,3"'), null);
   assert.equal(parseImperial('2\' 3" 4"'), null);
 });
 

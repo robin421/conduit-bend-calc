@@ -4,7 +4,7 @@
  * - 小数/公制/角度模式：单串数字输入 + 快捷步进。
  */
 
-import { parseLength, type UnitSystem } from '../lib/units.ts';
+import { normalizeDecimalSeparator, parseLength, type UnitSystem } from '../lib/units.ts';
 
 export interface FractionDraft {
   whole: string;
@@ -185,4 +185,27 @@ export function stepMeasurementText(
   const raw = Math.round((inches + direction * 0.5) * 100) / 100;
   const nextIn = direction === -1 ? Math.max(0.5, raw) : Math.max(0.5, raw);
   return `${nextIn}`;
+}
+
+/**
+ * 将外部输入框文本规范化为自定义数字键盘的初始草稿：
+ * - 允许小数（decimal / angle）：逗号归一为小数点，去掉非法字符与多余小数点；
+ * - 整数模式（metric）：先解析小数并四舍五入为整数 mm，避免 `152.4` 被删点变成 `1524`。
+ */
+export function normalizeKeypadRawInit(value: string, allowDecimal: boolean): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const normalized = normalizeDecimalSeparator(value.trim());
+  if (allowDecimal) {
+    const cleaned = normalized.replace(/[^0-9.]/g, '');
+    const firstDot = cleaned.indexOf('.');
+    if (firstDot === -1) return cleaned;
+    return cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+  }
+  const match = normalized.match(/(\d+(?:\.\d+)?)/);
+  if (!match) return '';
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed <= 0) return '';
+  return String(Math.round(parsed));
 }

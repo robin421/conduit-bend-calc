@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { normalizeDecimalSeparator } from '../lib/units';
 import { useTheme } from '../theme';
 
 interface NumberFieldProps {
@@ -74,9 +75,19 @@ export default function NumberField({
       >
         <TextInput
           value={value}
-          onChangeText={(t) =>
-            onChangeText(integer ? t.replace(/[^0-9]/g, '') : t.replace(/[^0-9.]/g, ''))
-          }
+          onChangeText={(t) => {
+            if (integer) {
+              onChangeText(t.replace(/[^0-9]/g, ''));
+              return;
+            }
+            const normalized = normalizeDecimalSeparator(t).replace(/[^0-9.]/g, '');
+            const firstDot = normalized.indexOf('.');
+            const cleaned =
+              firstDot === -1
+                ? normalized
+                : normalized.slice(0, firstDot + 1) + normalized.slice(firstDot + 1).replace(/\./g, '');
+            onChangeText(cleaned);
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           selectionColor={c.selection}
@@ -102,7 +113,7 @@ export default function NumberField({
 
 /** 解析数字输入：空串返回 null，非法返回 NaN。 */
 export function parseNumberInput(text: string): number | null {
-  const t = text.trim();
+  const t = normalizeDecimalSeparator(text).trim();
   if (t === '') return null;
   return /^\d*\.?\d+$|^\d+\.$/.test(t) ? Number(t) : Number.NaN;
 }

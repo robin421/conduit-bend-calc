@@ -31,8 +31,26 @@ function parseValueToken(raw: string): number | null {
 }
 
 /**
+ * 将单个西语/欧式小数逗号（如 `12,5` / `,5` / `12,`）归一为 `.`；
+ * 多逗号（如 `1,2,3`）原样保留，确保仍被判定为非法输入。
+ */
+export function normalizeDecimalSeparator(input: string): string {
+  if (typeof input !== 'string') {
+    return '';
+  }
+  const commaCount = (input.match(/,/g) ?? []).length;
+  if (commaCount !== 1) {
+    return input;
+  }
+  if (/^\s*\d*,\d*\s*(?:[a-z°'″′"“”«»\-/ ]|$)/i.test(input) || /\d,\d/.test(input)) {
+    return input.replace(',', '.');
+  }
+  return input;
+}
+
+/**
  * 解析英制 ft-in-fraction 输入为英寸数。
- * 支持："2' 3-1/2"" / '6"' / '1/2"' / "2' 3 1/2"" / "2'3-1/2"" / '3.5"' / '3'。
+ * 支持："2' 3-1/2"" / '6"' / '1/2"' / "2' 3 1/2"" / "2'3-1/2"" / '3.5"' / '3,5"' / '3'。
  * 非法输入（含字母、负数、分母为 0 等）返回 null，不抛异常。
  */
 export function parseImperial(input: string): number | null {
@@ -40,7 +58,7 @@ export function parseImperial(input: string): number | null {
     return null;
   }
 
-  let text = input.trim().toLowerCase();
+  let text = normalizeDecimalSeparator(input).trim().toLowerCase();
   if (!text) {
     return null;
   }

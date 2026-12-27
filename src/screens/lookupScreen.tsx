@@ -161,13 +161,19 @@ function TableRow({
 }
 
 function formatShrink(perInch: number): string {
-  // shrinkPerInch 是无量纲比值（如 30° 为 1/4），以分数展示，不带单位符号，
-  // 三种单位模式下数值相同。
+  // shrinkPerInch 是无量纲比值（如 30° 为 1/4），以分数展示，不带单位符号。
   const sixteenths = Math.round(perInch * 16);
   if (sixteenths === 0) return '0';
   if (sixteenths === 16) return '1';
   const g = gcd(sixteenths, 16);
   return `${sixteenths / g}/${16 / g}`;
+}
+
+function formatShrinkMetric(perInch: number): string {
+  // 公制速查：每 100 mm 障碍高度的缩短量（如 30° 为 1/4 × 100 = 25 mm）。
+  const mmPer100 = Math.round(perInch * 100 * 10) / 10;
+  const text = Number.isInteger(mmPer100) ? String(mmPer100) : mmPer100.toFixed(1);
+  return `${text} mm`;
 }
 
 function gcd(a: number, b: number): number {
@@ -244,7 +250,11 @@ export default function LookupScreen() {
         <View style={isWideWeb ? styles.wideCell : undefined}>
           <Section title={t('lookup.offsetSection')}>
             <TableHeader
-              cols={[t('table.angle'), t('table.multiplier'), t('lookup.shrinkPerInShort')]}
+              cols={[
+                t('table.angle'),
+                t('table.multiplier'),
+                unit === 'metric' ? t('lookup.shrinkPer100mmShort') : t('lookup.shrinkPerInShort'),
+              ]}
               theme={theme}
             />
             {OFFSET_ANGLES.map((angle, i) => {
@@ -252,14 +262,18 @@ export default function LookupScreen() {
               return (
                 <TableRow
                   key={angle}
-                  cols={[`${angle}°`, c.multiplier.toFixed(1), formatShrink(c.shrinkPerInch)]}
+                  cols={[
+                    `${angle}°`,
+                    c.multiplier.toFixed(1),
+                    unit === 'metric' ? formatShrinkMetric(c.shrinkPerInch) : formatShrink(c.shrinkPerInch),
+                  ]}
                   theme={theme}
                   last={i === OFFSET_ANGLES.length - 1}
                 />
               );
             })}
             <Text style={[styles.note, { color: theme.colors.textSecondary }]}>
-              {t('lookup.offsetFormulaNote')}
+              {unit === 'metric' ? t('lookup.offsetFormulaNoteMetric') : t('lookup.offsetFormulaNote')}
             </Text>
           </Section>
         </View>

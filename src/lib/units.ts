@@ -9,8 +9,11 @@ import {
   formatDecimalInches,
   formatImperial,
   formatTotalInches,
+  normalizeDecimalSeparator,
   parseImperial,
 } from './imperial.ts';
+
+export { normalizeDecimalSeparator };
 
 export type UnitSystem = 'fractional' | 'decimal' | 'metric';
 
@@ -35,7 +38,7 @@ export function parseMetric(input: string): number | null {
   if (typeof input !== 'string') {
     return null;
   }
-  const text = input.trim().toLowerCase();
+  const text = normalizeDecimalSeparator(input).trim().toLowerCase();
   if (!text || text.startsWith('-')) {
     return null;
   }
@@ -185,7 +188,7 @@ export function parseFieldValue(
   const trimmed = text.trim();
   if (!trimmed) return null;
   if (angleMode) {
-    const n = Number(trimmed.replace(/°$/, ''));
+    const n = Number(normalizeDecimalSeparator(trimmed.replace(/°$/, '')));
     return Number.isFinite(n) && n > 0 && n < 90 ? n : null;
   }
   const inches = parseLength(trimmed, unit);

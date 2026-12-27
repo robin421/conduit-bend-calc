@@ -7,6 +7,7 @@ import {
   fractionDraftToInches,
   fractionDraftToText,
   isAtMinMeasurementStep,
+  normalizeKeypadRawInit,
   nudgeFractionDraft,
   parseToFractionDraft,
   stepMeasurementText,
@@ -62,4 +63,14 @@ test('sixteenthsTickFromInches: 精确映射到 0..15 卷尺格位', () => {
   assert.equal(sixteenthsTickFromInches(4.375), 6);
   assert.equal(sixteenthsTickFromInches(25.6875), 11);
   assert.equal(sixteenthsTickFromInches(null), null);
+});
+
+test('normalizeKeypadRawInit: 公制避免小数点丢失成 10× 数值，西语逗号归一', () => {
+  assert.equal(normalizeKeypadRawInit('152.4', false), '152');
+  assert.equal(normalizeKeypadRawInit('152.4 mm', false), '152');
+  assert.equal(normalizeKeypadRawInit('12,5', false), '13');
+  assert.equal(normalizeKeypadRawInit('12,5', true), '12.5');
+  assert.equal(normalizeKeypadRawInit('12.5.3', true), '12.53');
+  assert.equal(normalizeKeypadRawInit('abc', false), '');
+  assert.equal(normalizeKeypadRawInit('', true), '');
 });

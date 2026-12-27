@@ -24,6 +24,7 @@ import {
   appendFractionDigit,
   backspaceFractionDraft,
   fractionDraftToText,
+  normalizeKeypadRawInit,
   nudgeFractionDraft,
   parseToFractionDraft,
   type FractionDraft,
@@ -134,8 +135,14 @@ export default function FractionKeypadSheet({
   const allowDecimal = angleMode || unit === 'decimal';
 
   const [draft, setDraft] = useState<FractionDraft>(() => parseToFractionDraft(value));
-  const [rawNum, setRawNum] = useState<string>(() => value.replace(/[^0-9.]/g, ''));
+  const [rawNum, setRawNum] = useState<string>(() => normalizeKeypadRawInit(value, allowDecimal));
   const [showOddSixteenths, setShowOddSixteenths] = useState(false);
+
+  // 只在弹窗由关闭转为打开（或模式切换）时从外部 value 同步草稿，
+  // 避免用户输入每个数字/切到 1/16 档位后被受控 value 回写重置。
+  const wasVisibleRef = useRef(false);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
 
   // 会话级埋点汇总状态：仅在用户关闭键盘且发生过有效编辑时发 1 次事件，不每键上报
   const sessionStatsRef = useRef({
@@ -146,21 +153,26 @@ export default function FractionKeypadSheet({
   });
 
   useEffect(() => {
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
     if (!visible) return;
-    sessionStatsRef.current = {
-      edited: false,
-      usedFraction: false,
-      used16ths: false,
-      usedNudge: false,
-    };
+    if (justOpened) {
+      sessionStatsRef.current = {
+        edited: false,
+        usedFraction: false,
+        used16ths: false,
+        usedNudge: false,
+      };
+    }
+    const seed = latestValueRef.current;
     if (isFractional) {
-      const parsed = parseToFractionDraft(value);
+      const parsed = parseToFractionDraft(seed);
       setDraft(parsed);
       setShowOddSixteenths(parsed.sixteenths % 2 === 1);
     } else {
-      setRawNum(value.replace(allowDecimal ? /[^0-9.]/g : /[^0-9]/g, ''));
+      setRawNum(normalizeKeypadRawInit(seed, allowDecimal));
     }
-  }, [visible, isFractional, allowDecimal, value]);
+  }, [visible, isFractional, allowDecimal]);
 
   const flushTelemetry = () => {
     const s = sessionStatsRef.current;
