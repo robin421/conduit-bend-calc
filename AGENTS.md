@@ -6,9 +6,6 @@
 - 本地存储：@react-native-async-storage/async-storage
 - 不引入后端，不引入任何网络请求库
 
-## 模型
-- 只用 `opencode/deepseek-v4.1-flash`，不许切换模型
-
 ## 编码规范
 - 函数组件 + Hooks；文件名 camelCase；每个计算器独立目录 `src/calculators/<name>/`
 - 所有数学常数集中在 `src/constants.ts`，必须与 `docs/PRD.md` 第 10 节一致

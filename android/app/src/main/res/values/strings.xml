@@ -1,8 +1,8 @@
 <resources>
-  <string name="app_name">Bend Calc</string>
+  <string name="app_name" translatable="false">Bend Calc</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
   <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
-  <string name="expo_runtime_version">exposdk:53.0.0</string>
+  <string name="expo_runtime_version" translatable="false">exposdk:53.0.0</string>
   <string name="widget_conduit_desc">EMT Offset Multiplier &amp; Shrinkage quick reference with instant bend launchers</string>
   <string name="shortcut_offset_short">Offset</string>
   <string name="shortcut_offset_long">Offset Bend Calculator</string>

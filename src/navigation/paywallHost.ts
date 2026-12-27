@@ -9,6 +9,7 @@ import { computePostCalibrationPopCount } from '../lib/pendingCalibrationDraftSt
 
 export interface RouteLike {
   name: string;
+  key?: string;
   state?: StateLike;
 }
 
@@ -43,8 +44,11 @@ export function popFinishedCalibration(state: StateLike) {
   const tabs = state.routes.find((route) => route.name === TABS_ROUTE);
   const calcStack = tabs?.state?.routes.find((route) => route.name === CALC_TAB)?.state;
   if (!calcStack?.key) return null;
-  const names = calcStack.routes.map((route) => route.name);
+  const index = calcStack.index ?? calcStack.routes.length - 1;
+  const names = calcStack.routes.slice(0, index + 1).map((route) => route.name);
   const count = computePostCalibrationPopCount([...names, 'Paywall'], names.length);
   if (count === null || count <= 1) return null;
-  return { type: 'POP', payload: { count: count - 1 }, target: calcStack.key } as const;
+  // 页面 dispatch 默认带上外层 Paywall 的 key，计算栈只接受自己栈内的来源页。
+  const source = calcStack.routes[index]?.key;
+  return { type: 'POP', payload: { count: count - 1 }, target: calcStack.key, source } as const;
 }

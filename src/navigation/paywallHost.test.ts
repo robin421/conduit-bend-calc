@@ -8,7 +8,7 @@ import { isAboveTabs, popFinishedCalibration, routeNameUnderneath, type StateLik
 const calcStack = (names: string[]): StateLike => ({
   key: 'calc-1',
   index: names.length - 1,
-  routes: names.map((name) => ({ name })),
+  routes: names.map((name) => ({ name, key: `${name}-1` })),
 });
 
 /** 手机端：最外层是 [标签页, 付费页]。 */
@@ -44,23 +44,31 @@ test('isAboveTabs：只有手机端的付费页在标签页外面', () => {
   assert.equal(isAboveTabs(calcStack(['Offset', 'Paywall'])), false);
 });
 
-test('popFinishedCalibration：退掉付费页下面已经做完的校准向导，直达原计算器', () => {
-  const pop = popFinishedCalibration(phone('CalcHome', ['Offset', 'GuidedCalibration', 'Calibration']));
-  assert.deepEqual(pop, { type: 'POP', payload: { count: 2 }, target: 'calc-1' });
-
-  // 交给真实的栈路由执行，确认退回的是原计算器。
-  const router = StackRouter({ initialRouteName: 'Offset' });
-  const names = ['Offset', 'GuidedCalibration', 'Calibration'];
-  const options = { routeNames: names, routeParamList: {}, routeGetIdList: {} };
-  const state = {
-    ...router.getInitialState(options),
-    key: 'calc-1',
-    index: 2,
-    routes: names.map((name) => ({ name, key: `${name}-1` })),
-  };
-  const next = router.getStateForAction(state, pop as never, options);
-  assert.deepEqual(next?.routes.map((route) => route.name), ['Offset']);
-});
+for (const { original, wizard } of [
+  { original: ['Offset'], wizard: ['GuidedCalibration'] },
+  { original: ['Stub'], wizard: ['GuidedCalibration', 'Calibration'] },
+  { original: ['Kicked90', 'Bender'], wizard: ['GuidedCalibration'] },
+]) {
+  test(`从外层付费页应用校准后，退出 ${wizard.join(' → ')} 并保留 ${original.join(' → ')}`, () => {
+    const names = [...original, ...wizard];
+    const pop = popFinishedCalibration(phone('CalcHome', names));
+    assert.ok(pop);
+    const router = StackRouter({ initialRouteName: names[0] });
+    const options = { routeNames: names, routeParamList: {}, routeGetIdList: {} };
+    const state = {
+      ...router.getInitialState(options),
+      key: 'calc-1',
+      index: names.length - 1,
+      routes: names.map((name) => ({ name, key: `${name}-1` })),
+    };
+    // 模拟 React Navigation 的页面 dispatch，它会先填入发起页面的 key。
+    const action = Object.assign({ source: 'Paywall-1' }, pop);
+    assert.equal(action.target, state.key);
+    const next = router.getStateForAction(state, action, options);
+    assert.deepEqual(next?.routes, state.routes.slice(0, original.length));
+    assert.equal(next?.index, original.length - 1);
+  });
+}
 
 test('popFinishedCalibration：下面没有校准向导，或在网页端时，不动', () => {
   assert.equal(popFinishedCalibration(phone('Settings', ['Offset'])), null);
