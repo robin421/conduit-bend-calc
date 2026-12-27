@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { formatMeasurement, type UnitSystem } from '../lib/units';
 import BigButton from './bigButton';
 import Card from './card';
+import { AlertTriangleIcon, CheckIcon, CloseIcon } from './toolIcons';
 
 interface FeasibilityPanelProps {
   result: FeasibilityResult | null;
@@ -14,12 +15,6 @@ interface FeasibilityPanelProps {
   unit: UnitSystem;
   onCheckFeasibility: () => void;
 }
-
-const STATUS_ICON: Record<FeasibilityResult['status'], string> = {
-  feasible: '✓',
-  tight: '⚠',
-  impossible: '✕',
-};
 
 const STATUS_LABEL_KEY: Record<FeasibilityResult['status'], TranslationKey> = {
   feasible: 'feasibility.status.feasible',
@@ -95,7 +90,13 @@ export default function FeasibilityPanel({
           { borderBottomColor: theme.colors.border },
         ]}
       >
-        <Text style={[styles.icon, { color }]}>{STATUS_ICON[result.status]}</Text>
+        {result.status === 'feasible' ? (
+          <CheckIcon size={18} color={color} />
+        ) : result.status === 'tight' ? (
+          <AlertTriangleIcon size={18} color={color} />
+        ) : (
+          <CloseIcon size={18} color={color} />
+        )}
         <Text
           style={{
             color,

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { calculateWireSize, defaultTempColumn } from '../calculators/wireSize/wireSize';
 import Card from '../components/card';
@@ -63,16 +63,26 @@ export default function WireSizeScreen() {
         })
       : t('wireSize.autoShort');
 
-  const leftColumn = (
-    <Card style={{ padding: theme.spacing.md, gap: theme.spacing.md }}>
-      <NumberField label={t('wireSize.loadLabel')} unit="A" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('wireSize.ampsPlaceholder')} error={ampsError} />
-      <OptionRow label={t('wireSize.conductorShort')} options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
-      <OptionRow label={t('wireSize.continuousLabel')} options={['no', 'yes'] as const} value={m.continuous} format={(x) => (x === 'yes' ? t('wireSize.continuousYes') : t('wireSize.continuousNo'))} onChange={(c) => { noteReviewInteraction(); setM((p) => ({ ...p, continuous: c })); }} />
-      <OptionRow label={t('wireSize.terminationLabel')} options={COLUMN_CHOICES} value={m.column} perRow={2} format={(c) => (c === 'auto' ? autoLabel : `${c}°C`)} onChange={(column) => { noteReviewInteraction(); setM((p) => ({ ...p, column })) }} />
+  const copyText = result
+    ? `Wire Size: ${wireSizeLabel(result.size)} ${m.metal} (${result.ampacity}A @ ${result.column}°C, design load ${Number.isInteger(result.requiredAmps) ? result.requiredAmps : result.requiredAmps.toFixed(1)}A)`
+    : null;
+
+  const inputCard = (
+    <Card style={{ padding: 12, gap: 10, borderRadius: theme.radii.card }}>
+      <NumberField label={t('wireSize.loadLabel')} unit="A" unitHint="AMPS" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('wireSize.ampsPlaceholder')} error={ampsError} />
+      <OptionRow label={t('wireSize.conductorShort')} unitHint="MATERIAL" options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
+      <OptionRow label={t('wireSize.continuousLabel')} unitHint="NEC 125%" options={['no', 'yes'] as const} value={m.continuous} format={(x) => (x === 'yes' ? t('wireSize.continuousYes') : t('wireSize.continuousNo'))} onChange={(c) => { noteReviewInteraction(); setM((p) => ({ ...p, continuous: c })); }} />
+      <OptionRow label={t('wireSize.terminationLabel')} unitHint="TEMP" options={COLUMN_CHOICES} value={m.column} perRow={2} format={(c) => (c === 'auto' ? autoLabel : `${c}°C`)} onChange={(column) => { noteReviewInteraction(); setM((p) => ({ ...p, column })) }} />
     </Card>
   );
 
-  const rightColumn = (
+  const noteText = (
+    <Text style={{ color: theme.colors.textSecondary, fontSize: 12.5, lineHeight: 18 }}>
+      {t('wireSize.necNote')}
+    </Text>
+  );
+
+  const resultBlock = (
     <>
       <ResultGroup
         hero={{ label: t('wireSize.headline'), value: result ? wireSizeLabel(result.size) : undefined }}
@@ -85,12 +95,12 @@ export default function WireSizeScreen() {
             : []
         }
         hint={t('wireSize.enterLoadHint')}
+        copyText={copyText}
+        toolName="wire_sizing"
       />
       {signature ? <PostCalcCtaCard pageSlug="WireSize" /> : null}
       <WarningBar warnings={warnings} />
-      <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
-        {t('wireSize.necNote')}
-      </Text>
+      {Platform.OS === 'web' ? noteText : null}
     </>
   );
 
@@ -98,8 +108,17 @@ export default function WireSizeScreen() {
     <WebCalcShell
       title={t('home.tool.wireSize.name')}
       spacing="md"
-      left={leftColumn}
-      right={rightColumn}
+      left={Platform.OS === 'web' ? inputCard : resultBlock}
+      right={
+        Platform.OS === 'web' ? (
+          resultBlock
+        ) : (
+          <>
+            {inputCard}
+            {noteText}
+          </>
+        )
+      }
     />
   );
 }

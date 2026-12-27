@@ -3,7 +3,7 @@ import {
   DefaultTheme as NavigationDefaultTheme,
   Theme as NavigationTheme,
 } from '@react-navigation/native';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import { interactionColors } from './interactionColors';
 import { brandPalette } from './brandPalette';
 
@@ -130,19 +130,19 @@ export const darkColors: ThemeColors = {
   accentText: brandPalette.yellow,
   background: '#0F151D',
   card: '#18212C',
-  textPrimary: '#F1F5F9',
-  textSecondary: '#94A8BE',
+  textPrimary: '#F4F7FA',
+  textSecondary: '#9AA8B8',
   onPrimary: '#FFFFFF',
   success: '#4ADE80',
   error: '#F87171',
-  border: '#2A3747',
+  border: '#233041',
   resultBackground: '#131D2A',
   resultText: '#FFFFFF',
   resultLabel: '#9CB2C9',
   onAccent: brandPalette.navy,
-  surfaceElevated: '#1F2A38',
-  chipBackground: '#1C2633',
-  chipBorder: '#324154',
+  surfaceElevated: '#131B26',
+  chipBackground: '#0F151D',
+  chipBorder: '#233041',
   diagramCanvas: '#131B25',
   diagramGrid: '#1F2C3B',
   diagramConduitStroke: '#E2E8F0',
@@ -167,8 +167,19 @@ export const darkColors: ThemeColors = {
   impossibleText: '#FCA5A5',
 };
 
-/** 圆角 8pt */
+/** 圆角 8pt（保留向后兼容） */
 export const radius = 8;
+
+/** 语义圆角阶梯：全 App 与二级页共用，替代硬编码数字 */
+export const radii = {
+  badge: 4,
+  chip: 7,
+  control: 8,
+  card: 10,
+  modal: 14,
+  sheet: 18,
+  pill: 999,
+} as const;
 
 export const spacing = {
   xs: 4,
@@ -187,6 +198,17 @@ export const fontSize = {
   body: 16,
   /** 次要 14pt */
   secondary: 14,
+} as const;
+
+export const fonts = {
+  sans:
+    Platform.OS === 'web'
+      ? '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      : 'IBM Plex Sans',
+  mono:
+    Platform.OS === 'web'
+      ? '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+      : 'JetBrains Mono',
 } as const;
 
 export const fontWeight = {
@@ -208,9 +230,11 @@ export interface Theme {
   scheme: ColorSchemeName;
   colors: ThemeColors;
   radius: number;
+  radii: typeof radii;
   spacing: typeof spacing;
   fontSize: typeof fontSize;
   fontWeight: typeof fontWeight;
+  fonts: typeof fonts;
   size: typeof size;
 }
 
@@ -218,9 +242,11 @@ export const lightTheme: Theme = {
   scheme: 'light',
   colors: lightColors,
   radius,
+  radii,
   spacing,
   fontSize,
   fontWeight,
+  fonts,
   size,
 };
 
@@ -228,9 +254,11 @@ export const darkTheme: Theme = {
   scheme: 'dark',
   colors: darkColors,
   radius,
+  radii,
   spacing,
   fontSize,
   fontWeight,
+  fonts,
   size,
 };
 

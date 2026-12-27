@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +8,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { initialWindowMetrics } from 'react-native-safe-area-context';
 
 import {
   displaySpecName,
@@ -41,10 +38,10 @@ import {
   searchPresetSpecs,
   searchUserProfiles,
 } from './benderQuickSheetHelpers';
-import { CheckIcon, ChevronRightIcon, CloseIcon } from './toolIcons';
-
-// 弹窗铺满全屏后要自己让出系统导航栏的高度；主窗口没有铺满，常规安全区读到的是 0。
-const ANDROID_NAV_BAR = Platform.OS === 'android' ? (initialWindowMetrics?.insets.bottom ?? 0) : 0;
+import BottomSheetShell from './bottomSheetShell';
+import SegmentedControl from './segmentedControl';
+import StatusBadge from './statusBadge';
+import { CheckIcon, ChevronRightIcon, CloseIcon, SearchIcon } from './toolIcons';
 
 interface BenderQuickSheetProps {
   visible: boolean;
@@ -238,57 +235,25 @@ export default function BenderQuickSheet({
   );
 
   return (
-    <Modal
+    <BottomSheetShell
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      // 铺满全屏的弹窗不会随键盘缩短；否则键盘升起前下半屏会露出底下的页面，弹窗还会上跳。
-      navigationBarTranslucent
+      title={t('benderSheet.title')}
+      closeLabel={t('workbench.closeDiagram')}
+      onClose={onClose}
+      fixedHeight="82%"
     >
-      <View style={styles.backdropWrap}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('workbench.closeDiagram')}
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.colors.card,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-              {t('benderSheet.title')}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('workbench.closeDiagram')}
-              onPress={onClose}
-              hitSlop={8}
-              style={styles.closeBtn}
-            >
-              <CloseIcon size={20} color={theme.colors.textSecondary} />
-            </Pressable>
-          </View>
-
           {/* 品牌 / 型号 / 管径快速搜索 */}
           <View
             style={[
               styles.searchBox,
               {
                 backgroundColor: theme.colors.background,
-                borderColor: theme.colors.border,
+                borderColor: theme.colors.chipBorder,
+                borderRadius: theme.radii.control,
               },
             ]}
           >
+            <SearchIcon size={15} color={theme.colors.textSecondary} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -367,52 +332,14 @@ export default function BenderQuickSheet({
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
                   {t('benderSheet.conduitMaterial')}
                 </Text>
-                <View
-                  style={[
-                    styles.segmentTrack,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  {MATERIALS.map((opt) => {
-                    const selected = material === opt.key;
-                    return (
-                      <Pressable
-                        key={opt.key}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        onPress={() => handleMaterialPress(opt.key)}
-                        style={[
-                          styles.segmentItem,
-                          selected
-                            ? {
-                                backgroundColor:
-                                  theme.scheme === 'dark'
-                                    ? theme.colors.controlAccent
-                                    : theme.colors.primary,
-                              }
-                            : null,
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: selected
-                              ? theme.scheme === 'dark'
-                                ? theme.colors.onControlAccent
-                                : theme.colors.onPrimary
-                              : theme.colors.textPrimary,
-                            fontSize: 14,
-                            fontWeight: '600',
-                          }}
-                        >
-                          {opt.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <SegmentedControl
+                  value={material}
+                  options={MATERIALS.map((opt) => ({
+                    value: opt.key,
+                    label: opt.label,
+                  }))}
+                  onChange={handleMaterialPress}
+                />
 
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
                   {t('benderSheet.tradeSize')}
@@ -506,19 +433,7 @@ export default function BenderQuickSheet({
                             >
                               {displaySpecName(item)}
                             </Text>
-                            <View
-                              style={[
-                                styles.miniBadge,
-                                {
-                                  backgroundColor: theme.colors.surfaceElevated,
-                                  borderColor: theme.colors.border,
-                                },
-                              ]}
-                            >
-                              <Text style={{ color: theme.colors.textSecondary, fontSize: 10, fontWeight: '600' }}>
-                                {t('benderSheet.factoryPresetBadge')}
-                              </Text>
-                            </View>
+                            <StatusBadge label={t('benderSheet.factoryPresetBadge')} tone="neutral" />
                           </View>
                           <Text
                             numberOfLines={1}
@@ -593,16 +508,7 @@ export default function BenderQuickSheet({
                               {prof.name}
                             </Text>
                             {prof.source === 'calibrated' ? (
-                              <View
-                                style={[
-                                  styles.miniBadge,
-                                  { backgroundColor: theme.colors.feasibleBg, borderColor: theme.colors.feasibleBorder },
-                                ]}
-                              >
-                                <Text style={{ color: theme.colors.feasibleText, fontSize: 10, fontWeight: '700' }}>
-                                  {t('benderSheet.calibratedBadge')}
-                                </Text>
-                              </View>
+                              <StatusBadge label={t('benderSheet.calibratedBadge')} tone="success" />
                             ) : null}
                           </View>
                           <Text
@@ -669,11 +575,7 @@ export default function BenderQuickSheet({
                   {t('benderSheet.dialInRow')}
                 </Text>
                 {access !== 'unlocked' ? (
-                  <View style={[styles.proChip, { backgroundColor: theme.colors.primary }]}>
-                    <Text style={{ color: theme.colors.accent, fontSize: 11, fontWeight: '700' }}>
-                      {t('benderSheet.proBadge')}
-                    </Text>
-                  </View>
+                  <StatusBadge label={t('benderSheet.proBadge')} tone="pro" />
                 ) : null}
                 <ChevronRightIcon size={16} color={theme.colors.textSecondary} />
               </Pressable>
@@ -689,57 +591,11 @@ export default function BenderQuickSheet({
               </Pressable>
             </View>
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetShell>
   );
 }
 
 const styles = StyleSheet.create({
-  backdropWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(8, 15, 26, 0.56)',
-  },
-  sheet: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 18 + ANDROID_NAV_BAR,
-    // 固定高度：换材质、换管径或搜索时结果有多有少，弹窗顶边不能跟着上下跳。
-    height: '82%',
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 10,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   scrollContent: {
     paddingBottom: 6,
   },

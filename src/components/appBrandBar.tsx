@@ -31,7 +31,7 @@ export default function AppBrandBar({ tone = 'surface', onMenuPress }: {
     </Pressable> : null}
     <Image source={require('../../assets/icon.png')} accessible={false} accessibilityIgnoresInvertColors resizeMode="contain"
       style={{ width: iconSize, height: iconSize, borderRadius: theme.radius }} />
-    <Text numberOfLines={1} style={{ color, fontSize: theme.fontSize.body, fontWeight: theme.fontWeight.semibold, flexShrink: 1 }}>{PRODUCT_NAME}</Text>
+    <Text numberOfLines={1} style={{ color, fontFamily: theme.fonts.sans, fontSize: theme.fontSize.body, fontWeight: theme.fontWeight.semibold, flexShrink: 1 }}>{PRODUCT_NAME}</Text>
   </View>;
 }
 const styles = StyleSheet.create({

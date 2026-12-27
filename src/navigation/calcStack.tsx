@@ -5,6 +5,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 import AppBrandBar from '../components/appBrandBar';
 import { useI18n } from '../i18n';
 import { takeStartupCalcRoute } from '../lib/startupPreload';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { isMobileNavViewport } from '../seo/calculatorNav';
 import { PRODUCT_NAME } from '../seo/brand';
 import type { HistoryParams } from '../lib/historyStore';
@@ -65,9 +66,11 @@ export function stackHeaderOptions(theme: ReturnType<typeof useTheme>) {
     headerTintColor: theme.colors.onPrimary,
     headerTitleAlign: 'left',
     headerTitleStyle: {
+      fontFamily: Platform.OS === 'android' ? 'IBM Plex Sans Bold' : theme.fonts.sans,
       fontSize: 18,
-      fontWeight: '600',
+      fontWeight: '700',
     },
+    headerShadowVisible: false,
     contentStyle: { backgroundColor: theme.colors.background },
   } as const;
 }
@@ -77,6 +80,7 @@ export default function CalcStack() {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
+  const reduceMotion = useReduceMotion();
   const hideWebDesktopHeader = isWeb && !isMobileNavViewport(width);
   // Native 直达上次的弯形（或小组件 / 提醒指定的页面）；启动预加载已读好，首帧就挂对页面。
   const [initialRoute] = useState<keyof CalcStackParamList>(takeStartupCalcRoute);
@@ -91,7 +95,7 @@ export default function CalcStack() {
       initialRouteName={initialRoute}
       screenOptions={{
         headerShown: !hideWebDesktopHeader,
-        animation: isWeb ? 'none' : undefined,
+        animation: isWeb || reduceMotion ? 'none' : 'slide_from_right',
         ...stackHeaderOptions(theme),
       }}
     >
@@ -161,7 +165,7 @@ export default function CalcStack() {
         <Stack.Screen
           name="Paywall"
           component={PaywallScreen}
-          options={{ title: PRODUCT_NAME, presentation: 'modal' }}
+          options={{ title: PRODUCT_NAME, headerShown: false, presentation: 'modal' }}
         />
       ) : null}
       <Stack.Screen

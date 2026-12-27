@@ -17,7 +17,7 @@ import {
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
 import JobReminderChip from '../components/jobReminderChip';
-import { CheckIcon, CloseIcon, CopyIcon } from '../components/toolIcons';
+import { CheckIcon, CloseIcon, CopyIcon, SearchIcon } from '../components/toolIcons';
 import { useI18n, type TranslationKey } from '../i18n';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { showAppToast } from '../lib/appToast';
@@ -178,7 +178,7 @@ export default function HistoryScreen({ navigation }: Props) {
               android_ripple={{ color: theme.colors.pressFeedback, borderless: true }}
               style={styles.headerButton}
             >
-              <Text style={[styles.headerButtonText, { color: theme.colors.accent }]}>
+              <Text style={[styles.headerButtonText, { color: theme.colors.accent, fontFamily: theme.fonts.sans }]}>
                 {t('history.export')}
               </Text>
             </Pressable>
@@ -189,7 +189,7 @@ export default function HistoryScreen({ navigation }: Props) {
               android_ripple={{ color: theme.colors.pressFeedback, borderless: true }}
               style={styles.headerButton}
             >
-              <Text style={[styles.headerButtonText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.headerButtonText, { color: 'rgba(255,255,255,0.86)', fontFamily: theme.fonts.sans }]}>
                 {t('history.clear')}
               </Text>
             </Pressable>
@@ -286,55 +286,59 @@ export default function HistoryScreen({ navigation }: Props) {
         style={[styles.itemCard, isWideWeb ? styles.wideItemCard : null]}
       >
         <View style={styles.itemHeader}>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: theme.colors.textPrimary,
-              fontSize: theme.fontSize.body,
-              fontWeight: theme.fontWeight.semibold,
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
-            {item.title}
-          </Text>
-          <View style={styles.itemMetaRight}>
+          <View style={styles.itemTitleRow}>
             <Text
+              numberOfLines={1}
+              style={{
+                color: theme.colors.textPrimary,
+                fontFamily: theme.fonts.sans,
+                fontSize: 15,
+                fontWeight: '700',
+                flexShrink: 1,
+              }}
+            >
+              {item.title}
+            </Text>
+            <Text
+              numberOfLines={1}
               style={{
                 color: theme.colors.textSecondary,
-                fontSize: theme.fontSize.secondary,
+                fontFamily: theme.fonts.mono,
+                fontSize: 11.5,
                 fontVariant: ['tabular-nums'],
+                flexShrink: 0,
               }}
             >
               {formatHistoryTime(item.timestamp)}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('history.copyA11y')}
-              onPress={(event) => {
-                event?.stopPropagation?.();
-                void handleCopyEntry(item);
-              }}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.copyItemBtn,
-                {
-                  borderColor: theme.colors.border,
-                  backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
-                },
-              ]}
-            >
-              {copiedId === item.id ? (
-                <CheckIcon size={14} color={theme.colors.feasibleText} />
-              ) : (
-                <CopyIcon size={14} color={theme.colors.textSecondary} />
-              )}
-            </Pressable>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('history.copyA11y')}
+            onPress={(event) => {
+              event?.stopPropagation?.();
+              void handleCopyEntry(item);
+            }}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.copyItemBtn,
+              {
+                borderColor: theme.colors.border,
+                backgroundColor: pressed ? theme.colors.pressFeedback : theme.colors.background,
+              },
+            ]}
+          >
+            {copiedId === item.id ? (
+              <CheckIcon size={14} color={theme.colors.feasibleText} />
+            ) : (
+              <CopyIcon size={14} color={theme.colors.textSecondary} />
+            )}
+          </Pressable>
         </View>
         <Text
           style={{
             color: theme.colors.textSecondary,
+            fontFamily: theme.fonts.sans,
             fontSize: theme.fontSize.secondary,
             marginTop: theme.spacing.xs,
             fontVariant: ['tabular-nums'],
@@ -346,8 +350,10 @@ export default function HistoryScreen({ navigation }: Props) {
           <Text
             style={{
               color: theme.colors.primaryText,
-              fontSize: theme.fontSize.body,
-              fontWeight: theme.fontWeight.semibold,
+              fontFamily: theme.fonts.mono,
+              fontSize: 13.5,
+              lineHeight: 19,
+              fontWeight: '700',
               fontVariant: ['tabular-nums'],
               flex: 1,
             }}
@@ -357,6 +363,7 @@ export default function HistoryScreen({ navigation }: Props) {
           <Text
             style={{
               color: theme.colors.accentText,
+              fontFamily: theme.fonts.sans,
               fontSize: 11.5,
               fontWeight: '600',
             }}
@@ -503,11 +510,12 @@ export default function HistoryScreen({ navigation }: Props) {
                 styles.searchRow,
                 {
                   backgroundColor: theme.colors.card,
-                  borderColor: theme.colors.border,
-                  borderRadius: theme.radius,
+                  borderColor: theme.colors.chipBorder,
+                  borderRadius: theme.radii.control,
                 },
               ]}
             >
+              <SearchIcon size={15} color={theme.colors.textSecondary} />
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -560,11 +568,11 @@ export default function HistoryScreen({ navigation }: Props) {
                       ]}
                     >
                       <Text
-                        numberOfLines={1}
                         style={{
                           color: selected
                             ? theme.colors.onControlAccent
                             : theme.colors.textPrimary,
+                          fontFamily: theme.fonts.sans,
                           fontSize: 12.5,
                           fontWeight: selected ? '700' : '600',
                         }}
@@ -672,7 +680,8 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     gap: 0,
-    padding: 14,
+    padding: 12,
+    borderRadius: 10,
   },
   wideItemCard: {
     flex: 1,
@@ -684,11 +693,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  itemMetaRight: {
+  itemTitleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 8,
-    flexShrink: 0,
+    flex: 1,
+    minWidth: 0,
   },
   copyItemBtn: {
     width: 30,
@@ -731,7 +741,8 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     minHeight: 32,
-    paddingHorizontal: 11,
+    minWidth: 46,
+    paddingHorizontal: 13,
     borderRadius: 7,
     borderWidth: 1,
     alignItems: 'center',
@@ -749,8 +760,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   headerButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   webToolbarCard: {
     flexDirection: 'row',

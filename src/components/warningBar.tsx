@@ -2,21 +2,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { LayoutWarning } from '../calculators/geometry/geometry';
 import { useTheme } from '../theme';
+import { AlertTriangleIcon, ErrorCircleIcon, InfoCircleIcon } from './toolIcons';
 
 interface WarningBarProps {
   warnings: readonly LayoutWarning[];
 }
 
-const ICONS: Record<LayoutWarning['level'], string> = {
-  error: '⛔',
-  warning: '⚠️',
-  info: 'ℹ️',
-};
-
 /**
- * 不可行弯 / min stub / NEC 预警条。
- * 无预警时不渲染；放在结果下方，不遮挡原结果。
- * 颜色全部取自主题色板（error 红、accent 金、textSecondary 灰），不引入新色值。
+ * 不可行弯 / min stub / NEC 预警条（使用 SVG 矢量图标，替换系统 emoji）。
  */
 export default function WarningBar({ warnings }: WarningBarProps) {
   const theme = useTheme();
@@ -30,7 +23,7 @@ export default function WarningBar({ warnings }: WarningBarProps) {
       case 'error':
         return theme.colors.error;
       case 'warning':
-        return theme.colors.accentText;
+        return theme.scheme === 'dark' ? theme.colors.accent : '#D97706';
       case 'info':
         return theme.colors.textSecondary;
     }
@@ -51,14 +44,20 @@ export default function WarningBar({ warnings }: WarningBarProps) {
                 borderRightColor: `${color}33`,
                 borderBottomColor: `${color}33`,
                 backgroundColor: `${color}1A`,
-                borderRadius: theme.radius,
-                paddingHorizontal: theme.spacing.md,
-                paddingVertical: 12,
+                borderRadius: theme.radii.control,
               },
             ]}
             accessibilityRole="alert"
           >
-            <Text style={[styles.icon, { color }]}>{ICONS[warning.level]}</Text>
+            <View style={styles.iconWrap}>
+              {warning.level === 'error' ? (
+                <ErrorCircleIcon size={17} color={color} />
+              ) : warning.level === 'warning' ? (
+                <AlertTriangleIcon size={17} color={color} />
+              ) : (
+                <InfoCircleIcon size={17} color={color} />
+              )}
+            </View>
             <Text
               style={[
                 styles.message,
@@ -67,7 +66,6 @@ export default function WarningBar({ warnings }: WarningBarProps) {
                     warning.level === 'warning'
                       ? theme.colors.textPrimary
                       : color,
-                  fontSize: theme.fontSize.body,
                 },
               ]}
             >
@@ -91,16 +89,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderRightWidth: 1,
     borderBottomWidth: 1,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 9,
     overflow: 'hidden',
   },
-  icon: {
-    fontSize: 18,
-    lineHeight: 24,
+  iconWrap: {
+    marginTop: 1.5,
+    flexShrink: 0,
   },
   message: {
     flex: 1,
+    fontSize: 13.5,
     fontWeight: '600',
-    lineHeight: 22,
+    lineHeight: 20,
   },
 });

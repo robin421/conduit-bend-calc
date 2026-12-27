@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import {
   Image,
   Linking,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 
+import AnimatedModalOverlay from './animatedModalOverlay';
 import Card from './card';
 import {
   GOOGLE_PLAY_BADGE_ASPECT_RATIO,
@@ -59,20 +59,13 @@ export default function ProDownloadSheet({ entryKey, onClose }: ProDownloadSheet
   const copy = entryKey === null ? null : SHEET_COPY[entryKey];
 
   return (
-    <Modal
-      transparent
+    <AnimatedModalOverlay
       visible={entryKey !== null}
-      animationType="fade"
       onRequestClose={onClose}
+      backdropColor="rgba(0, 0, 0, 0.5)"
+      backdropAccessibilityLabel="Close download prompt"
     >
-      <View style={styles.backdrop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close download prompt"
-          onPress={onClose}
-          style={StyleSheet.absoluteFill}
-        />
-        {copy === null ? null : (
+      {copy === null ? null : (
           <Card
             style={[
               styles.card,
@@ -172,8 +165,7 @@ export default function ProDownloadSheet({ entryKey, onClose }: ProDownloadSheet
             </Pressable>
           </Card>
         )}
-      </View>
-    </Modal>
+    </AnimatedModalOverlay>
   );
 }
 

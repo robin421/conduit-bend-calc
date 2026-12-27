@@ -1,7 +1,6 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Keyboard,
   Platform,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { useTheme } from '../theme';
 import {
   BendRulerIcon,
@@ -158,6 +158,7 @@ function AnimatedTabItem({
             styles.label,
             {
               color: focused ? activeColor : inactiveColor,
+              fontFamily: theme.fonts.sans,
               fontWeight: focused ? '700' : '500',
             },
           ]}
@@ -186,26 +187,9 @@ export default function AnimatedTabBar({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = useReduceMotion();
   const railX = useRef(new Animated.Value(0)).current;
   const hasPositionedRef = useRef(false);
-
-  // 检测系统“减少动画”无障碍偏好
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (active) setReduceMotion(Boolean(enabled));
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
-      setReduceMotion(Boolean(enabled));
-    });
-    return () => {
-      active = false;
-      sub?.remove?.();
-    };
-  }, []);
 
   // Android 键盘弹出会把整页压矮；底栏不收起就会先跳到屏幕中间，再被键盘顶住。
   const [keyboardShown, setKeyboardShown] = useState(false);

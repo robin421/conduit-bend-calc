@@ -134,3 +134,17 @@
 - **顶部弯形 Tab 可排序与智能引导（不破坏肌肉记忆）**：`BendWorkbenchHeader` 按 `bendTabOrderStore` 动态渲染 6 弯形顺序，末尾提供 `⇅` 排序图标且任意胶囊支持长按直达 `BendTabOrderSheet`（同步在 Settings 页提供入口），支持 `↑` / `↓` / 置顶 / 一键按使用频次重排 / 恢复默认。仅当排在第 4–6 位的弯形真实有效计算 ≥ 3 次且跃居前排高频时，才在顶条下方展示 36pt 单行轻提示引导前移（点 `×` 冷却 14 天，最多提醒 2 次，永不静默跳动）。
 - **底部导航栏选中态与克制功能微动效（方案 A）**：采用自研 `AnimatedTabBar`（零新增依赖，纯 RN `Animated` GPU `useNativeDriver: true`），保持 64pt 紧凑高度 0 挤压首屏；顶部 30×3pt 精密滑块随 Tab 切换弹性平移（~200ms 弹簧反馈），选中项展示克制柔光胶囊（亮色深蓝 9% / 深色安全黄 15%）、图标微抬起并加粗轻填充、按压 0.92 弹性回弹。属于服务空间定位的克制功能性微动效，零循环装饰动画，且自动遵循系统 Reduce Motion 无障碍设置降级为瞬时切换。
 - **应用图标精修（方案 1 — CAD 双壁导管 + 30° 量角弧）**：严格沿用 `brandPalette` 深海蓝 `#0F2B46` + 安全黄 `#F4C317`，通过 `scripts/generate-app-icons.py`（纯矢量 `rsvg-convert` + `magick`）统一产出完整版 `assets/icon.png`（1024×1024）与纯透明底前景 `assets/adaptive-icon.png` / `splash-icon.png` 及全套 5 密度 Android `mipmap-*/ic_launcher*.webp`；前景主体严格收束在中心 60% Android 安全圆内，圆形/方圆桌面蒙版零裁切。
+
+## 13. v2.2 二级页面组件化统一与美墨高转化付费页（方案 1）
+
+- **语义圆角阶梯（`src/theme.ts`）**：保留 `radius = 8` 向后兼容，新增 `radii: { badge: 4, chip: 7, control: 8, card: 10, modal: 14, sheet: 18, pill: 999 }`。
+- **6 个共享 UI 原语（零新增依赖）**：
+  - `SegmentedControl`：统一 `Settings` 单位、`LanguageSwitcher`（surface）、`BenderQuickSheet` 材质、`ProPaywallView` 场景切换。
+  - `StatusBadge`：统一 6 种语义态徽章（4px 圆角）。
+  - `SectionHeader`：统一 12pt 粗体大写分组标题 + 副标题（消除 `Reference` 页标题突变）。
+  - `ComparisonPairCard`：统一「标准 vs 实测 / 免费 vs Pro」双卡对比读数块与底部标记对比条。
+  - `StepProgressBar`：4 段步骤进度条（校准向导 Step 1–4）。
+  - `BottomSheetShell`：统一底部弹层容器及 Android 底部导航栏安全区 `ANDROID_NAV_BAR`（供 `BenderQuickSheet`、`BendTabOrderSheet` 共用）。
+- **既有共享组件对齐主界面**：`OptionRow`（44dp 紧凑芯片）、`NumberField`（44dp 仪表框 + 大写单位角标）、`ResultGroup`（10px 圆角 + 深色主数字转黄 + 可选一键复制与状态徽章）、`WarningBar`（SVG 矢量图标替代 emoji）、`BenderRow`（扳手 + 矢量右箭头）、`FeasibilityPanel`（SVG 图标）。`ImperialInput` 原样保留以保障 10 个 Web SEO 工具页。
+- **校准向导只改样式**：`GuidedCalibrationScreen` 保留全部步骤标题、说明文案、SVG 图解标注（End / Mark / Datum / Back of 90° / Measure S / ~expected）、预设芯片与预期提示；仅升级组件样式、进度条、Native 单框 `FractionField` 与底部安全区高对比黄色 `Next` 主按钮。
+- **Pro 付费页（方案 1 · 美墨电工痛点实证型）**：首屏直击「Stop wasting EMT on bad bends / Deja de desperdiciar tubo EMT」，集成可交互偏差对比卡、3 项矢量图标核心权益、信任条（一次买断 · 100% 离线 · 无订阅），并修正免费历史上限文案 `Latest 5` → `Latest 10`。不修改 `paywallScreen.tsx` / `paywallHost.ts` 购买状态机与 `19dcf14` 购后返回逻辑。

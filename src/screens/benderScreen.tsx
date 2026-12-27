@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import BenderPicker from '../components/benderPicker';
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
+import StatusBadge from '../components/statusBadge';
 import WebCalcShell from '../components/webCalcShell';
 import type { BenderSpec } from '../constants';
 import { useI18n } from '../i18n';
@@ -68,18 +69,7 @@ export default function BenderScreen({ route, navigation }: Props) {
             {t('home.tool.guidedCalibration.name')}
           </Text>
           {showFreeTryBadge ? (
-            <Text
-              style={[
-                styles.freeBadge,
-                {
-                  color: theme.colors.accentText,
-                  backgroundColor: theme.colors.selection,
-                  borderColor: theme.colors.accentText,
-                },
-              ]}
-            >
-              {t('bender.freeTryBadge')}
-            </Text>
+            <StatusBadge label={t('bender.freeTryBadge')} tone="success" />
           ) : null}
         </View>
         <Text
@@ -93,7 +83,7 @@ export default function BenderScreen({ route, navigation }: Props) {
         </Text>
         <BigButton
           title={t('bender.dialInCta')}
-          variant="secondary"
+          variant="accent"
           onPress={() =>
             navigation.navigate('GuidedCalibration', { entrySource: 'bender_screen' })
           }

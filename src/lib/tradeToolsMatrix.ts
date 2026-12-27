@@ -1,5 +1,5 @@
 /**
- * Billin offline trade tools cross-promotion matrix (pure, node-testable).
+ * WattFlow Tools offline trade tools cross-promotion matrix (pure, node-testable).
  *
  * All Play Store links carry strict Install Referrer UTM attribution:
  *   utm_source=conduitbender&utm_medium=cross_promo
@@ -26,7 +26,7 @@ export interface TradeToolEntry {
   descriptionKey: TranslationKey;
 }
 
-export const ALL_BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = [
+export const ALL_WATTFLOW_TRADE_TOOLS: readonly TradeToolEntry[] = [
   {
     id: 'conduitbender',
     packageId: 'com.robin421.conduitbendcalc',
@@ -83,9 +83,14 @@ export const ALL_BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = [
   },
 ] as const;
 
-export const BILLIN_TRADE_TOOLS: readonly TradeToolEntry[] = ALL_BILLIN_TRADE_TOOLS.filter(
+export const WATTFLOW_TRADE_TOOLS: readonly TradeToolEntry[] = ALL_WATTFLOW_TRADE_TOOLS.filter(
   (tool) => tool.packageId !== CONDUIT_BENDER_PACKAGE_ID,
 );
+
+/** @deprecated Use ALL_WATTFLOW_TRADE_TOOLS */
+export const ALL_BILLIN_TRADE_TOOLS = ALL_WATTFLOW_TRADE_TOOLS;
+/** @deprecated Use WATTFLOW_TRADE_TOOLS */
+export const BILLIN_TRADE_TOOLS = WATTFLOW_TRADE_TOOLS;
 
 export function buildTradeToolPlayUrl(
   packageId: string,

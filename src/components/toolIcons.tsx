@@ -396,3 +396,113 @@ export function PinTopIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
     </WireframeSvg>
   );
 }
+
+/** 警告三角图标（替换 emoji） */
+export function AlertTriangleIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Path
+        d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"
+        stroke={color}
+        {...STROKE_PROPS}
+      />
+      <Line x1="12" y1="9" x2="12" y2="13" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="17" x2="12.01" y2="17" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 错误圆圈感叹号图标（替换 emoji） */
+export function ErrorCircleIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Circle cx="12" cy="12" r="9.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="8" x2="12" y2="12.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="16" x2="12.01" y2="16" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 信息圆圈图标（替换 emoji） */
+export function InfoCircleIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Circle cx="12" cy="12" r="9.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="16" x2="12" y2="11.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="8" x2="12.01" y2="8" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 搜索放大镜图标 */
+export function SearchIcon({ size = 16, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Circle cx="11" cy="11" r="7" stroke={color} {...STROKE_PROPS} />
+      <Line x1="20" y1="20" x2="16.1" y2="16.1" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 盾牌校验图标（Paywall 卡管检查权益） */
+export function ShieldCheckIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Path
+        d="M12 3 5 6v6c0 4.6 3 7.9 7 9 4-1.1 7-4.4 7-9V6l-7-3Z"
+        stroke={color}
+        {...STROKE_PROPS}
+      />
+      <Polyline points="9 12 11.2 14.2 15.2 9.8" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 列表导出图标（Paywall 历史导出权益） */
+export function ListExportIcon({ size = 18, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Rect x="4" y="3.5" width="16" height="17" rx="2" stroke={color} {...STROKE_PROPS} />
+      <Line x1="8" y1="8.5" x2="16" y2="8.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="8" y1="12.5" x2="16" y2="12.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="8" y1="16.5" x2="13" y2="16.5" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 禁止/无广告图标（Lucide Ban 线性风格） */
+export function BanIcon({ size = 14, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Circle cx="12" cy="12" r="9.5" stroke={color} {...STROKE_PROPS} />
+      <Line x1="5.3" y1="5.3" x2="18.7" y2="18.7" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 离线可用图标（Lucide WifiOff 线性风格） */
+export function WifiOffIcon({ size = 14, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Line x1="2" y1="2" x2="22" y2="22" stroke={color} {...STROKE_PROPS} />
+      <Path d="M8.5 16.5a5 5 0 0 1 7 0" stroke={color} {...STROKE_PROPS} />
+      <Path d="M2 8.82a15 15 0 0 1 4.17-2.65" stroke={color} {...STROKE_PROPS} />
+      <Path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" stroke={color} {...STROKE_PROPS} />
+      <Path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" stroke={color} {...STROKE_PROPS} />
+      <Path d="M5 12.86a10 10 0 0 1 5.17-2.69" stroke={color} {...STROKE_PROPS} />
+      <Line x1="12" y1="20" x2="12.01" y2="20" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}
+
+/** 后续更新图标（Lucide RefreshCw 线性风格） */
+export function RefreshCwIcon({ size = 14, color = DEFAULT_COLOR }: IconProps) {
+  return (
+    <WireframeSvg size={size}>
+      <Path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke={color} {...STROKE_PROPS} />
+      <Path d="M3 3v5h5" stroke={color} {...STROKE_PROPS} />
+      <Path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke={color} {...STROKE_PROPS} />
+      <Path d="M16 16h5v5" stroke={color} {...STROKE_PROPS} />
+    </WireframeSvg>
+  );
+}

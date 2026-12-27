@@ -9,6 +9,8 @@ interface NumberFieldProps {
   onChangeText: (text: string) => void;
   /** 输入框右侧单位（A、V、ft…） */
   unit?: string;
+  /** 标签右侧大写提示角标（默认根据 unit 生成） */
+  unitHint?: string;
   placeholder?: string;
   /** 非空时显示错误态 */
   error?: string;
@@ -16,63 +18,84 @@ interface NumberFieldProps {
   integer?: boolean;
 }
 
-/** 电工计算器用的数字输入：大字号、等宽数字、非法输入显示错误态。遵循 Material 3 输入框视觉层级。 */
-export default function NumberField({ label, value, onChangeText, unit, placeholder, error, integer }: NumberFieldProps) {
+/**
+ * 电工计算器紧凑仪表数字输入框（对齐主界面 FractionField：13pt 粗体标签 + 右侧大写单位角标 + 44dp 单框）。
+ */
+export default function NumberField({
+  label,
+  value,
+  onChangeText,
+  unit,
+  unitHint,
+  placeholder,
+  error,
+  integer,
+}: NumberFieldProps) {
   const theme = useTheme();
+  const c = theme.colors;
   const [focused, setFocused] = useState(false);
 
   const activeBorderColor = error
-    ? theme.colors.error
+    ? c.error
     : focused
-      ? theme.colors.accentText
-      : theme.colors.border;
+      ? c.accent
+      : c.chipBorder;
+
+  const resolvedHint = unitHint ?? (unit ? unit.toUpperCase() : undefined);
 
   return (
-    <View style={{ gap: theme.spacing.xs }}>
-      <Text
-        style={{
-          color: focused && !error ? theme.colors.accentText : theme.colors.textSecondary,
-          fontSize: theme.fontSize.secondary,
-          fontWeight: focused ? theme.fontWeight.medium : theme.fontWeight.regular,
-        }}
-      >
-        {label}
-      </Text>
+    <View style={styles.container}>
+      <View style={styles.labelRow}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.label,
+            { color: focused && !error ? c.accentText : c.textPrimary, fontFamily: theme.fonts.sans },
+          ]}
+        >
+          {label}
+        </Text>
+        {resolvedHint ? (
+          <Text style={[styles.unitHint, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>
+            {resolvedHint}
+          </Text>
+        ) : null}
+      </View>
       <View
         style={[
           styles.box,
           {
             borderColor: activeBorderColor,
-            borderWidth: error || focused ? 2 : 1,
-            backgroundColor: theme.colors.card,
-            borderRadius: theme.radius,
-            paddingHorizontal: theme.spacing.md,
+            borderWidth: error || focused ? 1.5 : 1,
+            backgroundColor: c.card,
+            borderRadius: theme.radii.control,
           },
         ]}
       >
         <TextInput
           value={value}
-          onChangeText={(t) => onChangeText(integer ? t.replace(/[^0-9]/g, '') : t.replace(/[^0-9.]/g, ''))}
+          onChangeText={(t) =>
+            onChangeText(integer ? t.replace(/[^0-9]/g, '') : t.replace(/[^0-9.]/g, ''))
+          }
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          selectionColor={theme.colors.selection}
-          cursorColor={theme.colors.accentText}
+          selectionColor={c.selection}
+          cursorColor={c.accentText}
           keyboardType={integer ? 'number-pad' : 'decimal-pad'}
           placeholder={placeholder}
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholderTextColor={c.textSecondary}
           accessibilityLabel={label}
-          style={[
-            styles.input,
-            { color: theme.colors.textPrimary, fontSize: theme.fontSize.title, fontVariant: ['tabular-nums'] },
-          ]}
+          style={[styles.input, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}
         />
         {unit ? (
-          <Text style={{ color: theme.colors.accentText, fontSize: theme.fontSize.body, fontWeight: theme.fontWeight.semibold }}>
+          <Text style={[styles.suffix, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>
             {unit}
           </Text>
         ) : null}
       </View>
-      {error ? <Text style={{ color: theme.colors.error, fontSize: theme.fontSize.secondary }}>{error}</Text> : null}
+      {error ? (
+        <Text style={[styles.errorText, { color: c.error, fontFamily: theme.fonts.sans }]}>{error}</Text>
+      ) : null}
     </View>
   );
 }
@@ -85,14 +108,48 @@ export function parseNumberInput(text: string): number | null {
 }
 
 const styles = StyleSheet.create({
-  box: {
-    minHeight: 56,
+  container: {
+    width: '100%',
+  },
+  labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  unitHint: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  box: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
   },
   input: {
     flex: 1,
-    paddingVertical: 8,
+    fontSize: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 6,
+    minWidth: 0,
+  },
+  suffix: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  errorText: {
+    fontSize: 11.5,
+    marginTop: 3,
   },
 });

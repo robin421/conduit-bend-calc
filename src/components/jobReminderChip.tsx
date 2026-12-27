@@ -77,16 +77,8 @@ export default function JobReminderChip({ route, summary = '' }: JobReminderChip
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: active
-            ? theme.scheme === 'dark'
-              ? 'rgba(244, 195, 23, 0.16)'
-              : 'rgba(15, 43, 70, 0.08)'
-            : c.chipBackground,
-          borderColor: active
-            ? theme.scheme === 'dark'
-              ? c.accent
-              : c.primary
-            : c.chipBorder,
+          backgroundColor: c.card,
+          borderColor: c.border,
           opacity: pressed ? 0.78 : 1,
         },
       ]}
@@ -104,12 +96,8 @@ export default function JobReminderChip({ route, summary = '' }: JobReminderChip
         style={[
           styles.label,
           {
-            color: active
-              ? theme.scheme === 'dark'
-                ? c.accent
-                : c.primaryText
-              : c.textSecondary,
-            fontWeight: active ? '700' : '600',
+            color: active ? c.textPrimary : c.textSecondary,
+            fontWeight: '500',
           },
         ]}
       >
@@ -125,7 +113,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 8,
-    minHeight: 36,
+    minHeight: 34,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,

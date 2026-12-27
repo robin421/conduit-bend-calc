@@ -321,6 +321,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     isWeb={Platform.OS === 'web'}
     continuing={actions.has('continue')}
     checking={actions.has('retry')}
+    topInset={insets.top}
     bottomInset={insets.bottom}
     onSceneChange={(next) => { setScene(next); trackGrowthEvent('pro_preview_changed', { ...contextParams(), scene: next }); }}
     onDemoDeltaSelect={() => {

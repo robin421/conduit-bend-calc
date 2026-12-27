@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -19,6 +18,7 @@ import {
 } from '../lib/inAppReview';
 import type { UnitSystem } from '../lib/units';
 import { useTheme } from '../theme';
+import AnimatedModalOverlay from './animatedModalOverlay';
 import FeasibilityPanel from './feasibilityPanel';
 import TapeRulerHint from './tapeRulerHint';
 import { CheckIcon, CloseIcon, CopyIcon, HistoryIcon } from './toolIcons';
@@ -152,40 +152,85 @@ export default function FieldTelemetryCard({
         },
       ]}
     >
-      <View style={styles.topSection}>
-        {/* 左侧主读数区 */}
-        <View style={styles.heroCol}>
-          <View style={styles.heroLabelRow}>
-            <Text numberOfLines={1} style={[styles.microLabel, { color: c.resultLabel }]}>
-              {heroLabel}
-            </Text>
-            {badgeColors ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  if (feasibility && (feasibility.status !== 'feasible' || isPro)) {
-                    trackGrowthEvent('feasibility_badge_tapped', {
-                      tool_name: normalizeToolName(toolName),
-                      outcome: feasibility.status,
-                    });
-                    setDetailOpen(true);
-                  }
-                }}
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: badgeColors.bg,
-                    borderColor: badgeColors.border,
-                  },
-                ]}
-              >
-                <Text numberOfLines={1} style={[styles.statusText, { color: badgeColors.text }]}>
-                  {badgeColors.label}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+      {/* 顶行：主标签 + 状态徽章（左） | 保存 + 复制按钮（右），彻底杜绝与右侧指标重叠 */}
+      <View style={styles.headerRow}>
+        <View style={styles.heroLabelRow}>
+          <Text numberOfLines={1} style={[styles.microLabel, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}>
+            {heroLabel}
+          </Text>
+          {badgeColors ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                if (feasibility && (feasibility.status !== 'feasible' || isPro)) {
+                  trackGrowthEvent('feasibility_badge_tapped', {
+                    tool_name: normalizeToolName(toolName),
+                    outcome: feasibility.status,
+                  });
+                  setDetailOpen(true);
+                }
+              }}
+              style={[
+                styles.statusBadge,
+                {
+                  backgroundColor: badgeColors.bg,
+                  borderColor: badgeColors.border,
+                },
+              ]}
+            >
+              <Text numberOfLines={1} style={[styles.statusText, { color: badgeColors.text, fontFamily: theme.fonts.mono }]}>
+                {badgeColors.label}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
 
+        <View style={styles.headerActions}>
+          {onSaveHistory ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('history.saveManualA11y')}
+              disabled={!copyText}
+              onPress={handleManualSave}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.copyBtn,
+                { opacity: !copyText ? 0.3 : pressed ? 0.7 : 0.9 },
+              ]}
+            >
+              {savedManual ? (
+                <CheckIcon size={15} color={c.feasibleText} />
+              ) : (
+                <HistoryIcon size={15} color={c.resultLabel} />
+              )}
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.copy')}
+            disabled={!copyText}
+            onPress={() => {
+              void handleCopy();
+            }}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.copyBtn,
+              { opacity: !copyText ? 0.3 : pressed ? 0.7 : 0.9 },
+            ]}
+          >
+            {copied ? (
+              <CheckIcon size={15} color={c.feasibleText} />
+            ) : (
+              <CopyIcon size={15} color={c.resultLabel} />
+            )}
+          </Pressable>
+        </View>
+      </View>
+
+      {/* 主读数行：左主读数 | 右次要指标（独享右侧宽度，长词条绝不挤压） */}
+      <View style={styles.metricsRow}>
+        <View style={styles.heroValueCol}>
           <View style={styles.heroValueRow}>
             <Text
               numberOfLines={1}
@@ -193,40 +238,39 @@ export default function FieldTelemetryCard({
               minimumFontScale={0.68}
               style={[
                 styles.heroValue,
-                { color: theme.scheme === 'dark' ? c.accent : c.resultText },
+                { color: theme.scheme === 'dark' ? c.accent : c.resultText, fontFamily: theme.fonts.mono },
               ]}
             >
               {heroEmpty ? '—' : `${heroValue}${heroUnit ? (heroUnit === '"' || heroUnit === '°' ? heroUnit : ` ${heroUnit}`) : ''}`}
             </Text>
             {!heroEmpty && heroSubvalue ? (
-              <Text numberOfLines={1} style={[styles.heroSub, { color: c.resultLabel }]}>
+              <Text numberOfLines={1} style={[styles.heroSub, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}>
                 {heroSubvalue}
               </Text>
             ) : null}
           </View>
 
           {heroEmpty && emptyHint ? (
-            <Text numberOfLines={1} style={[styles.emptyHint, { color: c.resultLabel }]}>
+            <Text numberOfLines={1} style={[styles.emptyHint, { color: c.resultLabel, fontFamily: theme.fonts.sans }]}>
               {emptyHint}
             </Text>
           ) : null}
         </View>
 
-        {/* 右侧次要读数 + 一键复制 */}
-        <View style={styles.rightCol}>
-          <View style={styles.rightTopRow}>
+        {secondary.length > 0 ? (
+          <View style={styles.secondaryCol}>
             {secondary[0] ? (
-              <View style={styles.secItem}>
-                <Text numberOfLines={1} style={[styles.secLabel, { color: c.resultLabel }]}>
+              <View style={styles.secRowInline}>
+                <Text numberOfLines={1} style={[styles.secLabel, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}>
                   {secondary[0].label}
                 </Text>
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.75}
+                  minimumFontScale={0.78}
                   style={[
                     styles.secVal,
-                    { color: secondary[0].accent !== false ? c.accent : c.resultText },
+                    { color: secondary[0].accent !== false ? c.accent : c.resultText, fontFamily: theme.fonts.mono },
                   ]}
                 >
                   {secondary[0].value
@@ -235,64 +279,25 @@ export default function FieldTelemetryCard({
                 </Text>
               </View>
             ) : null}
-
-            {onSaveHistory ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('history.saveManualA11y')}
-                disabled={!copyText}
-                onPress={handleManualSave}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.copyBtn,
-                  { opacity: !copyText ? 0.3 : pressed ? 0.7 : 0.9 },
-                ]}
-              >
-                {savedManual ? (
-                  <CheckIcon size={16} color={c.feasibleText} />
-                ) : (
-                  <HistoryIcon size={15} color={c.resultLabel} />
-                )}
-              </Pressable>
+            {secondary[1] ? (
+              <View style={styles.secRowInline}>
+                <Text numberOfLines={1} style={[styles.secLabel, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}>
+                  {secondary[1].label}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={[styles.secValSmall, { color: c.resultText, fontFamily: theme.fonts.mono }]}
+                >
+                  {secondary[1].value
+                    ? `${secondary[1].value}${secondary[1].unit ? (secondary[1].unit === '"' || secondary[1].unit === '°' ? secondary[1].unit : ` ${secondary[1].unit}`) : ''}`
+                    : '—'}
+                </Text>
+              </View>
             ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('common.copy')}
-              disabled={!copyText}
-              onPress={() => {
-                void handleCopy();
-              }}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.copyBtn,
-                { opacity: !copyText ? 0.3 : pressed ? 0.7 : 0.9 },
-              ]}
-            >
-              {copied ? (
-                <CheckIcon size={16} color={c.feasibleText} />
-              ) : (
-                <CopyIcon size={16} color={c.resultLabel} />
-              )}
-            </Pressable>
           </View>
-
-          {secondary[1] ? (
-            <View style={styles.secRowInline}>
-              <Text numberOfLines={1} style={[styles.secLabel, { color: c.resultLabel }]}>
-                {secondary[1].label}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[styles.secValSmall, { color: c.resultText }]}
-              >
-                {secondary[1].value
-                  ? `${secondary[1].value}${secondary[1].unit ? (secondary[1].unit === '"' || secondary[1].unit === '°' ? secondary[1].unit : ` ${secondary[1].unit}`) : ''}`
-                  : '—'}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        ) : null}
       </View>
 
       {/* 下半行：M1/M2 绝对刻度 + 1/16" 微型卷尺直读条 */}
@@ -301,12 +306,12 @@ export default function FieldTelemetryCard({
           <View style={styles.marksWrap}>
             {marksRow.map((m, i) => (
               <View key={`${m.tag}-${i}`} style={styles.markInline}>
-                <Text style={[styles.markTag, { color: c.resultLabel }]}>{m.tag}</Text>
+                <Text style={[styles.markTag, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}>{m.tag}</Text>
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.markVal,
-                    { color: m.accent ? c.accent : c.resultText },
+                    { color: m.accent ? c.accent : c.resultText, fontFamily: theme.fonts.mono },
                   ]}
                 >
                   {m.value}
@@ -322,49 +327,48 @@ export default function FieldTelemetryCard({
 
       {/* 可行性详情弹窗（仅用户点击状态徽章时弹出，不挤占工作台首屏） */}
       {feasibility ? (
-        <Modal
+        <AnimatedModalOverlay
           visible={detailOpen}
-          transparent
-          animationType="fade"
           onRequestClose={() => setDetailOpen(false)}
-          statusBarTranslucent
+          backdropColor="rgba(8, 15, 26, 0.68)"
         >
-          <View style={styles.modalOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFillObject}
-              onPress={() => setDetailOpen(false)}
-            />
-            <View
-              style={[
-                styles.modalCard,
-                { backgroundColor: c.card, borderColor: c.border },
-              ]}
-            >
-              <View style={styles.modalHeader}>
-                <Text style={{ color: c.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                  {badgeColors?.label}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setDetailOpen(false)}
-                  hitSlop={8}
-                  style={styles.closeBtn}
-                >
-                  <CloseIcon size={18} color={c.textSecondary} />
-                </Pressable>
-              </View>
-              <FeasibilityPanel
-                result={feasibility}
-                isPro={isPro}
-                unit={unit}
-                onCheckFeasibility={() => {
-                  setDetailOpen(false);
-                  onUnlockProFeasibility?.();
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: c.card, borderColor: c.border },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Text
+                style={{
+                  color: c.textPrimary,
+                  fontFamily: theme.fonts.sans,
+                  fontSize: 16,
+                  fontWeight: '700',
                 }}
-              />
+              >
+                {badgeColors?.label}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDetailOpen(false)}
+                hitSlop={8}
+                style={styles.closeBtn}
+              >
+                <CloseIcon size={18} color={c.textSecondary} />
+              </Pressable>
             </View>
+            <FeasibilityPanel
+              result={feasibility}
+              isPro={isPro}
+              unit={unit}
+              onCheckFeasibility={() => {
+                setDetailOpen(false);
+                onUnlockProFeasibility?.();
+              }}
+            />
           </View>
-        </Modal>
+        </AnimatedModalOverlay>
       ) : null}
     </View>
   );
@@ -376,21 +380,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
   },
-  topSection: {
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-  },
-  heroCol: {
-    flex: 1.25,
-    minWidth: 0,
+    gap: 8,
   },
   heroLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    minWidth: 0,
     flexWrap: 'nowrap',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 4,
+  },
+  heroValueCol: {
+    flex: 1,
+    minWidth: 0,
   },
   microLabel: {
     fontSize: 10.5,
@@ -413,7 +432,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
-    marginTop: 2,
   },
   heroValue: {
     fontSize: 30,
@@ -432,48 +450,42 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 2,
   },
-  rightCol: {
-    flex: 0.95,
+  secondaryCol: {
     alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 4,
-    minWidth: 0,
-  },
-  rightTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  secItem: {
-    alignItems: 'flex-end',
-    minWidth: 0,
+    justifyContent: 'flex-end',
+    gap: 3,
+    flexShrink: 1,
+    maxWidth: '58%',
   },
   secLabel: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
+    flexShrink: 1,
   },
   secVal: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
-    marginTop: 1,
+    flexShrink: 0,
   },
   secRowInline: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: 5,
+    maxWidth: '100%',
   },
   secValSmall: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
+    flexShrink: 0,
   },
   copyBtn: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',

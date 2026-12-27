@@ -14,6 +14,7 @@ import {
 import BenderPicker from '../components/benderPicker';
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
+import FractionField from '../components/fractionField';
 import ImperialInput from '../components/imperialInput';
 import WebCalcShell from '../components/webCalcShell';
 import type { BenderSpec } from '../constants';
@@ -362,48 +363,103 @@ export default function CalibrationScreen({ route, navigation }: Props) {
             length: defaultScrapLabel(unit),
           })}
         </SectionHint>
-        <ImperialInput
-          label={t('calibration.full.scrapLength')}
-          value={l0Text}
-          onChangeText={setL0Text}
-          onParsedChange={setL0}
-          placeholder={
-            unit === 'fractional'
-              ? String(DEFAULT_SCRAP_LENGTH)
-              : t('calibration.full.placeholderExample', {
-                  value: defaultScrapLabel(unit),
-                })
-          }
-          unit={unit}
-        />
-        <ImperialInput
-          label={t('calibration.full.legA')}
-          value={legAText}
-          onChangeText={setLegAText}
-          onParsedChange={setLegA}
-          placeholder={
-            unit === 'fractional'
-              ? '13'
-              : t('calibration.full.placeholderExample', {
-                  value: formatLength(13, unit),
-                })
-          }
-          unit={unit}
-        />
-        <ImperialInput
-          label={t('calibration.full.legB')}
-          value={legBText}
-          onChangeText={setLegBText}
-          onParsedChange={setLegB}
-          placeholder={
-            unit === 'fractional'
-              ? '12'
-              : t('calibration.full.placeholderExample', {
-                  value: formatLength(12.5, unit),
-                })
-          }
-          unit={unit}
-        />
+        {Platform.OS === 'web' ? (
+          <>
+            <ImperialInput
+              label={t('calibration.full.scrapLength')}
+              value={l0Text}
+              onChangeText={setL0Text}
+              onParsedChange={setL0}
+              placeholder={
+                unit === 'fractional'
+                  ? String(DEFAULT_SCRAP_LENGTH)
+                  : t('calibration.full.placeholderExample', {
+                      value: defaultScrapLabel(unit),
+                    })
+              }
+              unit={unit}
+            />
+            <ImperialInput
+              label={t('calibration.full.legA')}
+              value={legAText}
+              onChangeText={setLegAText}
+              onParsedChange={setLegA}
+              placeholder={
+                unit === 'fractional'
+                  ? '13'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(13, unit),
+                    })
+              }
+              unit={unit}
+            />
+            <ImperialInput
+              label={t('calibration.full.legB')}
+              value={legBText}
+              onChangeText={setLegBText}
+              onParsedChange={setLegB}
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12.5, unit),
+                    })
+              }
+              unit={unit}
+            />
+          </>
+        ) : (
+          <>
+            <FractionField
+              label={t('calibration.full.scrapLength')}
+              value={l0Text}
+              onChangeText={setL0Text}
+              onParsedChange={setL0}
+              disableUnitSanitize
+              toolName="calibration"
+              placeholder={
+                unit === 'fractional'
+                  ? String(DEFAULT_SCRAP_LENGTH)
+                  : t('calibration.full.placeholderExample', {
+                      value: defaultScrapLabel(unit),
+                    })
+              }
+              unit={unit}
+            />
+            <FractionField
+              label={t('calibration.full.legA')}
+              value={legAText}
+              onChangeText={setLegAText}
+              onParsedChange={setLegA}
+              disableUnitSanitize
+              toolName="calibration"
+              placeholder={
+                unit === 'fractional'
+                  ? '13'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(13, unit),
+                    })
+              }
+              unit={unit}
+            />
+            <FractionField
+              label={t('calibration.full.legB')}
+              value={legBText}
+              onChangeText={setLegBText}
+              onParsedChange={setLegB}
+              disableUnitSanitize
+              toolName="calibration"
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12.5, unit),
+                    })
+              }
+              unit={unit}
+            />
+          </>
+        )}
         <InfoRow
           label={t('calibration.full.gainRow')}
           value={gainResult ? formatLength(gainResult.gain, unit) : undefined}
@@ -437,34 +493,73 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           {t('calibration.full.step3Title')}
         </Text>
         <SectionHint>{t('calibration.full.step3Hint')}</SectionHint>
-        <ImperialInput
-          label={t('calibration.full.targetHeight')}
-          value={targetText}
-          onChangeText={setTargetText}
-          onParsedChange={setTarget}
-          placeholder={
-            unit === 'fractional'
-              ? '12'
-              : t('calibration.full.placeholderExample', {
-                  value: formatLength(12, unit),
-                })
-          }
-          unit={unit}
-        />
-        <ImperialInput
-          label={t('calibration.full.actualHeight')}
-          value={actualText}
-          onChangeText={setActualText}
-          onParsedChange={setActual}
-          placeholder={
-            unit === 'fractional'
-              ? '12'
-              : t('calibration.full.placeholderExample', {
-                  value: formatLength(12.5, unit),
-                })
-          }
-          unit={unit}
-        />
+        {Platform.OS === 'web' ? (
+          <>
+            <ImperialInput
+              label={t('calibration.full.targetHeight')}
+              value={targetText}
+              onChangeText={setTargetText}
+              onParsedChange={setTarget}
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12, unit),
+                    })
+              }
+              unit={unit}
+            />
+            <ImperialInput
+              label={t('calibration.full.actualHeight')}
+              value={actualText}
+              onChangeText={setActualText}
+              onParsedChange={setActual}
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12.5, unit),
+                    })
+              }
+              unit={unit}
+            />
+          </>
+        ) : (
+          <>
+            <FractionField
+              label={t('calibration.full.targetHeight')}
+              value={targetText}
+              onChangeText={setTargetText}
+              onParsedChange={setTarget}
+              disableUnitSanitize
+              toolName="calibration"
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12, unit),
+                    })
+              }
+              unit={unit}
+            />
+            <FractionField
+              label={t('calibration.full.actualHeight')}
+              value={actualText}
+              onChangeText={setActualText}
+              onParsedChange={setActual}
+              disableUnitSanitize
+              toolName="calibration"
+              placeholder={
+                unit === 'fractional'
+                  ? '12'
+                  : t('calibration.full.placeholderExample', {
+                      value: formatLength(12.5, unit),
+                    })
+              }
+              unit={unit}
+            />
+          </>
+        )}
         <InfoRow
           label={t('calibration.full.oldTakeUp', { name: displaySpecName(spec) })}
           value={formatLength(spec.takeUp, unit)}
@@ -560,7 +655,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   input: {
-    minHeight: 56,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 44,
+    borderWidth: 1,
   },
 });

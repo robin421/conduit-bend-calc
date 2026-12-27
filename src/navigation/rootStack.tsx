@@ -17,6 +17,7 @@ import CalibrationScreen from '../screens/calibrationScreen';
 import GuidedCalibrationScreen from '../screens/guidedCalibrationScreen';
 import PaywallScreen from '../screens/paywallScreen';
 import { useI18n } from '../i18n';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { PRODUCT_NAME } from '../seo/brand';
 import { useTheme } from '../theme';
 import { stackHeaderOptions, type CalcStackParamList } from './calcStack';
@@ -41,12 +42,15 @@ const Bender = BenderScreen as unknown as TopLevelScreen<'Bender'>;
 export default function RootStack() {
   const theme = useTheme();
   const { t } = useI18n();
+  const reduceMotion = useReduceMotion();
   const headerOptions = { headerShown: true, ...stackHeaderOptions(theme) };
+  const slideRight = reduceMotion ? ('none' as const) : ('slide_from_right' as const);
   return (
     <Stack.Navigator
       initialRouteName="RootTabs"
       screenOptions={{
         headerShown: false,
+        animation: slideRight,
         contentStyle: { backgroundColor: theme.colors.background },
       }}
     >
@@ -62,26 +66,32 @@ export default function RootStack() {
       <Stack.Screen name="SeoWireSize" component={WireSizeToolScreen} />
       <Stack.Screen name="SeoVoltageDrop" component={VoltageDropToolScreen} />
       <Stack.Screen name="Feedback" component={FeedbackScreen} />
-      {/* 付费页盖住整个标签页，不用再临时隐藏底栏；关掉后回到打开它的那一页。 */}
+      {/* 付费页以沉浸式底部滑入模态盖住整个标签页；无返回头，右上角提供关闭按钮。 */}
       <Stack.Screen
         name="Paywall"
         component={Paywall}
-        options={{ ...headerOptions, title: PRODUCT_NAME, animation: 'none' }}
+        options={{
+          title: PRODUCT_NAME,
+          headerShown: false,
+          presentation: 'modal',
+          animation: reduceMotion ? 'none' : 'slide_from_bottom',
+          animationDuration: 260,
+        }}
       />
       <Stack.Screen
         name="GuidedCalibration"
         component={GuidedCalibration}
-        options={{ ...headerOptions, title: t('home.tool.guidedCalibration.name') }}
+        options={{ ...headerOptions, title: t('home.tool.guidedCalibration.name'), animation: slideRight }}
       />
       <Stack.Screen
         name="Calibration"
         component={Calibration}
-        options={{ ...headerOptions, title: t('nav.fullFingerprint') }}
+        options={{ ...headerOptions, title: t('nav.fullFingerprint'), animation: slideRight }}
       />
       <Stack.Screen
         name="Bender"
         component={Bender}
-        options={{ ...headerOptions, title: t('nav.benderSetup') }}
+        options={{ ...headerOptions, title: t('nav.benderSetup'), animation: slideRight }}
       />
     </Stack.Navigator>
   );

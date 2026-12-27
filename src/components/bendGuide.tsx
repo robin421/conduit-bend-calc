@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,6 +13,7 @@ import { normalizeToolName } from '../lib/analytics';
 import { trackGrowthEvent } from '../lib/growth';
 import { useReviewModalGuard } from '../lib/inAppReview';
 import { useTheme } from '../theme';
+import AnimatedModalOverlay from './animatedModalOverlay';
 import BendDiagram from './bendDiagram';
 import { CloseIcon, ExpandIcon } from './toolIcons';
 
@@ -76,66 +76,63 @@ export default function BendGuide({
         <ExpandIcon size={14} color={theme.colors.textSecondary} />
       </Pressable>
 
-      <Modal
+      <AnimatedModalOverlay
         visible={modalOpen}
-        transparent
-        animationType="fade"
         onRequestClose={() => setModalOpen(false)}
-        statusBarTranslucent
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={StyleSheet.absoluteFillObject}
-            onPress={() => setModalOpen(false)}
-          />
+        <View
+          style={[
+            styles.modalCard,
+            {
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View style={styles.modalHeader}>
+            <Text
+              style={[
+                styles.modalTitle,
+                { color: theme.colors.textPrimary, fontFamily: theme.fonts.sans },
+              ]}
+            >
+              {t('workbench.stepNotes')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('workbench.closeDiagram')}
+              onPress={() => setModalOpen(false)}
+              hitSlop={8}
+              style={styles.closeBtn}
+            >
+              <CloseIcon size={18} color={theme.colors.textSecondary} />
+            </Pressable>
+          </View>
           <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.border,
-              },
-            ]}
+            style={{
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius,
+              overflow: 'hidden',
+            }}
           >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.colors.textPrimary }]}>
-                {t('workbench.stepNotes')}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('workbench.closeDiagram')}
-                onPress={() => setModalOpen(false)}
-                hitSlop={8}
-                style={styles.closeBtn}
-              >
-                <CloseIcon size={18} color={theme.colors.textSecondary} />
-              </Pressable>
-            </View>
-            <View
+            <BendDiagram input={input} height={290} />
+          </View>
+          {summary ? (
+            <Text
               style={{
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radius,
-                overflow: 'hidden',
+                color: theme.colors.textPrimary,
+                fontFamily: theme.fonts.sans,
+                fontSize: 14,
+                lineHeight: 21,
+                marginTop: 12,
               }}
             >
-              <BendDiagram input={input} height={290} />
-            </View>
-            {summary ? (
-              <Text
-                style={{
-                  color: theme.colors.textPrimary,
-                  fontSize: 14,
-                  lineHeight: 21,
-                  marginTop: 12,
-                }}
-              >
-                {summary}
-              </Text>
-            ) : null}
-          </View>
+              {summary}
+            </Text>
+          ) : null}
         </View>
-      </Modal>
+      </AnimatedModalOverlay>
     </View>
   );
 }

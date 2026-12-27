@@ -1,12 +1,13 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { trackGrowthEvent } from '../lib/growth';
-import { BILLIN_TRADE_TOOLS, buildTradeToolPlayUrl } from '../lib/tradeToolsMatrix';
+import { WATTFLOW_TRADE_TOOLS, buildTradeToolPlayUrl } from '../lib/tradeToolsMatrix';
 import { isIosWeb } from '../lib/webClient';
 import { useTheme } from '../theme';
 import Card from './card';
 import { ChevronRightIcon } from './toolIcons';
+import { TRADE_TOOL_ICON_URIS } from './tradeToolIcons';
 
 export default function TradeToolsCard({ source }: { source: 'home' | 'reference' | 'settings' }) {
   const theme = useTheme();
@@ -21,8 +22,9 @@ export default function TradeToolsCard({ source }: { source: 'home' | 'reference
           accessibilityRole="header"
           style={{
             color: theme.colors.textPrimary,
+            fontFamily: theme.fonts.sans,
             fontSize: theme.fontSize.body,
-            fontWeight: theme.fontWeight.semibold,
+            fontWeight: '700',
           }}
         >
           {t('tradeTools.title')}
@@ -30,8 +32,9 @@ export default function TradeToolsCard({ source }: { source: 'home' | 'reference
         <Text
           style={{
             color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.secondary,
-            lineHeight: 20,
+            fontFamily: theme.fonts.sans,
+            fontSize: 13,
+            lineHeight: 18,
           }}
         >
           {t('tradeTools.subtitle')}
@@ -39,49 +42,75 @@ export default function TradeToolsCard({ source }: { source: 'home' | 'reference
       </View>
 
       <View>
-        {BILLIN_TRADE_TOOLS.map((tool, index) => (
-          <Pressable
-            key={tool.id}
-            accessibilityRole="link"
-            accessibilityLabel={t('tradeTools.openA11y', { name: tool.title })}
-            onPress={() => {
-              trackGrowthEvent('cross_promo_tapped', {
-                source,
-                product_id: tool.packageId,
-              });
-              void Linking.openURL(buildTradeToolPlayUrl(tool.packageId)).catch(() => undefined);
-            }}
-            style={({ pressed }) => [
-              styles.row,
-              index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border } : null,
-              pressed ? { opacity: 0.7 } : null,
-            ]}
-          >
-            <View style={styles.textBlock}>
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: theme.colors.textPrimary,
-                  fontSize: theme.fontSize.secondary,
-                  fontWeight: theme.fontWeight.semibold,
-                }}
+        {WATTFLOW_TRADE_TOOLS.map((tool, index) => {
+          const iconUri = TRADE_TOOL_ICON_URIS[tool.id];
+          return (
+            <Pressable
+              key={tool.id}
+              accessibilityRole="link"
+              accessibilityLabel={t('tradeTools.openA11y', { name: tool.title })}
+              onPress={() => {
+                trackGrowthEvent('cross_promo_tapped', {
+                  source,
+                  product_id: tool.packageId,
+                });
+                void Linking.openURL(buildTradeToolPlayUrl(tool.packageId)).catch(() => undefined);
+              }}
+              style={({ pressed }) => [
+                styles.row,
+                index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border } : null,
+                pressed ? { opacity: 0.7 } : null,
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconWrap,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
               >
-                {tool.title}
-              </Text>
-              <Text
-                numberOfLines={2}
-                style={{
-                  color: theme.colors.textSecondary,
-                  fontSize: 13,
-                  marginTop: 2,
-                }}
-              >
-                {t(tool.descriptionKey)}
-              </Text>
-            </View>
-            <ChevronRightIcon size={16} color={theme.colors.textSecondary} />
-          </Pressable>
-        ))}
+                {iconUri ? (
+                  <Image
+                    source={{ uri: iconUri }}
+                    resizeMode="cover"
+                    fadeDuration={0}
+                    accessibilityIgnoresInvertColors
+                    accessible={false}
+                    style={styles.appIcon}
+                  />
+                ) : null}
+              </View>
+              <View style={styles.textBlock}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: theme.colors.textPrimary,
+                    fontFamily: theme.fonts.sans,
+                    fontSize: 14,
+                    fontWeight: '700',
+                  }}
+                >
+                  {tool.title}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: theme.colors.textSecondary,
+                    fontFamily: theme.fonts.sans,
+                    fontSize: 12.5,
+                    lineHeight: 17,
+                    marginTop: 2,
+                  }}
+                >
+                  {t(tool.descriptionKey)}
+                </Text>
+              </View>
+              <ChevronRightIcon size={16} color={theme.colors.textSecondary} />
+            </Pressable>
+          );
+        })}
       </View>
     </Card>
   );
@@ -92,9 +121,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 48,
+    gap: 11,
+    minHeight: 54,
     paddingVertical: 10,
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  appIcon: {
+    width: '100%',
+    height: '100%',
   },
   textBlock: {
     flex: 1,

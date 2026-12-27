@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import appConfig from '../../app.json';
 import {
@@ -26,6 +27,7 @@ import { trackGrowthEvent } from '../lib/growth';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
 import Card from './card';
+import StatusBadge from './statusBadge';
 
 const CATEGORIES: readonly FeedbackCategory[] = ['bug', 'feature', 'formula', 'other'];
 
@@ -61,6 +63,7 @@ export default function FeedbackScreenContent({
 }: FeedbackScreenContentProps) {
   const theme = useTheme();
   const { lang } = useI18n();
+  const insets = useSafeAreaInsets();
   const copy = useMemo(() => getFeedbackScreenCopy(lang), [lang]);
 
   const appVersion = appConfig.expo.version;
@@ -73,6 +76,7 @@ export default function FeedbackScreenContent({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedTicketId, setSubmittedTicketId] = useState<string | null | undefined>(undefined);
+  const [focusedField, setFocusedField] = useState<'content' | 'email' | null>(null);
   const busyRef = useRef(false);
 
   const trimmedLength = content.trim().length;
@@ -158,27 +162,7 @@ export default function FeedbackScreenContent({
       >
         {isSubmitted ? (
           <Card style={{ gap: theme.spacing.md }}>
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor: theme.colors.primary,
-                  borderRadius: theme.radius,
-                  paddingHorizontal: theme.spacing.sm,
-                  paddingVertical: theme.spacing.xs,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color: theme.colors.accent,
-                  fontSize: theme.fontSize.secondary,
-                  fontWeight: theme.fontWeight.semibold,
-                }}
-              >
-                {copy.successTitle}
-              </Text>
-            </View>
+            <StatusBadge label={copy.successTitle} tone="success" />
 
             <Text
               style={{
@@ -269,11 +253,13 @@ export default function FeedbackScreenContent({
                       style={({ pressed }) => [
                         styles.categoryOption,
                         {
-                          borderRadius: theme.radius,
-                          borderColor: selected ? theme.colors.primary : theme.colors.border,
+                          borderRadius: theme.radii.chip,
+                          borderColor: selected
+                            ? theme.colors.controlAccent
+                            : theme.colors.chipBorder,
                           backgroundColor: selected
-                            ? theme.colors.accent
-                            : theme.colors.background,
+                            ? theme.colors.controlAccent
+                            : theme.colors.chipBackground,
                           paddingHorizontal: theme.spacing.sm,
                           paddingVertical: theme.spacing.sm,
                           opacity: pressed && Platform.OS !== 'android' ? 0.9 : 1,
@@ -283,11 +269,9 @@ export default function FeedbackScreenContent({
                       <Text
                         numberOfLines={1}
                         style={{
-                          color: selected ? theme.colors.onAccent : theme.colors.textPrimary,
+                          color: selected ? theme.colors.onControlAccent : theme.colors.textPrimary,
                           fontSize: theme.fontSize.secondary,
-                          fontWeight: selected
-                            ? theme.fontWeight.semibold
-                            : theme.fontWeight.medium,
+                          fontWeight: selected ? '700' : '600',
                         }}
                       >
                         {copy.categories[item]}
@@ -325,6 +309,8 @@ export default function FeedbackScreenContent({
               <TextInput
                 multiline
                 value={content}
+                onFocus={() => setFocusedField('content')}
+                onBlur={() => setFocusedField((f) => (f === 'content' ? null : f))}
                 onChangeText={(text) => {
                   setContent(text);
                   if (validationError) setValidationError(null);
@@ -340,8 +326,13 @@ export default function FeedbackScreenContent({
                   {
                     color: theme.colors.textPrimary,
                     backgroundColor: theme.colors.background,
-                    borderColor: validationError ? theme.colors.error : theme.colors.border,
-                    borderRadius: theme.radius,
+                    borderColor: validationError
+                      ? theme.colors.error
+                      : focusedField === 'content'
+                        ? theme.colors.accent
+                        : theme.colors.chipBorder,
+                    borderWidth: validationError || focusedField === 'content' ? 1.5 : 1,
+                    borderRadius: theme.radii.control,
                     fontSize: theme.fontSize.body,
                     padding: theme.spacing.sm,
                   },
@@ -374,6 +365,8 @@ export default function FeedbackScreenContent({
               </Text>
               <TextInput
                 value={email}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField((f) => (f === 'email' ? null : f))}
                 onChangeText={setEmail}
                 placeholder={copy.emailPlaceholder}
                 placeholderTextColor={theme.colors.textSecondary}
@@ -387,8 +380,12 @@ export default function FeedbackScreenContent({
                   {
                     color: theme.colors.textPrimary,
                     backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                    borderRadius: theme.radius,
+                    borderColor:
+                      focusedField === 'email'
+                        ? theme.colors.accent
+                        : theme.colors.chipBorder,
+                    borderWidth: focusedField === 'email' ? 1.5 : 1,
+                    borderRadius: theme.radii.control,
                     fontSize: theme.fontSize.body,
                     paddingHorizontal: theme.spacing.sm,
                   },
@@ -517,7 +514,8 @@ export default function FeedbackScreenContent({
               backgroundColor: theme.colors.card,
               borderTopColor: theme.colors.border,
               paddingHorizontal: effectivePadding,
-              paddingVertical: theme.spacing.sm,
+              paddingTop: theme.spacing.sm,
+              paddingBottom: Platform.OS === 'web' ? theme.spacing.sm : Math.max(insets.bottom, theme.spacing.sm),
             },
           ]}
         >

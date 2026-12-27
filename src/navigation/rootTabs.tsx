@@ -21,6 +21,7 @@ import { useI18n, type TranslationKey } from '../i18n';
 import { trackGrowthEvent } from '../lib/growth';
 import { scheduleWorkbenchReviewCheck } from '../lib/inAppReview';
 import { getCachedLastBendRoute } from '../lib/lastBendStore';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import HistoryScreen from '../screens/historyScreen';
 import LookupScreen from '../screens/lookupScreen';
 import SettingsScreen from '../screens/settingsScreen';
@@ -39,6 +40,16 @@ export type RootTabParamList = {
 };
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
+
+const HIDDEN_TAB_BAR_ROUTES = new Set([
+  'Paywall',
+  'ConduitFill',
+  'VoltageDrop',
+  'WireSize',
+  'GuidedCalibration',
+  'Calibration',
+  'Bender',
+]);
 
 const DESKTOP_TAB_ITEMS: ReadonlyArray<{
   key: keyof RootTabParamList;
@@ -65,6 +76,7 @@ export default function RootTabs() {
   const [activeTab, setActiveTab] = useState<keyof RootTabParamList>('CalcHome');
 
   const isWeb = Platform.OS === 'web';
+  const reduceMotion = useReduceMotion();
   const mobileNav = isMobileNavViewport(width);
   const desktopWebNav = isWeb && !mobileNav;
   const maxWidth = workspaceMaxWidth(width);
@@ -117,13 +129,21 @@ export default function RootTabs() {
         },
       }}
       screenOptions={{
-        headerStyle: { backgroundColor: theme.colors.primary },
+        headerStyle: {
+          backgroundColor: theme.colors.primary,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
         headerTintColor: theme.colors.onPrimary,
         headerTitleAlign: 'left',
         headerTitleStyle: {
-          fontSize: 20,
-          fontWeight: '600',
+          fontFamily: theme.fonts.sans,
+          fontSize: 21,
+          fontWeight: '700',
         },
+        animation: isWeb || reduceMotion ? 'none' : 'fade',
         tabBarHideOnKeyboard: true,
         tabBarStyle: desktopWebNav ? { display: 'none' } : undefined,
         sceneStyle: { backgroundColor: theme.colors.background },
@@ -135,7 +155,7 @@ export default function RootTabs() {
         options={({ route }) => ({
           title: t('tabs.bend'),
           headerShown: false,
-          ...(getFocusedRouteNameFromRoute(route) === 'Paywall'
+          ...(HIDDEN_TAB_BAR_ROUTES.has(getFocusedRouteNameFromRoute(route) ?? '')
             ? { tabBarStyle: { display: 'none' as const } }
             : {}),
         })}
@@ -246,6 +266,7 @@ export default function RootTabs() {
                       color: selected
                         ? theme.colors.onPrimary
                         : 'rgba(255,255,255,0.78)',
+                      fontFamily: theme.fonts.sans,
                       fontSize: 15,
                       fontWeight: selected ? '600' : '500',
                     }}

@@ -1,7 +1,5 @@
 import type { ComponentType } from 'react';
 import {
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,10 +24,10 @@ import { trackGrowthEvent } from '../lib/growth';
 import { useReviewModalGuard } from '../lib/inAppReview';
 import type { BendWorkbenchRoute } from '../lib/lastBendStore';
 import { useTheme } from '../theme';
+import BottomSheetShell from './bottomSheetShell';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  CloseIcon,
   FourPointSaddleIcon,
   Kicked90Icon,
   OffsetIcon,
@@ -146,47 +144,14 @@ export default function BendTabOrderSheet({
   };
 
   return (
-    <Modal
+    <BottomSheetShell
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
+      title={t('tabOrder.title')}
+      subtitle={t('tabOrder.subtitle')}
+      closeLabel={t('workbench.closeDiagram')}
+      onClose={onClose}
+      maxHeight="84%"
     >
-      <View style={styles.backdropWrap}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('workbench.closeDiagram')}
-          style={styles.backdrop}
-          onPress={onClose}
-        />
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: c.card, borderColor: c.border },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: c.border }]} />
-          <View style={styles.header}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.title, { color: c.textPrimary }]}>
-                {t('tabOrder.title')}
-              </Text>
-              <Text style={[styles.subtitle, { color: c.textSecondary }]}>
-                {t('tabOrder.subtitle')}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('workbench.closeDiagram')}
-              onPress={onClose}
-              hitSlop={8}
-              style={styles.closeBtn}
-            >
-              <CloseIcon size={20} color={c.textSecondary} />
-            </Pressable>
-          </View>
-
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
@@ -407,61 +372,11 @@ export default function BendTabOrderSheet({
               </Pressable>
             </View>
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheetShell>
   );
 }
 
 const styles = StyleSheet.create({
-  backdropWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(8, 15, 26, 0.56)',
-  },
-  sheet: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 18,
-    maxHeight: '84%',
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 10,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  subtitle: {
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   listContent: {
     paddingBottom: 6,
     gap: 12,

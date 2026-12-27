@@ -31,7 +31,7 @@ export default function AngleBar({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: c.textPrimary }]}>
+      <Text style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
         {label ?? t('calc.bendAngle')}
       </Text>
       <View style={styles.row}>
@@ -77,6 +77,7 @@ export default function AngleBar({
                   styles.btnText,
                   {
                     color: selected ? c.onControlAccent : c.textPrimary,
+                    fontFamily: theme.fonts.mono,
                     fontWeight: selected ? '700' : '600',
                   },
                 ]}

@@ -310,6 +310,44 @@ test('核心链路词条（paywall / home / history / tabs / calc）在 en / es 
     '12 dobleces guardados · 7 ocultos',
   );
   assert.equal(
+    translate('en', 'paywall.scene.calibration.title'),
+    'Stop wasting EMT on bad bends',
+  );
+  assert.equal(
+    translate('es', 'paywall.scene.calibration.title'),
+    'Deja de desperdiciar tubo EMT',
+  );
+  assert.equal(translate('en', 'paywall.benefit3.title', { limit: 20 }), '20-bend history & crew export');
+  assert.equal(translate('es', 'paywall.benefit3.title', { limit: 20 }), 'Historial de 20 dobleces y exportar');
+  assert.equal(translate('en', 'paywall.exampleFreeValue'), 'Latest 10');
+  assert.equal(translate('es', 'paywall.exampleFreeValue'), 'Últimos 10');
+  assert.equal(translate('en', 'paywall.trust.oneTime'), 'One-time buy');
+  assert.equal(translate('es', 'paywall.trust.oneTime'), 'Pago único');
+  assert.equal(translate('en', 'paywall.trust.offline'), '100% offline');
+  assert.equal(translate('es', 'paywall.trust.offline'), '100% sin internet');
+  assert.equal(translate('en', 'paywall.trust.noSub'), 'No subscription');
+  assert.equal(translate('es', 'paywall.trust.noSub'), 'Sin mensualidades');
+  assert.equal(translate('en', 'paywall.heroTitle'), 'Bend It Right the First Time.');
+  assert.equal(translate('es', 'paywall.heroTitle'), 'Dobla bien a la primera.');
+  assert.equal(translate('en', 'paywall.heroSubHighlight'), '1 stick of EMT');
+  assert.equal(translate('es', 'paywall.heroSubHighlight'), '1 tubo EMT');
+  assert.equal(translate('en', 'paywall.unlockWithPrice', { price: '$4.99' }), 'Unlock Pro · $4.99');
+  assert.equal(translate('es', 'paywall.unlockWithPrice', { price: '$4.99' }), 'Desbloquear Pro · $4.99');
+  assert.equal(translate('en', 'paywall.oneTimeLifetime'), 'One-time purchase · Lifetime access');
+  assert.equal(translate('es', 'paywall.oneTimeLifetime'), 'Pago único · Acceso de por vida');
+  assert.equal(translate('en', 'paywall.matrix.row4.pro'), '20 + Share');
+  assert.equal(translate('es', 'paywall.matrix.row4.pro'), '20 + Enviar');
+  assert.equal(translate('en', 'paywall.trust.adFree'), 'Ad-Free');
+  assert.equal(translate('es', 'paywall.trust.adFree'), 'Sin anuncios');
+  assert.equal(translate('en', 'history.loadHint'), 'Load →');
+  assert.equal(translate('es', 'history.loadHint'), 'Cargar →');
+  assert.equal(translate('en', 'voltageDrop.phaseShort'), 'Phase');
+  assert.equal(translate('es', 'voltageDrop.phaseShort'), 'Fases');
+  assert.equal(translate('en', 'voltageDrop.phase1Short'), '1-Phase');
+  assert.equal(translate('es', 'voltageDrop.phase3Short'), '3 Fases');
+  assert.equal(translate('en', 'voltageDrop.voltageShort'), 'Voltage');
+  assert.equal(translate('es', 'voltageDrop.wireShort'), 'Calibre');
+  assert.equal(
     translate('en', 'calibration.guided.saveAndApply'),
     'Save & Apply to All Bend Calculators',
   );

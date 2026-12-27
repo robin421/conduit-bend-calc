@@ -15,7 +15,7 @@ import {
   type UnitSystem,
 } from '../lib/units';
 import { useTheme } from '../theme';
-import { stepMeasurementText } from './fractionKeypadHelpers';
+import { isAtMinMeasurementStep, stepMeasurementText } from './fractionKeypadHelpers';
 import FractionKeypadSheet from './fractionKeypadSheet';
 
 interface FractionFieldProps {
@@ -113,7 +113,10 @@ export default function FractionField({
 
   const unitSuffix = angleMode ? '°' : unit === 'metric' ? 'mm' : 'in';
 
+  const atMin = isAtMinMeasurementStep(value, unit, angleMode);
+
   const handleStep = (dir: -1 | 1) => {
+    if (dir === -1 && atMin) return;
     if (angleMode) {
       const cur = Number(value.trim().replace(/°$/, '')) || 0;
       const next = Math.max(5, Math.min(85, cur + dir * 5));
@@ -133,10 +136,10 @@ export default function FractionField({
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
-        <Text numberOfLines={1} style={[styles.label, { color: c.textPrimary }]}>
+        <Text numberOfLines={1} style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
           {label}
         </Text>
-        <Text style={[styles.unitHint, { color: c.textSecondary }]}>
+        <Text style={[styles.unitHint, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>
           {resolvedUnitHint}
         </Text>
       </View>
@@ -165,9 +168,9 @@ export default function FractionField({
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel={label}
-              style={[styles.webInput, { color: c.textPrimary }]}
+              style={[styles.webInput, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}
             />
-            <Text style={[styles.suffix, { color: c.textSecondary }]}>{unitSuffix}</Text>
+            <Text style={[styles.suffix, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>{unitSuffix}</Text>
           </View>
         ) : (
           <Pressable
@@ -188,24 +191,27 @@ export default function FractionField({
               numberOfLines={1}
               style={[
                 styles.valueText,
-                { color: value.trim() ? c.textPrimary : c.textSecondary },
+                { color: value.trim() ? c.textPrimary : c.textSecondary, fontFamily: theme.fonts.mono },
               ]}
             >
               {value.trim() || placeholder || t('workbench.tapToEnter')}
             </Text>
-            <Text style={[styles.suffix, { color: c.textSecondary }]}>{unitSuffix}</Text>
+            <Text style={[styles.suffix, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>{unitSuffix}</Text>
           </Pressable>
         )}
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label} decrease`}
+          accessibilityState={{ disabled: atMin }}
+          disabled={atMin}
           onPress={() => handleStep(-1)}
           style={({ pressed }) => [
             styles.stepBtn,
             {
-              backgroundColor: pressed ? c.surfaceElevated : c.chipBackground,
+              backgroundColor: pressed && !atMin ? c.surfaceElevated : c.chipBackground,
               borderColor: c.chipBorder,
+              opacity: atMin ? 0.35 : 1,
             },
           ]}
         >

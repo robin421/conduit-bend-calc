@@ -21,6 +21,7 @@ import { useUnitSystem } from '../lib/unitStore';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
 import { resolveCustomCreateMode } from './benderPickerGating';
+import { ChevronDownIcon, WrenchIcon } from './toolIcons';
 
 interface BenderPickerProps {
   startCustom?: boolean;
@@ -85,13 +86,59 @@ function SectionLabel({ children }: { children: string }) {
     <Text
       style={{
         color: theme.colors.textSecondary,
-        fontSize: theme.fontSize.secondary,
-        marginTop: theme.spacing.md,
-        marginBottom: theme.spacing.sm,
+        fontSize: 11.5,
+        fontWeight: '700',
+        letterSpacing: 0.6,
+        textTransform: 'uppercase',
+        marginTop: 12,
+        marginBottom: 6,
       }}
     >
       {children}
     </Text>
+  );
+}
+
+function CompactChip({
+  title,
+  selected,
+  onPress,
+}: {
+  title: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.optionChip,
+        {
+          borderRadius: theme.radii.chip,
+          backgroundColor: selected ? c.controlAccent : c.chipBackground,
+          borderColor: selected ? c.controlAccent : c.chipBorder,
+          opacity: pressed && !selected ? 0.85 : 1,
+        },
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={{
+          color: selected ? c.onControlAccent : c.textPrimary,
+          fontSize: 13,
+          fontWeight: selected ? '700' : '600',
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {title}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -219,11 +266,23 @@ export default function BenderPicker({
           },
         ]}
       >
+        <View
+          style={[
+            styles.summaryIconBox,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radii.chip,
+            },
+          ]}
+        >
+          <WrenchIcon size={16} color={theme.colors.accentText} />
+        </View>
         <View style={styles.summaryText}>
           <Text
             style={{
               color: theme.colors.textSecondary,
-              fontSize: theme.fontSize.secondary,
+              fontSize: 11.5,
             }}
           >
             {t('calc.bender')}
@@ -275,24 +334,25 @@ export default function BenderPicker({
             </Text>
           ) : null}
         </View>
-        <Text
-          style={[styles.summaryChevron, { color: theme.colors.accentText }]}
+        <View
+          style={[
+            styles.chevronBox,
+            expanded ? null : { transform: [{ rotate: '-90deg' }] },
+          ]}
         >
-          {expanded ? '▾' : '▸'}
-        </Text>
+          <ChevronDownIcon size={18} color={theme.colors.textSecondary} />
+        </View>
       </Pressable>
 
       {expanded ? (
         <View>
       <View style={styles.row}>
         {brands.map((value) => (
-          <BigButton
+          <CompactChip
             key={value}
             title={value === 'Custom' ? t('tabs.myBender') : value}
-            size="selection"
             selected={brand === value}
             onPress={() => handleBrandPress(value)}
-            style={styles.optionButton}
           />
         ))}
       </View>
@@ -302,26 +362,22 @@ export default function BenderPicker({
           <SectionLabel>{t('benderPicker.modelLabel')}</SectionLabel>
           <View style={styles.row}>
             {presetModels.map((model) => (
-              <BigButton
+              <CompactChip
                 key={model}
                 title={model}
-                size="selection"
                 selected={spec.model === model}
                 onPress={() => handleModelPress(model)}
-                style={styles.optionButton}
               />
             ))}
           </View>
           <SectionLabel>{t('table.conduitSize')}</SectionLabel>
           <View style={styles.row}>
             {presetConduits.map((conduit) => (
-              <BigButton
+              <CompactChip
                 key={conduit}
                 title={conduit}
-                size="selection"
                 selected={spec.conduit === conduit}
                 onPress={() => handleConduitPress(conduit)}
-                style={styles.optionButton}
               />
             ))}
           </View>
@@ -333,17 +389,15 @@ export default function BenderPicker({
               <SectionLabel>{t('benderPicker.myBendersLabel')}</SectionLabel>
               <View style={styles.row}>
                 {customSpecs.map((custom) => (
-                  <BigButton
+                  <CompactChip
                     key={custom.customName ?? custom.conduit}
                     title={displaySpecName(custom)}
-                    size="selection"
                     selected={
                       spec.brand === 'Custom' &&
                       (spec.customName ?? spec.conduit) ===
                         (custom.customName ?? custom.conduit)
                     }
                     onPress={() => onChange(custom)}
-                    style={styles.optionButton}
                   />
                 ))}
               </View>
@@ -485,23 +539,41 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingVertical: 8,
     paddingHorizontal: 4,
+    gap: 10,
     overflow: 'hidden',
+  },
+  summaryIconBox: {
+    width: 34,
+    height: 34,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   summaryText: {
     flex: 1,
+    minWidth: 0,
   },
-  summaryChevron: {
-    fontSize: 20,
-    marginLeft: 8,
+  chevronBox: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
-  optionButton: {
+  optionChip: {
     flexBasis: '30%',
     flexGrow: 1,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inlineRow: {
     flexDirection: 'row',
@@ -509,8 +581,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   input: {
-    minHeight: 48,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 44,
+    borderWidth: 1,
   },
   halfInput: {
     flex: 1,

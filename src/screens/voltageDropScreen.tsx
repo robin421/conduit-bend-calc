@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Text } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { calculateVoltageDrop, smallestSizeWithinDrop } from '../calculators/voltageDrop/voltageDrop';
 import type { Phase } from '../calculators/voltageDrop/voltageDrop';
@@ -24,6 +24,7 @@ import { useTheme } from '../theme';
 const FT_PER_M = 3.28084;
 const VOLTAGES = [120, 208, 240, 277, 480] as const;
 const LIMITS = ['branch', 'total'] as const;
+const COMMON_WIRE_SIZES: ReadonlySet<WireSize> = new Set(['14', '12', '10', '8', '6', '4']);
 
 export default function VoltageDropScreen() {
   const theme = useTheme();
@@ -47,6 +48,9 @@ export default function VoltageDropScreen() {
   const lengthFt = length !== null && length > 0 ? (metric ? length * FT_PER_M : length) : null;
   const sizes = WIRE_SIZES.filter((s) => DC_RESISTANCE_OHM_PER_KFT[m.metal][s] !== undefined);
   const size = sizes.includes(m.size) ? m.size : sizes[0];
+  const [showAllSizes, setShowAllSizes] = useState(() => !COMMON_WIRE_SIZES.has(size));
+  const commonSizes = sizes.filter((s) => COMMON_WIRE_SIZES.has(s));
+  const wireOptions = showAllSizes || !COMMON_WIRE_SIZES.has(size) ? sizes : commonSizes;
   const limit = VOLTAGE_DROP_LIMITS[m.limit];
 
   const result = useMemo(() => {
@@ -82,19 +86,54 @@ export default function VoltageDropScreen() {
     });
   }
 
-  const leftColumn = (
-    <Card style={{ padding: theme.spacing.md, gap: theme.spacing.md }}>
-      <OptionRow label={t('wireSize.conductorShort')} options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
-      <OptionRow label={t('voltageDrop.phaseLabel')} options={[1, 3] as const} value={m.phase} format={(x) => (x === 1 ? t('voltageDrop.phase1') : t('voltageDrop.phase3'))} onChange={(phase) => { noteReviewInteraction(); setM((p) => ({ ...p, phase })); }} />
-      <OptionRow label={t('voltageDrop.voltageLabel')} options={VOLTAGES} value={m.volts} perRow={5} onChange={(volts) => { noteReviewInteraction(); setM((p) => ({ ...p, volts })); }} />
-      <OptionRow label={t('voltageDrop.wireLabel')} options={sizes} value={size} perRow={6} onChange={(s) => { noteReviewInteraction(); setM((p) => ({ ...p, size: s })); }} />
-      <NumberField label={t('wireSize.loadLabel')} unit="A" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('voltageDrop.ampsPlaceholder')} error={ampsError} />
-      <NumberField label={t('voltageDrop.oneWayLength')} unit={metric ? 'm' : 'ft'} value={m.lengthText} onChangeText={(lengthText) => { noteReviewInteraction(); setM((p) => ({ ...p, lengthText })); }} placeholder={metric ? t('voltageDrop.distancePlaceholderM') : t('voltageDrop.distancePlaceholderFt')} error={lengthError} />
-      <OptionRow label={t('voltageDrop.limitLabel')} options={LIMITS} value={m.limit} format={(x) => (x === 'branch' ? t('voltageDrop.limitBranch') : t('voltageDrop.limitTotal'))} onChange={(l) => { noteReviewInteraction(); setM((p) => ({ ...p, limit: l })); }} />
+  const copyText = result
+    ? `Voltage Drop: ${(result.dropFraction * 100).toFixed(2)}% (${result.dropVolts.toFixed(2)} V drop, ${result.endVolts.toFixed(1)} V at load) · #${size} ${m.metal} · ${m.volts}V ${m.phase}ph`
+    : null;
+  const statusBadge = result
+    ? result.dropFraction > limit
+      ? { label: `OVER ${Math.round(limit * 100)}%`, tone: 'warning' as const }
+      : { label: 'OK', tone: 'success' as const }
+    : undefined;
+
+  const inputCard = (
+    <Card style={{ padding: 12, gap: 10, borderRadius: theme.radii.card }}>
+      <OptionRow label={t('wireSize.conductorShort')} unitHint="MATERIAL" options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
+      <OptionRow label={t('voltageDrop.phaseShort')} unitHint="SYSTEM" options={[1, 3] as const} value={m.phase} format={(x) => (x === 1 ? t('voltageDrop.phase1Short') : t('voltageDrop.phase3Short'))} onChange={(phase) => { noteReviewInteraction(); setM((p) => ({ ...p, phase })); }} />
+      <OptionRow label={t('voltageDrop.voltageShort')} unitHint="VOLTS" options={VOLTAGES} value={m.volts} perRow={5} onChange={(volts) => { noteReviewInteraction(); setM((p) => ({ ...p, volts })); }} />
+      <OptionRow label={t('voltageDrop.wireShort')} unitHint="AWG" options={wireOptions} value={size} perRow={6} onChange={(s) => { noteReviewInteraction(); setM((p) => ({ ...p, size: s })); }} />
+      {sizes.length > commonSizes.length ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowAllSizes((prev) => !prev)}
+          hitSlop={6}
+          style={{ alignSelf: 'flex-start', paddingVertical: 2 }}
+        >
+          <Text style={{ color: theme.colors.accentText, fontSize: 12, fontWeight: '600' }}>
+            {showAllSizes || !COMMON_WIRE_SIZES.has(size)
+              ? `${t('common.fewerWireSizes')} ▴`
+              : `${t('common.moreWireSizes')} ▾`}
+          </Text>
+        </Pressable>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <NumberField label={t('wireSize.loadLabel')} unit="A" unitHint="A" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('voltageDrop.ampsPlaceholder')} error={ampsError} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <NumberField label={t('voltageDrop.oneWayLength')} unit={metric ? 'm' : 'ft'} unitHint={metric ? 'M' : 'FT'} value={m.lengthText} onChangeText={(lengthText) => { noteReviewInteraction(); setM((p) => ({ ...p, lengthText })); }} placeholder={metric ? t('voltageDrop.distancePlaceholderM') : t('voltageDrop.distancePlaceholderFt')} error={lengthError} />
+        </View>
+      </View>
+      <OptionRow label={t('voltageDrop.limitLabel')} unitHint="NEC" options={LIMITS} value={m.limit} format={(x) => (x === 'branch' ? t('voltageDrop.limitBranch') : t('voltageDrop.limitTotal'))} onChange={(l) => { noteReviewInteraction(); setM((p) => ({ ...p, limit: l })); }} />
     </Card>
   );
 
-  const rightColumn = (
+  const noteText = (
+    <Text style={{ color: theme.colors.textSecondary, fontSize: 12.5, lineHeight: 18 }}>
+      {t('voltageDrop.necNote')}
+    </Text>
+  );
+
+  const resultBlock = (
     <>
       <ResultGroup
         hero={{ label: t('home.tool.voltageDrop.name'), value: result ? (result.dropFraction * 100).toFixed(2) : undefined, unit: '%' }}
@@ -107,12 +146,13 @@ export default function VoltageDropScreen() {
             : []
         }
         hint={t('voltageDrop.enterLoadLengthHint')}
+        copyText={copyText}
+        toolName="voltage_drop"
+        statusBadge={statusBadge}
       />
       {signature ? <PostCalcCtaCard pageSlug="VoltageDrop" /> : null}
       <WarningBar warnings={warnings} />
-      <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary }}>
-        {t('voltageDrop.necNote')}
-      </Text>
+      {Platform.OS === 'web' ? noteText : null}
     </>
   );
 
@@ -120,8 +160,17 @@ export default function VoltageDropScreen() {
     <WebCalcShell
       title={t('home.tool.voltageDrop.name')}
       spacing="md"
-      left={leftColumn}
-      right={rightColumn}
+      left={Platform.OS === 'web' ? inputCard : resultBlock}
+      right={
+        Platform.OS === 'web' ? (
+          resultBlock
+        ) : (
+          <>
+            {inputCard}
+            {noteText}
+          </>
+        )
+      }
     />
   );
 }

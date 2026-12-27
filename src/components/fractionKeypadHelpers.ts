@@ -128,7 +128,33 @@ export function nudgeFractionDraft(
   };
 }
 
-/** 统一按当前单位步进长度文本（供主界面 `−` / `+` 按钮使用）。 */
+/** 判断当前值是否已处于最小有效步进值（用于禁用 `−` 按钮，避免减空导致 CAD 图消失）。 */
+export function isAtMinMeasurementStep(
+  value: string,
+  unit: UnitSystem,
+  angleMode = false,
+): boolean {
+  if (value.trim() === '') return true;
+  if (angleMode) {
+    const cur = Number(value.trim().replace(/°$/, ''));
+    return !Number.isFinite(cur) || cur <= 5;
+  }
+  if (unit === 'fractional') {
+    const draft = parseToFractionDraft(value);
+    const total = (draft.whole ? Number(draft.whole) : 0) * 16 + draft.sixteenths;
+    return total <= 4;
+  }
+  if (unit === 'metric') {
+    const inches = parseLength(value, 'metric');
+    if (inches === null) return true;
+    return Math.round(inches * 25.4) <= 10;
+  }
+  const inches = parseLength(value, 'decimal');
+  if (inches === null) return true;
+  return inches <= 0.5;
+}
+
+/** 统一按当前单位步进长度文本（供主界面 `−` / `+` 按钮使用；向下钳位在最小正步进值，不清空）。 */
 export function stepMeasurementText(
   value: string,
   unit: UnitSystem,
@@ -136,17 +162,27 @@ export function stepMeasurementText(
 ): string {
   if (unit === 'fractional') {
     const draft = parseToFractionDraft(value);
-    const next = nudgeFractionDraft(draft, direction * 4); // ±1/4"
+    const current = (draft.whole ? Number(draft.whole) : 0) * 16 + draft.sixteenths;
+    if (direction === -1) {
+      if (current <= 4) {
+        return current > 0 ? fractionDraftToText(draft) : '1/4"';
+      }
+      const next = nudgeFractionDraft(draft, -4);
+      const nextTotal = (next.whole ? Number(next.whole) : 0) * 16 + next.sixteenths;
+      return nextTotal >= 4 ? fractionDraftToText(next) : '1/4"';
+    }
+    const next = nudgeFractionDraft(draft, 4); // +1/4"
     return fractionDraftToText(next);
   }
   if (unit === 'metric') {
     const inches = parseLength(value, 'metric');
     const mm = inches !== null ? Math.round(inches * 25.4) : 0;
-    const nextMm = Math.max(0, mm + direction * 10);
-    return nextMm > 0 ? String(nextMm) : '';
+    const nextMm = direction === -1 ? Math.max(10, mm - 10) : Math.max(10, mm + 10);
+    return String(nextMm);
   }
   // decimal inches
   const inches = parseLength(value, 'decimal') ?? 0;
-  const nextIn = Math.max(0, Math.round((inches + direction * 0.5) * 100) / 100);
-  return nextIn > 0 ? `${nextIn}` : '';
+  const raw = Math.round((inches + direction * 0.5) * 100) / 100;
+  const nextIn = direction === -1 ? Math.max(0.5, raw) : Math.max(0.5, raw);
+  return `${nextIn}`;
 }

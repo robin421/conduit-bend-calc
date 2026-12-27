@@ -3,8 +3,10 @@ import { useState, type ComponentType } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import Card from '../components/card';
+import SectionHeader from '../components/sectionHeader';
 import TradeToolsCard from '../components/tradeToolsCard';
 import {
+  ChevronDownIcon,
   ChevronRightIcon,
   ConduitFillIcon,
   VoltageDropIcon,
@@ -76,14 +78,28 @@ function Section({
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
+        <Text numberOfLines={2} style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
           {title}
         </Text>
-        <Text style={[styles.chevron, { color: theme.colors.accentText }]}>
-          {open ? '▾' : '▸'}
-        </Text>
+        <View
+          style={[
+            styles.chevronBox,
+            open ? null : { transform: [{ rotate: '-90deg' }] },
+          ]}
+        >
+          <ChevronDownIcon size={18} color={theme.colors.textSecondary} />
+        </View>
       </Pressable>
-      {open && <View style={styles.sectionBody}>{children}</View>}
+      {open && (
+        <View
+          style={[
+            styles.sectionBody,
+            { borderTopColor: theme.colors.border },
+          ]}
+        >
+          {children}
+        </View>
+      )}
     </Card>
   );
 }
@@ -91,10 +107,15 @@ function Section({
 function TableHeader({ cols, theme }: { cols: string[]; theme: Theme }) {
   return (
     <View style={[styles.row, styles.headerRow, { borderBottomColor: theme.colors.border }]}>
-      {cols.map((c) => (
+      {cols.map((c, i) => (
         <Text
           key={c}
-          style={[styles.cell, styles.headerCell, { color: theme.colors.textSecondary }]}
+          style={[
+            styles.cell,
+            styles.headerCell,
+            { color: theme.colors.textSecondary, fontFamily: theme.fonts.mono },
+            i > 0 && styles.cellRight,
+          ]}
         >
           {c}
         </Text>
@@ -127,8 +148,9 @@ function TableRow({
           key={i}
           style={[
             styles.cell,
-            { color: theme.colors.textPrimary },
+            { color: theme.colors.textPrimary, fontFamily: theme.fonts.mono },
             i === 0 && { color: theme.colors.accentText, fontWeight: '700' },
+            i > 0 && styles.cellRight,
           ]}
         >
           {c}
@@ -170,12 +192,11 @@ export default function LookupScreen() {
       ]}
     >
       {/* 电气计算器收拢入口（T2 低频离线计算） */}
-      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
-        {t('lookup.electricalSection')}
-      </Text>
-      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-        {t('lookup.electricalSubtitle')}
-      </Text>
+      <SectionHeader
+        title={t('lookup.electricalSection')}
+        subtitle={t('lookup.electricalSubtitle')}
+        style={{ marginBottom: 12 }}
+      />
       <View style={styles.elecList}>
         {ELECTRICAL_TOOLS.map((tool) => (
           <Card
@@ -198,7 +219,7 @@ export default function LookupScreen() {
               <tool.Icon size={18} color={theme.colors.primaryText} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' }}>
+              <Text style={{ color: theme.colors.textPrimary, fontSize: 14.5, fontWeight: '700' }}>
                 {t(tool.nameKey)}
               </Text>
               <Text
@@ -213,12 +234,11 @@ export default function LookupScreen() {
         ))}
       </View>
 
-      <Text style={[styles.title, { color: theme.colors.textPrimary, marginTop: 18 }]}>
-        {t('lookup.title')}
-      </Text>
-      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-        {t('lookup.subtitle')}
-      </Text>
+      <SectionHeader
+        title={t('lookup.title')}
+        subtitle={t('lookup.subtitle')}
+        style={{ marginTop: 14, marginBottom: 10 }}
+      />
 
       <View style={isWideWeb ? styles.wideGrid : undefined}>
         <View style={isWideWeb ? styles.wideCell : undefined}>
@@ -290,28 +310,39 @@ const styles = StyleSheet.create({
   wideCell: { flexBasis: '48%', flexGrow: 1, minWidth: 320 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 4 },
   subtitle: { fontSize: 14, marginBottom: 16 },
-  section: { marginBottom: 12 },
+  section: { marginBottom: 12, borderRadius: 10 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
+    minHeight: 38,
+    paddingVertical: 5,
+    paddingHorizontal: 2,
+    gap: 12,
     borderRadius: 6,
     overflow: 'hidden',
   },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  chevron: { fontSize: 18, fontWeight: '700' },
-  sectionBody: { marginTop: 8 },
-  row: { flexDirection: 'row', paddingVertical: 12 },
-  headerRow: { borderBottomWidth: 1.5, paddingBottom: 10 },
-  cell: { flex: 1, fontSize: 16, fontVariant: ['tabular-nums'], includeFontPadding: false },
-  headerCell: { fontSize: 13, fontWeight: '600' },
-  note: { fontSize: 13, marginTop: 12, lineHeight: 20 },
+  sectionTitle: { flex: 1, minWidth: 0, fontSize: 15.5, lineHeight: 20, fontWeight: '700' },
+  chevronBox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  sectionBody: {
+    marginTop: 4,
+    paddingTop: 6,
+    borderTopWidth: Platform.OS === 'android' ? 1 : StyleSheet.hairlineWidth,
+  },
+  row: { flexDirection: 'row', paddingVertical: 9 },
+  headerRow: { borderBottomWidth: 1, paddingBottom: 7 },
+  cell: { flex: 1, fontSize: 14.5, fontVariant: ['tabular-nums'], includeFontPadding: false },
+  cellRight: { textAlign: 'right' },
+  headerCell: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  note: { fontSize: 12, marginTop: 8, lineHeight: 17 },
   body: { fontSize: 15, lineHeight: 24 },
   groupTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 4 },
   elecList: { gap: 8, marginBottom: 4 },
-  elecCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, gap: 10 },
+  elecCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 12, gap: 10 },
   elecIconBox: { width: 34, height: 34, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

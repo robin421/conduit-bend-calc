@@ -6,6 +6,7 @@ import {
   backspaceFractionDraft,
   fractionDraftToInches,
   fractionDraftToText,
+  isAtMinMeasurementStep,
   nudgeFractionDraft,
   parseToFractionDraft,
   stepMeasurementText,
@@ -35,12 +36,24 @@ test('fractionKeypadHelpers: nudge ±1/4" 跨整数进位/借位准确', () => {
   assert.equal(fractionDraftToText(down), '5-7/8"');
 });
 
-test('stepMeasurementText: fractional / decimal / metric 三单位步进', () => {
+test('stepMeasurementText: fractional / decimal / metric 三单位步进且向下钳位不清空', () => {
   assert.equal(stepMeasurementText('6"', 'fractional', 1), '6-1/4"');
   assert.equal(stepMeasurementText('6"', 'fractional', -1), '5-3/4"');
+  assert.equal(stepMeasurementText('1/4"', 'fractional', -1), '1/4"');
   assert.equal(stepMeasurementText('150', 'metric', 1), '160');
   assert.equal(stepMeasurementText('150', 'metric', -1), '140');
+  assert.equal(stepMeasurementText('10', 'metric', -1), '10');
   assert.equal(stepMeasurementText('6', 'decimal', 1), '6.5');
+  assert.equal(stepMeasurementText('0.5', 'decimal', -1), '0.5');
+
+  assert.equal(isAtMinMeasurementStep('10', 'metric'), true);
+  assert.equal(isAtMinMeasurementStep('20', 'metric'), false);
+  assert.equal(isAtMinMeasurementStep('1/4"', 'fractional'), true);
+  assert.equal(isAtMinMeasurementStep('1/2"', 'fractional'), false);
+  assert.equal(isAtMinMeasurementStep('0.5', 'decimal'), true);
+  assert.equal(isAtMinMeasurementStep('1', 'decimal'), false);
+  assert.equal(isAtMinMeasurementStep('5', 'fractional', true), true);
+  assert.equal(isAtMinMeasurementStep('10', 'fractional', true), false);
 });
 
 test('sixteenthsTickFromInches: 精确映射到 0..15 卷尺格位', () => {

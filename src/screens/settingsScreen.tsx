@@ -18,6 +18,9 @@ import Card from '../components/card';
 import FeedbackCard from '../components/feedbackCard';
 import LanguageSwitcher from '../components/languageSwitcher';
 import RatingCard from '../components/ratingCard';
+import SectionHeader from '../components/sectionHeader';
+import SegmentedControl from '../components/segmentedControl';
+import StatusBadge from '../components/statusBadge';
 import { ChevronRightIcon } from '../components/toolIcons';
 import TradeToolsCard from '../components/tradeToolsCard';
 import { useI18n } from '../i18n';
@@ -118,61 +121,131 @@ export default function SettingsScreen() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       contentContainerStyle={[
         styles.content,
-        { maxWidth, padding: isWideWeb ? 24 : 16, gap: 14 },
+        { maxWidth, padding: isWideWeb ? 24 : 16, gap: 12 },
       ]}
     >
+      {/* Pro 状态置顶（未解锁：高辨识度金边卡；已解锁：单行精简卡；待确认/待继续任务合并于此） */}
+      {pendingPurchase || phase === 'purchasing' || (access === 'unlocked' && pendingTask) ? (
+        <Card
+          style={{
+            gap: 8,
+            borderRadius: theme.radii.card,
+            backgroundColor: theme.colors.resultBackground,
+            borderColor:
+              theme.scheme === 'dark' ? 'rgba(244, 195, 23, 0.45)' : theme.colors.accent,
+          }}
+        >
+          <View style={styles.rowBetween}>
+            <Text style={[styles.label, { color: theme.colors.resultText, flex: 1 }]}>
+              {access === 'unlocked' ? t('home.proReadyTitle') : t('home.proPendingTitle')}
+            </Text>
+            <StatusBadge label="PRO" tone="pro" />
+          </View>
+          <Text style={{ color: theme.colors.resultLabel, fontSize: 13, lineHeight: 18 }}>
+            {access === 'unlocked' ? t('home.proReadyBody') : t('home.proPendingBody')}
+          </Text>
+          <BigButton
+            title={
+              access === 'unlocked'
+                ? t('home.proContinueButton')
+                : t('home.proCheckStatusButton')
+            }
+            variant="accent"
+            style={{ minHeight: 44 }}
+            onPress={() =>
+              openPaywallFromTab(navigation, {
+                triggerSource: 'pending_resume',
+                intent: pendingTask?.intent ?? { kind: 'calibration' },
+                pendingTaskId: pendingTask?.id,
+              })
+            }
+          />
+        </Card>
+      ) : access !== 'unlocked' ? (
+        <Card
+          style={{
+            gap: 10,
+            padding: 14,
+            borderRadius: theme.radii.card,
+            backgroundColor: theme.colors.resultBackground,
+            borderColor:
+              theme.scheme === 'dark' ? 'rgba(244, 195, 23, 0.45)' : theme.colors.accent,
+          }}
+        >
+          <View style={styles.rowBetween}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={{
+                color: theme.colors.resultText,
+                fontFamily: theme.fonts.sans,
+                fontSize: 16,
+                fontWeight: '700',
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              {t('settings.sectionPro')}
+            </Text>
+            <StatusBadge label={t('settings.proTopBadge')} tone="pro" />
+          </View>
+          <Text style={{ color: theme.colors.resultLabel, fontSize: 13, lineHeight: 18 }}>
+            {t('settings.proTopPitch')}
+          </Text>
+          <BigButton
+            title={t('paywall.unlockCta')}
+            variant="accent"
+            rightIcon={<ChevronRightIcon size={16} color={theme.colors.onControlAccent} />}
+            style={{ minHeight: 44 }}
+            onPress={() =>
+              openPaywallFromTab(navigation, {
+                triggerSource: 'settings_screen',
+                intent: { kind: 'calibration' },
+              })
+            }
+          />
+        </Card>
+      ) : (
+        <Card
+          style={{
+            gap: 4,
+            paddingVertical: 11,
+            paddingHorizontal: 14,
+            borderRadius: theme.radii.card,
+          }}
+        >
+          <View style={styles.rowBetween}>
+            <Text style={[styles.label, { color: theme.colors.textPrimary, flex: 1 }]}>
+              {t('settings.proUnlockedTitle')}
+            </Text>
+            <StatusBadge label="PRO" tone="success" />
+          </View>
+          <Text
+            numberOfLines={2}
+            style={{ color: theme.colors.textSecondary, fontSize: 12.5, lineHeight: 17 }}
+          >
+            {t('settings.proUnlockedBody')}
+          </Text>
+        </Card>
+      )}
+
       {/* 偏好：单位 & 语言 */}
-      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
-        {t('settings.sectionPreferences')}
-      </Text>
-      <Card style={{ gap: 12 }}>
-        <View style={{ gap: 6 }}>
-          <Text style={[styles.label, { color: theme.colors.textPrimary }]}>
+      <SectionHeader title={t('settings.sectionPreferences')} />
+      <Card style={{ gap: 10, padding: 13, borderRadius: theme.radii.card }}>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.label, { color: theme.colors.textPrimary, flexShrink: 0 }]}>
             {t('common.units')}
           </Text>
-          <View
-            style={[
-              styles.segmentTrack,
-              {
-                backgroundColor: theme.colors.surfaceElevated,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            {UNIT_OPTIONS.map((opt) => {
-              const selected = unit === opt.key;
-              return (
-                <Pressable
-                  key={opt.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => handleUnitChange(opt.key)}
-                  style={[
-                    styles.segmentItem,
-                    selected
-                      ? {
-                          backgroundColor: theme.colors.controlAccent,
-                          borderColor: theme.colors.controlAccent,
-                        }
-                      : null,
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: selected
-                        ? theme.colors.onControlAccent
-                        : theme.colors.textPrimary,
-                      fontSize: 13,
-                      fontWeight: selected ? '700' : '600',
-                    }}
-                  >
-                    {t(opt.labelKey)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <SegmentedControl
+            inline
+            value={unit}
+            options={UNIT_OPTIONS.map((opt) => ({
+              value: opt.key,
+              label: t(opt.labelKey),
+            }))}
+            onChange={handleUnitChange}
+          />
         </View>
 
         <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
@@ -224,60 +297,40 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
 
-      {/* 待确认购买或待继续 Pro 任务提示（原生端直达工作台后由 Settings 承载） */}
-      {pendingPurchase || phase === 'purchasing' || (access === 'unlocked' && pendingTask) ? (
-        <Card style={{ gap: 8 }}>
-          <Text style={[styles.label, { color: theme.colors.textPrimary }]}>
-            {access === 'unlocked' ? t('home.proReadyTitle') : t('home.proPendingTitle')}
-          </Text>
-          <Text style={{ color: theme.colors.textSecondary, fontSize: 13, lineHeight: 19 }}>
-            {access === 'unlocked' ? t('home.proReadyBody') : t('home.proPendingBody')}
-          </Text>
-          <BigButton
-            title={
-              access === 'unlocked'
-                ? t('home.proContinueButton')
-                : t('home.proCheckStatusButton')
-            }
-            variant="secondary"
-            onPress={() =>
-              openPaywallFromTab(navigation, {
-                triggerSource: 'pending_resume',
-                intent: pendingTask?.intent ?? { kind: 'calibration' },
-                pendingTaskId: pendingTask?.id,
-              })
-            }
-          />
-        </Card>
-      ) : null}
-
       {/* 我的弯管器与校准 */}
-      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
-        {t('settings.sectionBender')}
-      </Text>
-      <Card style={{ gap: 10 }}>
+      <SectionHeader title={t('settings.sectionBender')} />
+      <Card style={{ gap: 10, borderRadius: theme.radii.card }}>
         <View style={styles.rowBetween}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>
-              {t('settings.activeBenderLabel')}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                color: theme.colors.textPrimary,
-                fontSize: 16,
-                fontWeight: '700',
-                marginTop: 2,
-              }}
-            >
-              {activeProfile.source !== 'standard'
-                ? activeProfile.name
-                : displaySpecName(spec)}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: theme.colors.textPrimary,
+                  fontSize: 16,
+                  fontWeight: '700',
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
+                {activeProfile.source !== 'standard'
+                  ? activeProfile.name
+                  : displaySpecName(spec)}
+              </Text>
+              <StatusBadge
+                label={
+                  activeProfile.source === 'calibrated'
+                    ? t('benderSheet.calibratedBadge')
+                    : t('benderSheet.factoryPresetBadge')
+                }
+                tone={activeProfile.source === 'calibrated' ? 'success' : 'neutral'}
+              />
+            </View>
             <Text
               style={{
                 color: theme.colors.textSecondary,
-                fontSize: 13,
+                fontFamily: theme.fonts.mono,
+                fontSize: 12.5,
                 marginTop: 2,
                 fontVariant: ['tabular-nums'],
               }}
@@ -295,6 +348,7 @@ export default function SettingsScreen() {
               <Text
                 style={{
                   color: theme.colors.accentText,
+                  fontFamily: theme.fonts.mono,
                   fontSize: 12,
                   fontWeight: '600',
                   marginTop: 2,
@@ -319,59 +373,28 @@ export default function SettingsScreen() {
           <BigButton
             title={t('settings.changeBender')}
             variant="secondary"
+            dense
             onPress={() => {
               trackGrowthEvent('bender_sheet_opened', { source: 'settings' });
               setSheetOpen(true);
             }}
-            style={{ flex: 1 }}
+            style={{ flex: 1, paddingHorizontal: 10, minHeight: 42 }}
           />
           <BigButton
             title={t('home.tool.guidedCalibration.name')}
-            variant="primary"
+            variant="accent"
+            dense
             onPress={() => {
               trackEvent('calibration_cta_click', { source: 'settings_screen' });
               openCalcScreen('GuidedCalibration', { entrySource: 'settings_screen' });
             }}
-            style={{ flex: 1 }}
+            style={{ flex: 1, paddingHorizontal: 10, minHeight: 42 }}
           />
         </View>
       </Card>
 
-      {/* Pro 状态 */}
-      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
-        {t('settings.sectionPro')}
-      </Text>
-      <Card style={{ gap: 8 }}>
-        <Text style={[styles.label, { color: theme.colors.textPrimary }]}>
-          {access === 'unlocked'
-            ? t('settings.proUnlockedTitle')
-            : t('settings.proLockedTitle')}
-        </Text>
-        <Text style={{ color: theme.colors.textSecondary, fontSize: 13, lineHeight: 19 }}>
-          {access === 'unlocked'
-            ? t('settings.proUnlockedBody')
-            : t('settings.proLockedBody')}
-        </Text>
-        {access !== 'unlocked' ? (
-          <View style={{ marginTop: 4 }}>
-            <BigButton
-              title={t('settings.proButton')}
-              variant="secondary"
-              onPress={() =>
-                openPaywallFromTab(navigation, {
-                  triggerSource: 'settings_screen',
-                  intent: { kind: 'calibration' },
-                })
-              }
-            />
-          </View>
-        ) : null}
-      </Card>
-
       {/* 评分 / 反馈 / 更多工具 */}
-      <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
-        {t('settings.sectionSupport')}
-      </Text>
+      <SectionHeader title={t('settings.sectionSupport')} />
       {Platform.OS !== 'web' ? <RatingCard source="settings" /> : null}
       <FeedbackCard />
       <TradeToolsCard source="settings" />
@@ -415,8 +438,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   segmentTrack: {
     flexDirection: 'row',
@@ -441,7 +464,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 8,
   },
   buttonPair: {
     flexDirection: 'row',

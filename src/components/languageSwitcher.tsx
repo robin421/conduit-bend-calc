@@ -10,11 +10,32 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LANG_LABELS, LANGS, useI18n } from '../i18n';
 import { logAmplitudeEvent } from '../lib/amplitude';
 import { useTheme } from '../theme';
+import SegmentedControl from './segmentedControl';
 
 export default function LanguageSwitcher({ tone = 'surface' }: { tone?: 'surface' | 'header' }) {
   const theme = useTheme();
   const { lang, setLang } = useI18n();
   const isHeader = tone === 'header';
+
+  if (!isHeader) {
+    return (
+      <SegmentedControl
+        inline
+        value={lang}
+        options={LANGS.map((code) => ({
+          value: code,
+          label: code.toUpperCase(),
+          accessibilityLabel: LANG_LABELS[code],
+        }))}
+        onChange={(code) => {
+          if (code !== lang) {
+            logAmplitudeEvent('language_changed', { lang: code });
+          }
+          setLang(code);
+        }}
+      />
+    );
+  }
 
   return (
     <View style={styles.row}>

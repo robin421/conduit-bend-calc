@@ -13,11 +13,16 @@ import {
 } from 'react-native';
 
 import { Circle, Line, Path, Polygon, Svg, Text as SvgText } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BenderRow from '../components/benderRow';
 import BigButton from '../components/bigButton';
 import Card from '../components/card';
+import ComparisonPairCard from '../components/comparisonPairCard';
+import FractionField from '../components/fractionField';
 import ImperialInput from '../components/imperialInput';
+import StatusBadge from '../components/statusBadge';
+import StepProgressBar from '../components/stepProgressBar';
 import WebCalcShell, { WebBreadcrumbBar } from '../components/webCalcShell';
 import { useI18n, type TranslationKey } from '../i18n';
 import { isWideDesktopViewport } from '../seo/calculatorNav';
@@ -124,8 +129,8 @@ function GuidedStepDiagram({
 }) {
   const theme = useTheme();
   const { t } = useI18n();
-  const pipe = theme.colors.textPrimary;
-  const muted = theme.colors.textSecondary;
+  const pipe = theme.colors.diagramConduitStroke;
+  const muted = theme.colors.diagramDimLine;
   const accent = theme.colors.accentText;
   const dot = theme.colors.accent;
   const endLabel = t('calibration.guided.diagramEnd');
@@ -139,8 +144,8 @@ function GuidedStepDiagram({
         styles.diagram,
         {
           borderColor: theme.colors.border,
-          borderRadius: theme.radius,
-          backgroundColor: theme.colors.background,
+          borderRadius: theme.radii.card,
+          backgroundColor: theme.colors.diagramCanvas,
         },
       ]}
     >
@@ -305,128 +310,18 @@ function DiagnosisComparisonBlock({
   }
 
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderRadius: theme.radius,
-        backgroundColor: theme.colors.background,
-        padding: 12,
-        gap: theme.spacing.sm,
-      }}
-    >
-      <View style={styles.diagnosisHeader}>
-        <Text
-          style={{
-            color: theme.colors.textPrimary,
-            fontSize: theme.fontSize.secondary,
-            fontWeight: theme.fontWeight.semibold,
-          }}
-        >
-          {t('calibration.guided.diagnosisTitle')}
-        </Text>
-        <View
-          style={{
-            backgroundColor: theme.colors.accent,
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-            borderRadius: 4,
-          }}
-        >
-          <Text
-            style={{
-              color: theme.colors.onAccent,
-              fontSize: 12,
-              lineHeight: 16,
-              fontWeight: theme.fontWeight.semibold,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {formatSignedDelta(comparison.deltaInches, unit)}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.comparePairRow}>
-        <View
-          style={[
-            styles.compareBox,
-            {
-              backgroundColor: theme.colors.card,
-              borderColor: theme.colors.border,
-              borderRadius: theme.radius,
-            },
-          ]}
-        >
-          <Text style={{ color: theme.colors.textSecondary, fontSize: 12, lineHeight: 16 }}>
-            {t('calibration.guided.standardTakeUp')}
-          </Text>
-          <Text
-            style={{
-              color: theme.colors.textSecondary,
-              fontSize: 20,
-              lineHeight: 24,
-              fontWeight: theme.fontWeight.semibold,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {formatLength(baseTakeUp, unit)}
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.compareBox,
-            {
-              backgroundColor: theme.colors.resultBackground,
-              borderColor: theme.colors.accent,
-              borderWidth: 1.5,
-              borderRadius: theme.radius,
-            },
-          ]}
-        >
-          <Text style={{ color: theme.colors.resultLabel, fontSize: 12, lineHeight: 16 }}>
-            {t('calibration.guided.measuredTakeUp')}
-          </Text>
-          <Text
-            style={{
-              color: theme.colors.accent,
-              fontSize: 20,
-              lineHeight: 24,
-              fontWeight: '700',
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {formatLength(measuredTakeUp, unit)}
-          </Text>
-        </View>
-      </View>
-
-      <View
-        style={{
-          backgroundColor: theme.colors.resultBackground,
-          borderRadius: theme.radius,
-          padding: 10,
-          gap: 4,
-        }}
-      >
-        <Text style={{ color: theme.colors.resultLabel, fontSize: 12, lineHeight: 16 }}>
-          {t('calibration.guided.markCompareLabel', {
-            target: formatTapeLength(comparison.targetStub, unit),
-          })}
-        </Text>
-        <Text
-          style={{
-            color: theme.colors.resultText,
-            fontSize: 20,
-            lineHeight: 24,
-            fontWeight: theme.fontWeight.semibold,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {`${formatLength(comparison.standardMark, unit)} → ${formatLength(comparison.personalMark, unit)}`}
-        </Text>
-      </View>
-    </View>
+    <ComparisonPairCard
+      title={t('calibration.guided.diagnosisTitle')}
+      deltaBadge={formatSignedDelta(comparison.deltaInches, unit)}
+      beforeLabel={t('calibration.guided.standardTakeUp')}
+      beforeValue={formatLength(baseTakeUp, unit)}
+      afterLabel={t('calibration.guided.measuredTakeUp')}
+      afterValue={formatLength(measuredTakeUp, unit)}
+      footerLabel={t('calibration.guided.markCompareLabel', {
+        target: formatTapeLength(comparison.targetStub, unit),
+      })}
+      footerValue={`${formatLength(comparison.standardMark, unit)} → ${formatLength(comparison.personalMark, unit)}`}
+    />
   );
 }
 
@@ -487,20 +382,7 @@ function PathCard({
         >
           {title}
         </Text>
-        {badge ? (
-          <Text
-            style={[
-              styles.badge,
-              {
-                color: theme.colors.success,
-                borderColor: theme.colors.success,
-                borderRadius: theme.radius,
-              },
-            ]}
-          >
-            {badge}
-          </Text>
-        ) : null}
+        {badge ? <StatusBadge label={badge} tone="success" /> : null}
       </View>
       <BodyText>{body}</BodyText>
       <BigButton title={buttonTitle} onPress={onPress} />
@@ -569,6 +451,7 @@ function QuickCheckWizard({
 }) {
   const theme = useTheme();
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const { unit } = useUnitSystem();
@@ -761,13 +644,14 @@ function QuickCheckWizard({
             title: t(STEP_TITLE_KEYS[step]),
           })}
         </Text>
+        <StepProgressBar current={progress.current} total={progress.total} style={{ marginVertical: 4 }} />
         <View
           style={{
-            borderWidth: StyleSheet.hairlineWidth,
+            borderWidth: 1,
             borderColor: theme.colors.border,
-            borderRadius: theme.radius,
+            borderRadius: theme.radii.card,
             backgroundColor: theme.colors.card,
-            paddingHorizontal: theme.spacing.xs,
+            paddingHorizontal: theme.spacing.sm,
           }}
         >
           <BenderRow
@@ -831,20 +715,38 @@ function QuickCheckWizard({
               datumLabel={datumLabel}
               expectedLabel={expectedLabel}
             />
-            <ImperialInput
-              label={t('calibration.guided.stubInputLabel')}
-              value={measuredText}
-              onChangeText={setMeasuredText}
-              onParsedChange={setMeasuredInches}
-              unit={unit}
-              placeholder={
-                unit === 'fractional'
-                  ? String(Math.floor(expectedStub))
-                  : t('calibration.full.placeholderExample', {
-                      value: exampleLabel,
-                    })
-              }
-            />
+            {Platform.OS === 'web' ? (
+              <ImperialInput
+                label={t('calibration.guided.stubInputLabel')}
+                value={measuredText}
+                onChangeText={setMeasuredText}
+                onParsedChange={setMeasuredInches}
+                unit={unit}
+                placeholder={
+                  unit === 'fractional'
+                    ? String(Math.floor(expectedStub))
+                    : t('calibration.full.placeholderExample', {
+                        value: exampleLabel,
+                      })
+                }
+              />
+            ) : (
+              <FractionField
+                label={t('calibration.guided.stubInputLabel')}
+                value={measuredText}
+                onChangeText={setMeasuredText}
+                onParsedChange={setMeasuredInches}
+                unit={unit}
+                toolName="calibration"
+                placeholder={
+                  unit === 'fractional'
+                    ? String(Math.floor(expectedStub))
+                    : t('calibration.full.placeholderExample', {
+                        value: exampleLabel,
+                      })
+                }
+              />
+            )}
             <Text
               style={{
                 color: theme.colors.textSecondary,
@@ -884,27 +786,25 @@ function QuickCheckWizard({
                     style={({ pressed }) => [
                       styles.presetChip,
                       {
-                        borderRadius: theme.radius,
+                        borderRadius: theme.radii.chip,
                         borderColor: selected
-                          ? theme.colors.accentText
-                          : theme.colors.border,
+                          ? theme.colors.controlAccent
+                          : theme.colors.chipBorder,
                         backgroundColor: selected
-                          ? theme.colors.selection
+                          ? theme.colors.controlAccent
                           : pressed && Platform.OS !== 'android'
                             ? theme.colors.pressFeedback
-                            : theme.colors.background,
+                            : theme.colors.chipBackground,
                       },
                     ]}
                   >
                     <Text
                       style={{
                         color: selected
-                          ? theme.colors.accentText
+                          ? theme.colors.onControlAccent
                           : theme.colors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: selected
-                          ? theme.fontWeight.semibold
-                          : theme.fontWeight.medium,
+                        fontSize: 13.5,
+                        fontWeight: selected ? '700' : '600',
                         fontVariant: ['tabular-nums'],
                       }}
                     >
@@ -1022,9 +922,11 @@ function QuickCheckWizard({
           styles.footer,
           {
             borderTopColor: theme.colors.border,
-            padding: theme.spacing.md,
+            paddingHorizontal: theme.spacing.md,
+            paddingTop: 12,
+            paddingBottom: Platform.OS === 'web' ? 14 : Math.max(insets.bottom, 14),
             gap: theme.spacing.sm,
-            backgroundColor: theme.colors.background,
+            backgroundColor: theme.colors.card,
           },
         ]}
       >
@@ -1038,6 +940,7 @@ function QuickCheckWizard({
             />
             <BigButton
               title={t('calibration.guided.next')}
+              variant="accent"
               onPress={goNext}
               disabled={!canAdvance}
               style={styles.footerButton}
@@ -1108,7 +1011,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   diagram: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 8,
   },
@@ -1183,7 +1086,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
   footerRow: {
     flexDirection: 'row',

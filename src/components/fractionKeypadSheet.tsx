@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -13,6 +15,7 @@ import { useI18n } from '../i18n';
 import { normalizeToolName } from '../lib/analytics';
 import { trackGrowthEvent } from '../lib/growth';
 import { useReviewModalGuard } from '../lib/inAppReview';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import type { UnitSystem } from '../lib/units';
 import { useTheme } from '../theme';
 import {
@@ -66,7 +69,66 @@ export default function FractionKeypadSheet({
 }: FractionKeypadSheetProps) {
   const theme = useTheme();
   const { t } = useI18n();
+  const reduceMotion = useReduceMotion();
   useReviewModalGuard(visible);
+  const [mounted, setMounted] = useState(visible);
+  const backdropOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const sheetTranslateY = useRef(new Animated.Value(visible ? 0 : 340)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      if (reduceMotion) {
+        backdropOpacity.setValue(1);
+        sheetTranslateY.setValue(0);
+        return;
+      }
+      backdropOpacity.setValue(0);
+      sheetTranslateY.setValue(340);
+      const anim = Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 150,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(sheetTranslateY, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]);
+      anim.start();
+      return () => anim.stop();
+    }
+
+    if (!mounted) return;
+    if (reduceMotion) {
+      backdropOpacity.setValue(0);
+      sheetTranslateY.setValue(340);
+      setMounted(false);
+      return;
+    }
+    const anim = Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 140,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sheetTranslateY, {
+        toValue: 340,
+        duration: 150,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start(({ finished }) => {
+      if (finished) setMounted(false);
+    });
+    return () => anim.stop();
+  }, [backdropOpacity, mounted, reduceMotion, sheetTranslateY, visible]);
 
   const isFractional = !angleMode && unit === 'fractional';
   const allowDecimal = angleMode || unit === 'decimal';
@@ -202,31 +264,41 @@ export default function FractionKeypadSheet({
   const c = theme.colors;
   const chips = showOddSixteenths ? ODD_SIXTEENTHS_CHIPS : EIGHTHS_CHIPS;
 
+  if (!mounted) return null;
+
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
-      animationType="slide"
+      animationType="none"
       onRequestClose={handleFinishClose}
       statusBarTranslucent
     >
       <View style={styles.root}>
         {/* 上半区域透明遮罩：保证用户能实时看见上方读数卡与双视图 CAD 图解 */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.topBackdrop, { opacity: backdropOpacity }]}
+        />
         <Pressable style={styles.topTapDismiss} onPress={handleFinishClose} />
 
-        <View
+        <Animated.View
           style={[
             styles.sheet,
             {
               backgroundColor: c.card,
               borderTopColor: c.border,
+              transform: [{ translateY: sheetTranslateY }],
             },
           ]}
         >
           {/* 活跃字段回显头 + 清空 + Done */}
           <View style={styles.headerRow}>
             <View style={styles.valueWrap}>
-              <Text numberOfLines={1} style={[styles.fieldLabel, { color: c.textSecondary }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.fieldLabel, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}
+              >
                 {label.toUpperCase()}
               </Text>
               <View style={styles.cursorRow}>
@@ -234,7 +306,7 @@ export default function FractionKeypadSheet({
                   numberOfLines={1}
                   style={[
                     styles.bigValue,
-                    { color: displayText ? c.textPrimary : c.textSecondary },
+                    { color: displayText ? c.textPrimary : c.textSecondary, fontFamily: theme.fonts.mono },
                   ]}
                 >
                   {displayText || t('keypad.placeholder')}
@@ -450,7 +522,7 @@ export default function FractionKeypadSheet({
                     },
                   ]}
                 >
-                  <Text style={[styles.keyText, { color: c.textPrimary }]}>.</Text>
+                  <Text style={[styles.keyText, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}>.</Text>
                 </Pressable>
               ) : (
                 <View style={styles.nudgePair}>
@@ -465,7 +537,7 @@ export default function FractionKeypadSheet({
                       },
                     ]}
                   >
-                    <Text style={[styles.nudgeText, { color: c.textPrimary }]}>−10</Text>
+                    <Text style={[styles.nudgeText, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}>−10</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -478,7 +550,7 @@ export default function FractionKeypadSheet({
                       },
                     ]}
                   >
-                    <Text style={[styles.nudgeText, { color: c.textPrimary }]}>+10</Text>
+                    <Text style={[styles.nudgeText, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}>+10</Text>
                   </Pressable>
                 </View>
               )}
@@ -494,7 +566,7 @@ export default function FractionKeypadSheet({
                   },
                 ]}
               >
-                <Text style={[styles.keyText, { color: c.textPrimary }]}>0</Text>
+                <Text style={[styles.keyText, { color: c.textPrimary, fontFamily: theme.fonts.mono }]}>0</Text>
               </Pressable>
 
               <Pressable
@@ -513,7 +585,7 @@ export default function FractionKeypadSheet({
               </Pressable>
             </View>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -524,9 +596,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  topBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(8, 15, 26, 0.22)',
+  },
   topTapDismiss: {
     flex: 1,
-    backgroundColor: 'rgba(8, 15, 26, 0.22)',
   },
   sheet: {
     borderTopWidth: 1.5,
