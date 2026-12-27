@@ -1,0 +1,5 @@
+Novedades en v2.1.4:
+• Se corrigió la coma decimal (,), el redondeo métrico y el salto del teclado de fracciones 1/16" al escribir
+• Contracción métrica más clara en Offset: marca 0 mm, etiquetas sin superposición y SHRINK/100MM en Referencia
+• Se corrigió el regreso tras calibrar la dobladora después de comprar Pro y el parpadeo de pantalla
+• Tipografía y transiciones mejoradas, página Pro más limpia y WattFlow Tools

@@ -1,0 +1,5 @@
+Novidades na v2.1.4:
+• Corrigida vírgula decimal (,), arredondamento métrico e salto do teclado de frações 1/16" ao digitar
+• Encolhimento métrico mais claro no Offset: escala 0 mm, rótulos sem sobreposição e SHRINK/100MM na Referência
+• Corrigido retorno após calibrar dobrador depois de comprar o Pro e tremulação de tela
+• Tipografia e transições refinadas, página Pro mais limpa e WattFlow Tools

@@ -1,0 +1,5 @@
+Neu in v2.1.4:
+• Dezimalkomma (,), metrische Tastatur-Rundung und 1/16"-Bruch-Tastatur beim Tippen behoben
+• Klarere metrische Verkürzung (Shrink) bei Offset: 0 mm-Skala, freie Beschriftungen & SHRINK/100MM in der Referenz
+• Rückkehr nach Bieger-Kalibrierung nach Pro-Kauf und Bildschirmflackern behoben
+• Verbesserte Typografie, flüssigere Übergänge, klarere Pro-Seite und WattFlow Tools

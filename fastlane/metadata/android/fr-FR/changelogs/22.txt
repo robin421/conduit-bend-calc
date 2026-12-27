@@ -1,0 +1,5 @@
+Nouveautés de la v2.1.4 :
+• Correction de la virgule décimale (,), de l'arrondi métrique et du clavier de fractions 1/16"
+• Rétrécissement (shrink) métrique plus clair en Offset : repère 0 mm, libellés dégagés et SHRINK/100MM dans Référence
+• Retour corrigé après calibration de cintreuse post-achat Pro et fin du scintillement
+• Typographie, transitions, page Pro et WattFlow Tools améliorés

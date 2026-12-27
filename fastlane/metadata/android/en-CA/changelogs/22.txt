@@ -1,0 +1,5 @@
+What's new in v2.1.4:
+• Fixed Spanish decimal comma (,) input, metric keypad rounding, and 1/16" fraction keypad snap-back while typing
+• Clearer metric offset shrink: 0 mm pipe strip, non-overlapping diagram labels, and SHRINK/100MM in Reference
+• Fixed post-purchase bender calibration return flow, Pro price retry, and screen flicker
+• Refined typography, smoother transitions, cleaner Pro page, and updated WattFlow Tools
