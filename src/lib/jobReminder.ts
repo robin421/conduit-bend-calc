@@ -48,6 +48,11 @@ function notifyStatus(next: JobReminderStatus): void {
   }
 }
 
+/** 最近一次读到的状态，供首帧直接显示。 */
+export function getCachedJobReminderStatus(): JobReminderStatus {
+  return cachedStatus;
+}
+
 export function subscribeJobReminderStatus(
   listener: (status: JobReminderStatus) => void,
 ): () => void {

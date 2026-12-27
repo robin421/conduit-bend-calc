@@ -22,6 +22,7 @@ import { ChevronRightIcon } from '../components/toolIcons';
 import TradeToolsCard from '../components/tradeToolsCard';
 import { useI18n } from '../i18n';
 import { trackEvent } from '../lib/analytics';
+import { benderListPaywallParams, consumeBenderListReopen } from '../lib/benderListEntry';
 import { useBenderProfiles } from '../lib/benderProfileStore';
 import { useBenderSpec } from '../lib/benderSpecStore';
 import { useBendTabOrder } from '../lib/bendTabOrderStore';
@@ -33,6 +34,7 @@ import type { PendingProTask } from '../lib/pendingProTaskStore';
 import { useProAccess } from '../lib/proStore';
 import { formatLength, type UnitSystem } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
+import { openPaywallFromTab } from '../navigation/openPaywall';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { useTheme } from '../theme';
@@ -77,6 +79,13 @@ export default function SettingsScreen() {
     }, [access, phase]),
   );
 
+  // 从列表去了付费页又没买就返回：重新打开列表。
+  useFocusEffect(
+    useCallback(() => {
+      if (consumeBenderListReopen('settings')) setSheetOpen(true);
+    }, []),
+  );
+
   const tabOrderPreview = tabOrderState.order
     .slice(0, 3)
     .map((route) => t(BEND_TAB_META[route].labelKey))
@@ -94,7 +103,7 @@ export default function SettingsScreen() {
   };
 
   const openCalcScreen = (
-    screen: 'GuidedCalibration' | 'Bender' | 'Paywall',
+    screen: 'GuidedCalibration' | 'Bender',
     params?: Record<string, unknown>,
   ) => {
     navigation.navigate('CalcHome', { screen, params } as never);
@@ -232,7 +241,7 @@ export default function SettingsScreen() {
             }
             variant="secondary"
             onPress={() =>
-              openCalcScreen('Paywall', {
+              openPaywallFromTab(navigation, {
                 triggerSource: 'pending_resume',
                 intent: pendingTask?.intent ?? { kind: 'calibration' },
                 pendingTaskId: pendingTask?.id,
@@ -349,7 +358,7 @@ export default function SettingsScreen() {
               title={t('settings.proButton')}
               variant="secondary"
               onPress={() =>
-                openCalcScreen('Paywall', {
+                openPaywallFromTab(navigation, {
                   triggerSource: 'settings_screen',
                   intent: { kind: 'calibration' },
                 })
@@ -376,6 +385,9 @@ export default function SettingsScreen() {
         }
         onOpenCustom={() =>
           openCalcScreen('Bender', { createCustom: true })
+        }
+        onUnlockCustom={(entryPoint) =>
+          openPaywallFromTab(navigation, benderListPaywallParams(entryPoint, 'settings'))
         }
       />
 

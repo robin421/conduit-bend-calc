@@ -1,6 +1,13 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { CalcStackParamList } from './calcStack';
 import type { RootTabParamList } from './rootTabs';
+
+/** 仅手机端注册：付费页盖住整个标签页，从付费页能走到的校准、添加弯管器也要在同一层，返回才会回到付费页。 */
+export type NativeTopLevelParamList = Pick<
+  CalcStackParamList,
+  'Paywall' | 'GuidedCalibration' | 'Calibration' | 'Bender'
+>;
 
 /**
  * 根导航参数表（单独成文件，供 native / web 两份 rootStack 与 rootLinking 共用，
@@ -19,4 +26,4 @@ export type RootStackParamList = {
   SeoWireSize: undefined;
   SeoVoltageDrop: undefined;
   Feedback: undefined;
-};
+} & NativeTopLevelParamList;

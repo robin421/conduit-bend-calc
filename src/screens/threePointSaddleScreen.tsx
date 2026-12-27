@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -40,6 +40,7 @@ import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
 import { applyCalibrationOffset } from '../lib/profile';
 import { useProAccess } from '../lib/proStore';
 import {
+  reusableObstacleHeight,
   setSharedObstacleHeight,
   useSharedObstacleHeight,
   useWorkbenchMemory,
@@ -49,6 +50,7 @@ import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  parseFieldValue,
   type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
@@ -79,11 +81,13 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
     SADDLE3_LENGTH_KEYS,
   );
   const { heightText, angle } = memory;
-  const [heightInches, setHeightInches] = useState<number | null>(null);
+  // 渲染时直接解析：换弯形、换单位的那一帧就是最终数值，不会先显示旧值再跳一下。
+  const heightInches = useMemo(() => parseFieldValue(heightText, unit), [heightText, unit]);
   const sharedObstacleHeight = useSharedObstacleHeight();
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
+  const reusableHeight = reusableObstacleHeight(sharedObstacleHeight, heightInches, userTouched);
 
   const { spec, setSpec } = useBenderSpec();
   const { specs: customSpecs, ready: customSpecsReady } = useCustomSpecs();
@@ -120,7 +124,8 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
-  useEffect(() => {
+  // 画出来之前就填好历史数值，否则会先闪一帧本页原来的输入。
+  useLayoutEffect(() => {
     if (!focused || !backfill || !customSpecsReady || appliedBackfill.current === backfill) {
       return;
     }
@@ -316,19 +321,17 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
           noteReviewInteraction();
           setHeightText(text);
         }}
-        onParsedChange={setHeightInches}
         unit={unit}
         placeholder={unit === 'metric' ? t('placeholder.mm100') : t('placeholder.inch4')}
       />
 
       <View style={styles.presetRow}>
-        {sharedObstacleHeight !== null &&
-        (heightInches === null || Math.abs(sharedObstacleHeight - heightInches) > 1e-3) ? (
+        {reusableHeight !== null ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               noteReviewInteraction();
-              setHeightText(formatInputValueForUnit(sharedObstacleHeight, unit));
+              setHeightText(formatInputValueForUnit(reusableHeight, unit));
             }}
             style={[
               styles.chip,
@@ -336,7 +339,7 @@ export default function ThreePointSaddleScreen({ route, navigation }: Props) {
             ]}
           >
             <Text style={[styles.chipText, { color: c.accentText, fontWeight: '700' }]}>
-              {t('workbench.useLastHeight', { value: formatLength(sharedObstacleHeight, unit) })}
+              {t('workbench.useLastHeight', { value: formatLength(reusableHeight, unit) })}
             </Text>
           </Pressable>
         ) : null}

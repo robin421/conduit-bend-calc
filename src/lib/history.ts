@@ -23,6 +23,18 @@ export type {
 
 const store = createHistoryStore(AsyncStorage);
 const listeners = new Set<(entries: HistoryEntry[]) => void>();
+/** 最近一次读到或写入后的完整列表；还没读过存储时为 null。 */
+let cachedEntries: HistoryEntry[] | null = null;
+
+function publish(entries: HistoryEntry[]): void {
+  cachedEntries = entries;
+  for (const listener of listeners) listener(entries);
+}
+
+/** 同步读取缓存，供历史页首帧直接画列表；null 表示还不知道有没有记录。 */
+export function getCachedHistory(): HistoryEntry[] | null {
+  return cachedEntries;
+}
 
 /** 首页在导航切换完成前也能接收刚落盘的计算结果。 */
 export function subscribeHistory(listener: (entries: HistoryEntry[]) => void): () => void {
@@ -31,8 +43,10 @@ export function subscribeHistory(listener: (entries: HistoryEntry[]) => void): (
 }
 
 /** 读取历史记录（最新在前）。 */
-export function loadHistory(): Promise<HistoryEntry[]> {
-  return store.load();
+export async function loadHistory(): Promise<HistoryEntry[]> {
+  const entries = await store.load();
+  cachedEntries = entries;
+  return entries;
 }
 
 export const HISTORY_AUTO_SAVE_DEBOUNCE_MS = 1500;
@@ -44,7 +58,7 @@ export async function saveHistory(
 ): Promise<HistoryEntry[]> {
   const result = await store.addWithMeta(entry);
   const entries = result.entries;
-  for (const listener of listeners) listener(entries);
+  publish(entries);
   if (saveTrigger === 'manual' || result.added) {
     try {
       (require('./growth') as typeof import('./growth')).trackGrowthEvent('history_saved', {
@@ -61,7 +75,7 @@ export async function saveHistory(
 /** 清空全部历史记录。 */
 export async function clearHistory(): Promise<void> {
   await store.clear();
-  for (const listener of listeners) listener([]);
+  publish([]);
 }
 
 /** 将时间戳格式化为 `MM-DD HH:mm`。 */

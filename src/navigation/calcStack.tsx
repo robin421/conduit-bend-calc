@@ -1,18 +1,10 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useEffect, useState } from 'react';
-import { Platform, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { Platform, useWindowDimensions } from 'react-native';
 
 import AppBrandBar from '../components/appBrandBar';
 import { useI18n } from '../i18n';
-import {
-  DEFAULT_BEND_ROUTE,
-  getCachedLastBendRoute,
-  isBendWorkbenchRoute,
-  loadLastBendRoute,
-  saveLastBendRoute,
-  type BendWorkbenchRoute,
-} from '../lib/lastBendStore';
-import { consumePendingDeepLinkRoute } from '../lib/jobReminder';
+import { takeStartupCalcRoute } from '../lib/startupPreload';
 import { isMobileNavViewport } from '../seo/calculatorNav';
 import { PRODUCT_NAME } from '../seo/brand';
 import type { HistoryParams } from '../lib/historyStore';
@@ -32,8 +24,11 @@ import StubScreen from '../screens/stubScreen';
 import ThreePointSaddleScreen from '../screens/threePointSaddleScreen';
 import VoltageDropScreen from '../screens/voltageDropScreen';
 import WireSizeScreen from '../screens/wireSizeScreen';
+import WorkbenchScreen from '../screens/workbenchScreen';
 import { useTheme } from '../theme';
-import type { ProIntent } from '../lib/proFlow';
+import type { BenderListSurface } from '../lib/benderListEntry';
+import type { ProEntryPoint, ProIntent } from '../lib/proFlow';
+import { withInPlaceBendSwap } from './bendRouteSwap';
 
 export type CalcStackParamList = {
   CalcHome: undefined;
@@ -49,11 +44,33 @@ export type CalcStackParamList = {
   GuidedCalibration: { entrySource?: string } | undefined;
   Calibration: { entrySource?: string } | undefined;
   Bender: { conduitTypeFilter?: ConduitType; createCustom?: boolean } | undefined;
-  Paywall: { triggerSource?: string; intent?: ProIntent; pendingTaskId?: string } | undefined;
+  Paywall: {
+    triggerSource?: string;
+    intent?: ProIntent;
+    pendingTaskId?: string;
+    /** 只供埋点区分真实入口；不传时按 triggerSource 推断。 */
+    entryPoint?: ProEntryPoint;
+    /** 从弯管器列表进来时，未购买就返回要重新打开列表。 */
+    returnToBenderList?: BenderListSurface;
+  } | undefined;
   Placeholder: { title: string };
 };
 
 const Stack = createNativeStackNavigator<CalcStackParamList>();
+
+/** 计算栈与手机端最外层的付费、校准页共用同一套标题栏样式。 */
+export function stackHeaderOptions(theme: ReturnType<typeof useTheme>) {
+  return {
+    headerStyle: { backgroundColor: theme.colors.primary },
+    headerTintColor: theme.colors.onPrimary,
+    headerTitleAlign: 'left',
+    headerTitleStyle: {
+      fontSize: 18,
+      fontWeight: '600',
+    },
+    contentStyle: { backgroundColor: theme.colors.background },
+  } as const;
+}
 
 export default function CalcStack() {
   const theme = useTheme();
@@ -61,57 +78,21 @@ export default function CalcStack() {
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
   const hideWebDesktopHeader = isWeb && !isMobileNavViewport(width);
-  const [initialRoute, setInitialRoute] = useState<keyof CalcStackParamList | null>(() =>
-    isWeb ? 'CalcHome' : null,
-  );
-
-  useEffect(() => {
-    if (isWeb) return;
-    let active = true;
-    void Promise.all([
-      consumePendingDeepLinkRoute().catch(() => null),
-      loadLastBendRoute().catch(() => getCachedLastBendRoute() ?? DEFAULT_BEND_ROUTE),
-    ])
-      .then(([deepLinkRoute, lastRoute]: [keyof CalcStackParamList | null, BendWorkbenchRoute]) => {
-        if (!active) return;
-        if (deepLinkRoute) {
-          if (isBendWorkbenchRoute(deepLinkRoute)) {
-            saveLastBendRoute(deepLinkRoute);
-          }
-          setInitialRoute(deepLinkRoute);
-          return;
-        }
-        setInitialRoute(lastRoute);
-      })
-      .catch(() => {
-        if (active) setInitialRoute(getCachedLastBendRoute() ?? DEFAULT_BEND_ROUTE);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isWeb]);
-
-  if (!initialRoute) {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />;
-  }
+  // Native 直达上次的弯形（或小组件 / 提醒指定的页面）；启动预加载已读好，首帧就挂对页面。
+  const [initialRoute] = useState<keyof CalcStackParamList>(takeStartupCalcRoute);
 
   // Native 端 6 个核心弯管屏使用统一的 BendWorkbenchHeader（48pt 品牌+弯管器胶囊 + 36pt 弯形快切条）
   const workbenchOptions = isWeb ? {} : { headerShown: false, animation: 'none' as const };
 
   return (
     <Stack.Navigator
+      // 切换弯形时沿用同一块原生屏幕，避免 replace 重建造成整屏闪黑；网页保持原来的地址与后退规则。
+      UNSTABLE_router={isWeb ? undefined : withInPlaceBendSwap}
       initialRouteName={initialRoute}
       screenOptions={{
         headerShown: !hideWebDesktopHeader,
         animation: isWeb ? 'none' : undefined,
-        headerStyle: { backgroundColor: theme.colors.primary },
-        headerTintColor: theme.colors.onPrimary,
-        headerTitleAlign: 'left',
-        headerTitleStyle: {
-          fontSize: 18,
-          fontWeight: '600',
-        },
-        contentStyle: { backgroundColor: theme.colors.background },
+        ...stackHeaderOptions(theme),
       }}
     >
       <Stack.Screen
@@ -125,32 +106,32 @@ export default function CalcStack() {
       />
       <Stack.Screen
         name="Offset"
-        component={OffsetScreen}
+        component={isWeb ? OffsetScreen : WorkbenchScreen}
         options={{ title: t('home.tool.offset.name'), ...workbenchOptions }}
       />
       <Stack.Screen
         name="Stub"
-        component={StubScreen}
+        component={isWeb ? StubScreen : WorkbenchScreen}
         options={{ title: t('home.tool.stub.name'), ...workbenchOptions }}
       />
       <Stack.Screen
         name="ThreePointSaddle"
-        component={ThreePointSaddleScreen}
+        component={isWeb ? ThreePointSaddleScreen : WorkbenchScreen}
         options={{ title: t('home.tool.saddle3.name'), ...workbenchOptions }}
       />
       <Stack.Screen
         name="FourPointSaddle"
-        component={FourPointSaddleScreen}
+        component={isWeb ? FourPointSaddleScreen : WorkbenchScreen}
         options={{ title: t('home.tool.saddle4.name'), ...workbenchOptions }}
       />
       <Stack.Screen
         name="RollingOffset"
-        component={RollingOffsetScreen}
+        component={isWeb ? RollingOffsetScreen : WorkbenchScreen}
         options={{ title: t('home.tool.rollingOffset.name'), ...workbenchOptions }}
       />
       <Stack.Screen
         name="Kicked90"
-        component={Kicked90Screen}
+        component={isWeb ? Kicked90Screen : WorkbenchScreen}
         options={{ title: t('home.tool.kicked90.name'), ...workbenchOptions }}
       />
       <Stack.Screen name="ConduitFill" component={ConduitFillScreen} options={{ title: t('home.tool.conduitFill.name') }} />
@@ -175,11 +156,14 @@ export default function CalcStack() {
         component={BenderScreen}
         options={{ title: t('nav.benderSetup') }}
       />
-      <Stack.Screen
-        name="Paywall"
-        component={PaywallScreen}
-        options={{ title: PRODUCT_NAME, presentation: 'modal' }}
-      />
+      {/* 手机端的付费页在最外层（见 rootStack.tsx），直接盖住底栏；这里只给网页用。 */}
+      {isWeb ? (
+        <Stack.Screen
+          name="Paywall"
+          component={PaywallScreen}
+          options={{ title: PRODUCT_NAME, presentation: 'modal' }}
+        />
+      ) : null}
       <Stack.Screen
         name="Placeholder"
         component={CalculatorPlaceholderScreen}

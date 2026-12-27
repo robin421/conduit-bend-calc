@@ -4,6 +4,8 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 import { getLang, translate } from '../i18n';
 import type { CalcStackParamList } from '../navigation/calcStack';
+import { isAboveTabs, popFinishedCalibration, routeNameUnderneath, TABS_ROUTE } from '../navigation/paywallHost';
+import type { RootStackParamList } from '../navigation/rootStackTypes';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { showAppToast } from './appToast';
 import {
@@ -25,6 +27,7 @@ import { clearPendingProTask } from './pendingProIntent';
 import { getCurrentProAccess } from './proStore';
 import type { ProIntent } from './proFlow';
 import { trackGrowthEvent } from './growth';
+import type { GrowthEventParams } from './growthEvents';
 import { exportHistoryWhenActive } from './historyExport';
 
 export function exportRecentHistory(isActive = () => true): Promise<boolean> {
@@ -35,17 +38,22 @@ export function exportRecentHistory(isActive = () => true): Promise<boolean> {
   });
 }
 
-/** 仅由用户明确点击成功页或首页继续按钮调用，不在购买回调中自动执行。 */
+/** 由用户点击继续按钮调用；唯一的例外是为添加弯管器而购买，买成后付费页会直接调用。 */
 export async function continueProTask(
   navigation: NativeStackNavigationProp<CalcStackParamList>, intent: ProIntent, taskId?: string,
+  context: GrowthEventParams = {},
 ): Promise<void> {
   if (getCurrentProAccess() !== 'unlocked') throw new Error('Your Pro purchase is not complete yet.');
-  trackGrowthEvent('pro_next_step_started', { action: intent.kind });
+  trackGrowthEvent('pro_next_step_started', { ...context, action: intent.kind });
   if (intent.kind === 'export' && !await exportRecentHistory(() => navigation.isFocused())) return;
   if (taskId) await clearPendingProTask(taskId);
   if (!navigation.isFocused()) return;
   const state = navigation.getState();
-  const previous = state.routes[state.index - 1]?.name;
+  const previous = routeNameUnderneath(state);
+  // 手机端付费页盖在标签页外面，要去标签页里的某一页得先回到标签页；网页端为 null。
+  const tabs = isAboveTabs(state)
+    ? (navigation as unknown as NativeStackNavigationProp<RootStackParamList>)
+    : null;
   switch (intent.kind) {
     case 'calibration': {
       const applied = await applyPendingCalibrationDraft({
@@ -78,6 +86,8 @@ export async function continueProTask(
       });
       if (!navigation.isFocused()) return;
       if (applied) {
+        const popWizard = popFinishedCalibration(state);
+        if (popWizard) navigation.dispatch(popWizard);
         const popCount = computePostCalibrationPopCount(
           state.routes.map((route) => route.name),
           state.index,
@@ -94,6 +104,7 @@ export async function continueProTask(
     }
     case 'feasibility':
       if (previous === intent.screen) navigation.goBack();
+      else if (tabs) tabs.popTo(TABS_ROUTE, { screen: 'CalcHome', params: { screen: intent.screen } });
       else navigation.replace(intent.screen);
       break;
     case 'bender':
@@ -102,6 +113,10 @@ export async function continueProTask(
       break;
     case 'history':
     case 'export':
+      if (tabs) {
+        tabs.popTo(TABS_ROUTE, { screen: 'History' });
+        break;
+      }
       if (navigation.canGoBack()) navigation.goBack();
       navigation.getParent<BottomTabNavigationProp<RootTabParamList>>()?.navigate('History');
       break;

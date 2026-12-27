@@ -1,3 +1,4 @@
+import type { ProAccess } from './iap.ts';
 import type { ConduitType } from './profile.ts';
 
 export type BendScreen = 'Offset' | 'Stub' | 'ThreePointSaddle' | 'FourPointSaddle' | 'RollingOffset' | 'Kicked90';
@@ -8,6 +9,20 @@ export type ProIntent =
   | { kind: 'export' }
   | { kind: 'bender'; conduitTypeFilter?: ConduitType };
 export type ProScene = 'calibration' | 'feasibility' | 'history';
+/**
+ * 付费页的真实入口（埋点 `entry_point`）。`trigger_source` 的旧值不能改，
+ * 设置页等来源会被它归成 `direct`，所以另用这个字段区分。
+ */
+export type ProEntryPoint =
+  | 'settings'
+  | 'bender_list'
+  | 'bender_search_empty'
+  | 'history'
+  | 'bend_alternatives'
+  | 'calibration_save'
+  | 'bender_setup'
+  | 'pending_resume'
+  | 'other';
 export type PurchasePhase = 'idle' | 'loading' | 'purchasing' | 'pending' | 'restoring' | 'cancelled' | 'error' | 'purchased' | 'restored';
 
 export const PRO_SCENES: readonly { key: ProScene; label: string; title: string; description: string }[] = [
@@ -43,6 +58,28 @@ export function normalizeProSource(source: string): string {
   return 'direct';
 }
 
+const PRO_ENTRY_POINTS: ReadonlySet<string> = new Set<ProEntryPoint>([
+  'settings', 'bender_list', 'bender_search_empty', 'history', 'bend_alternatives',
+  'calibration_save', 'bender_setup', 'pending_resume', 'other',
+]);
+
+/**
+ * 显式传入的入口优先，否则按原始 triggerSource 推断。
+ * 校准保存必须显式传入：从设置页进校准再保存时，triggerSource 也是 `settings_screen`。
+ */
+export function resolveProEntryPoint(
+  entryPoint: string | undefined,
+  triggerSource: string | undefined,
+): ProEntryPoint {
+  if (entryPoint && PRO_ENTRY_POINTS.has(entryPoint)) return entryPoint as ProEntryPoint;
+  if (triggerSource === 'settings_screen') return 'settings';
+  if (triggerSource === 'bender_picker') return 'bender_setup';
+  if (triggerSource === 'pending_resume') return 'pending_resume';
+  if (triggerSource === 'history_export' || triggerSource === 'history_limit') return 'history';
+  if (triggerSource && proIntentForSource(triggerSource).kind === 'feasibility') return 'bend_alternatives';
+  return 'other';
+}
+
 /** 兼容已发布入口的 triggerSource，新入口优先传入显式 intent。 */
 export function proIntentForSource(source: string): ProIntent {
   if (source === 'history_export') return { kind: 'export' };
@@ -59,6 +96,36 @@ export function sceneForIntent(intent: ProIntent): ProScene {
   if (intent.kind === 'feasibility') return 'feasibility';
   if (intent.kind === 'history' || intent.kind === 'export') return 'history';
   return 'calibration';
+}
+
+/** 付费页标题讲什么：添加自己的弯管器时先讲这件事，不被校准草稿的标题盖掉。 */
+export function paywallHeadline(params: {
+  intent: ProIntent;
+  scene: ProScene;
+  hasCalibrationDraft: boolean;
+  hiddenHistoryCount: number;
+}): 'own_bender' | 'calibration_draft' | 'hidden_history' | 'scene' {
+  if (params.scene === 'calibration') {
+    if (params.intent.kind === 'bender') return 'own_bender';
+    if (params.hasCalibrationDraft) return 'calibration_draft';
+  }
+  if (params.scene === 'history' && params.hiddenHistoryCount > 0) return 'hidden_history';
+  return 'scene';
+}
+
+/** 为添加弯管器而买的，买成后直接进入添加页；恢复购买和其他任务仍由用户点继续。 */
+export function shouldOpenBenderFormAfterPurchase(params: {
+  intent: ProIntent;
+  previousPhase: PurchasePhase;
+  phase: PurchasePhase;
+  access: ProAccess;
+}): boolean {
+  return (
+    params.intent.kind === 'bender' &&
+    params.phase === 'purchased' &&
+    params.previousPhase !== 'purchased' &&
+    params.access === 'unlocked'
+  );
 }
 
 export function proContinueLabel(intent: ProIntent): string {

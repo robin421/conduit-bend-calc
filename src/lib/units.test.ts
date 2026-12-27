@@ -10,6 +10,7 @@ import {
   formatTotalInchesHint,
   inchesToMm,
   mmToInches,
+  parseFieldValue,
   parseLength,
   parseMetric,
   sanitizeInputForUnit,
@@ -128,4 +129,15 @@ test('formatTotalInchesHint: 仅英制分数 >= 12" 显示纯英寸对照，避�
   assert.equal(formatTotalInchesHint(12, 'decimal'), null);
   assert.equal(formatTotalInchesHint(12, 'metric'), null);
   assert.equal(formatTotalInchesHint(Number.NaN, 'fractional'), null);
+});
+
+test('parseFieldValue: 首帧初值与输入框使用同一套解析', () => {
+  assert.equal(parseFieldValue(' 6" ', 'fractional'), 6);
+  assert.equal(parseFieldValue('254', 'metric'), 10);
+  assert.equal(parseFieldValue('', 'fractional'), null);
+  assert.equal(parseFieldValue('0', 'fractional'), null);
+  assert.equal(parseFieldValue('abc', 'metric'), null);
+  assert.equal(parseFieldValue('45°', 'fractional', true), 45);
+  assert.equal(parseFieldValue('90', 'fractional', true), null);
+  assert.equal(parseFieldValue('0', 'fractional', true), null);
 });

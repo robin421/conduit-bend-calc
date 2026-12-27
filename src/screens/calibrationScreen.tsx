@@ -264,6 +264,7 @@ export default function CalibrationScreen({ route, navigation }: Props) {
           });
           navigation.navigate('Paywall', {
             triggerSource: rawEntrySource ?? 'full_fingerprint_save',
+            entryPoint: 'calibration_save',
             intent: { kind: 'calibration' },
           });
         });

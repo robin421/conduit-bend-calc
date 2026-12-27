@@ -27,7 +27,9 @@ import { exportRecentHistory } from '../lib/proContinuation';
 import {
   clearHistory,
   formatHistoryTime,
+  getCachedHistory,
   loadHistory,
+  subscribeHistory,
   HISTORY_LIMIT,
 } from '../lib/history';
 import {
@@ -38,12 +40,14 @@ import {
 } from '../lib/historyStore';
 import { useUnitSystem } from '../lib/unitStore';
 import { useProAccess } from '../lib/proStore';
+import { openPaywallFromTab } from '../navigation/openPaywall';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { useTheme } from '../theme';
 
 type Props = BottomTabScreenProps<RootTabParamList, 'History'>;
 
 const FREE_HISTORY_LIMIT = 10;
+const NO_ENTRIES: HistoryEntry[] = [];
 
 const KIND_FILTERS: ReadonlyArray<{ key: HistoryKind | 'all'; labelKey: TranslationKey }> = [
   { key: 'all', labelKey: 'history.filterAll' },
@@ -82,7 +86,9 @@ export default function HistoryScreen({ navigation }: Props) {
   const isFocused = useIsFocused();
   const { access } = useProAccess();
   const { setUnit } = useUnitSystem();
-  const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  // null = 还没读完，不能先当成“没有记录”画出空状态。
+  const [loadedEntries, setEntries] = useState<HistoryEntry[] | null>(getCachedHistory);
+  const entries = loadedEntries ?? NO_ENTRIES;
   const [kindFilter, setKindFilter] = useState<HistoryKind | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -96,6 +102,9 @@ export default function HistoryScreen({ navigation }: Props) {
     [accessibleEntries, kindFilter, searchQuery],
   );
   const hasHiddenEntries = access === 'locked' && entries.length > FREE_HISTORY_LIMIT;
+
+  // 在别的页面算出新结果时就更新好，切回来不会先看到旧列表再插入一条。
+  useEffect(() => subscribeHistory(setEntries), []);
 
   useEffect(() => {
     if (!isFocused) {
@@ -143,10 +152,7 @@ export default function HistoryScreen({ navigation }: Props) {
 
   const handleExport = useCallback(() => {
     if (access === 'locked') {
-      navigation.navigate('CalcHome', {
-        screen: 'Paywall',
-        params: { triggerSource: 'history_export', intent: { kind: 'export' } },
-      });
+      openPaywallFromTab(navigation, { triggerSource: 'history_export', intent: { kind: 'export' } });
       return;
     }
     void exportRecentHistory(() => navigation.isFocused()).catch((error) => {
@@ -404,10 +410,7 @@ export default function HistoryScreen({ navigation }: Props) {
             title={t('history.limitCta', { limit: HISTORY_LIMIT })}
             variant="primary"
             onPress={() => {
-              navigation.navigate('CalcHome', {
-                screen: 'Paywall',
-                params: { triggerSource: 'history_limit', intent: { kind: 'history' } },
-              });
+              openPaywallFromTab(navigation, { triggerSource: 'history_limit', intent: { kind: 'history' } });
             }}
           />
         </View>
@@ -579,6 +582,10 @@ export default function HistoryScreen({ navigation }: Props) {
     );
   }, [availableKinds, entries, handleClear, handleExport, kindFilter, searchQuery, t, theme]);
 
+  if (loadedEntries === null) {
+    return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />;
+  }
+
   if (entries.length === 0) {
     return (
       <View style={[styles.empty, { backgroundColor: theme.colors.background }]}>
@@ -637,7 +644,8 @@ export default function HistoryScreen({ navigation }: Props) {
       data={visibleEntries}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
-      ListHeaderComponent={renderHeader}
+      // 传元素而不是函数：函数每次都算新组件，搜索框会在输入时被重建、丢焦点。
+      ListHeaderComponent={renderHeader()}
       ListEmptyComponent={
         <Text
           style={{
@@ -650,7 +658,7 @@ export default function HistoryScreen({ navigation }: Props) {
           {t('history.noFilterMatch')}
         </Text>
       }
-      ListFooterComponent={renderFooter}
+      ListFooterComponent={renderFooter()}
     />
   );
 }

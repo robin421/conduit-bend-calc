@@ -425,6 +425,9 @@ export const en = {
 
   // Paywall
   'paywall.eyebrow': 'PRO · LIFETIME ACCESS',
+  'paywall.ownBender.title': 'Calculate with your own bender',
+  'paywall.ownBender.subtitle':
+    "Enter your bender's take-up and radius once, then use it in every bend calculator.",
   'paywall.scene.calibration.title': 'Dial in your own bender',
   'paywall.scene.feasibility.title': 'Plan your bend with confidence',
   'paywall.scene.history.title': 'Keep your recent work handy',
@@ -508,12 +511,15 @@ export const en = {
   'paywall.loadingPrice': 'Loading price…',
   'paywall.oneTimeNote': 'One-time · No subscription',
   'paywall.unlockCta': 'Unlock Pro Lifetime',
+  'paywall.cachedPriceNote': 'Final price is shown at Google Play checkout.',
   'paywall.storeUnavailableCaption':
     'Unable to load your store price. Free calculators are still available.',
   'paywall.storeUnavailable.productEmpty':
     'Pro is not available on this install. Install Conduit Bend Calc from Google Play, then try again. Free calculators are still available.',
   'paywall.storeUnavailable.connection':
-    "Couldn't reach Google Play. Check your connection and make sure the Play Store app is up to date, then retry.",
+    "Can't reach Google Play. Check your connection and try again.",
+  'paywall.storeUnavailable.account': "Check that you're signed in to the Play Store.",
+  'paywall.storeUnavailable.updateStore': 'Update the Play Store app, then retry.',
   'paywall.storeUnavailable.billingUnsupported':
     'Google Play Billing is unavailable on this device. Update the Google Play Store app and sign in to your Google account, then retry. Free calculators remain available.',
   'paywall.retryStore': 'Retry store connection',
@@ -525,7 +531,8 @@ export const en = {
   'paywall.msg.storeUnavailable': 'Purchase temporarily unavailable. Please check your connection and try again.',
   'paywall.msg.noPreviousPurchase': 'No previous purchase found.',
   'paywall.msg.cancelled': 'Purchase cancelled.',
-  'paywall.msg.network': 'Network unavailable. Your previous purchase status is kept.',
+  'paywall.msg.network':
+    "Can't reach Google Play. Check your connection and try again. Your previous purchase status is kept.",
   'paywall.msg.pendingAutoUnlock': 'Payment pending. Pro will unlock automatically once it completes.',
   'paywall.msg.failed': 'Purchase failed. Please try again.',
   'paywall.msg.pendingNoRepeat': 'Payment is pending. Do not purchase again.',
@@ -903,6 +910,8 @@ export const en = {
   'benderSheet.datumArrow': 'Arrow',
   'benderSheet.datumHook': 'Hook',
   'benderSheet.dialInRow': 'My Calibrated Bender (Dial In)',
+  'benderSheet.addOwn': "Don't see your bender? Add your own",
+  'benderSheet.addOwnPro': "Don't see your bender? Add your own (Pro)",
   'benderSheet.customBenderRow': 'Add custom bender specs',
   'benderSheet.calibratedBadge': 'Calibrated',
   'benderSheet.factoryPresetBadge': 'Preset',
@@ -1092,7 +1101,7 @@ export const es: Record<TranslationKey, string> = {
   'stub.takeUpHint': 'recogida de {takeUp}"',
   'stub.takeUpHintFormatted': 'recogida de {takeUp}',
   'stub.whatTitle': '¿Qué es una subida de 90°?',
-  'stub.chartTitle': 'Tabla de recogida (dobladores manuales, EMT)',
+  'stub.chartTitle': 'Tabla de recogida (dobladoras manuales, EMT)',
 
   // /3-point-saddle
   'saddle3.seoHint': 'Ingresa la altura del obstáculo y elige centro de 45° o 60°: el resultado se actualiza al escribir.',
@@ -1221,7 +1230,7 @@ export const es: Record<TranslationKey, string> = {
   'appCta.title': 'Lleva Conduit Bend Calc sin conexión a la obra',
   'appCta.bullet1': '100% sin conexión en sótanos y cuartos eléctricos — sin señal.',
   'appCta.bullet2': 'Historial de dobleces guardado en tu teléfono para repetir al instante.',
-  'appCta.bullet3': 'Calibración personalizada de tu doblador Ideal, Klein o Greenlee.',
+  'appCta.bullet3': 'Calibración personalizada de tu dobladora Ideal, Klein o Greenlee.',
   'appCta.button': 'Descargar app gratis en Google Play',
 
   // feedback
@@ -1285,14 +1294,14 @@ export const es: Record<TranslationKey, string> = {
   'tabs.calculate': 'Calcular',
   'tabs.reference': 'Referencia',
   'tabs.history': 'Historial',
-  'tabs.myBender': 'Mi doblador',
+  'tabs.myBender': 'Mi dobladora',
   'nav.fullFingerprint': 'Huella completa',
-  'nav.benderSetup': 'Ajuste de doblador',
+  'nav.benderSetup': 'Ajuste de dobladora',
 
   // 首页
   'home.group.bending': 'Doblado de conducto',
   'home.group.electrical': 'Calculadoras eléctricas',
-  'home.group.bender': 'Mi doblador',
+  'home.group.bender': 'Mi dobladora',
   'home.tool.offset.name': 'Desplazamiento',
   'home.tool.offset.desc': 'Desvía el conducto alrededor de un obstáculo',
   'home.tool.stub.name': 'Subida de 90°',
@@ -1311,16 +1320,16 @@ export const es: Record<TranslationKey, string> = {
   'home.tool.voltageDrop.desc': '% de caída y calibre de cable para 3% / 5%',
   'home.tool.wireSize.name': 'Calibre de cable',
   'home.tool.wireSize.desc': 'AWG mínimo según amperios (NEC 310.16)',
-  'home.tool.guidedCalibration.name': 'Calibrar mi doblador',
+  'home.tool.guidedCalibration.name': 'Calibrar mi dobladora',
   'home.tool.guidedCalibration.desc':
-    'Ajusta la recogida o el radio a tu doblador real',
+    'Ajusta la recogida o el radio a tu dobladora real',
   'home.tool.guidedCalibration.descTryFree':
-    'Mide tu doblador gratis · Guarda y aplica con Pro',
+    'Mide tu dobladora gratis · Guarda y aplica con Pro',
   'home.tool.guidedCalibration.freeTryBadge': 'GRATIS',
   'bender.freeTryBadge': 'Prueba gratis',
   'bender.dialInCardBody':
-    'Prueba tu doblador con un doblez de 90° para ver su recogida real — medición gratis.',
-  'bender.dialInCta': 'Medir mi doblador gratis',
+    'Prueba tu dobladora con un doblez de 90° para ver su recogida real — medición gratis.',
+  'bender.dialInCta': 'Medir mi dobladora gratis',
   'home.continueLast': 'Continuar último cálculo',
   'home.continueLastA11y': 'Continuar último cálculo: {title}',
   'home.starter.label': 'Empieza aquí',
@@ -1396,10 +1405,13 @@ export const es: Record<TranslationKey, string> = {
 
   // Paywall
   'paywall.eyebrow': 'PRO · ACCESO DE POR VIDA',
-  'paywall.scene.calibration.title': 'Calibra tu propio doblador',
+  'paywall.ownBender.title': 'Calcula con tu propia dobladora',
+  'paywall.ownBender.subtitle':
+    'Ingresa una sola vez la recogida y el radio de tu dobladora y úsala en todas las calculadoras de doblado.',
+  'paywall.scene.calibration.title': 'Calibra tu propia dobladora',
   'paywall.scene.feasibility.title': 'Planifica tu doblez con confianza',
   'paywall.scene.history.title': 'Ten a mano tus cálculos recientes',
-  'paywall.sceneTab.calibration': 'Doblador',
+  'paywall.sceneTab.calibration': 'Dobladora',
   'paywall.sceneTab.feasibility': 'Verificaciones',
   'paywall.sceneTab.history': 'Historial',
   'paywall.sceneTabA11y': 'Ejemplo de {label}',
@@ -1408,10 +1420,10 @@ export const es: Record<TranslationKey, string> = {
   'paywall.unlockedSubtitle':
     'Tus datos y ajustes guardados están listos. Continúa cuando quieras.',
   'paywall.defaultSubtitle':
-    'Ajuste personal para tu doblador, con más precisión en cada trabajo.',
+    'Ajuste personal para tu dobladora, con más precisión en cada trabajo.',
   'paywall.readyOnDevice': 'Listo para usar en este dispositivo',
   'paywall.readyCalibrationNote':
-    'Ten a mano tu doblador, un tramo de conducto sobrante y cinta métrica. Los ajustes solo cambian al guardar.',
+    'Ten a mano tu dobladora, un tramo de conducto sobrante y cinta métrica. Los ajustes solo cambian al guardar.',
   'paywall.readyDefaultNote':
     'Tu cálculo original y el historial reciente se conservan.',
   'paywall.benefit1.title': 'Calibración personal',
@@ -1437,7 +1449,7 @@ export const es: Record<TranslationKey, string> = {
     'El doblez seleccionado necesita más espacio.',
   'paywall.exampleFeasibilityNext': 'Pro agrega el siguiente paso',
   'paywall.exampleFeasibilityNote':
-    'Solo vista previa. Verifica tus medidas reales y el doblador elegido; las alertas de riesgo gratuitas siguen visibles.',
+    'Solo vista previa. Verifica tus medidas reales y la dobladora elegida; las alertas de riesgo gratuitas siguen visibles.',
   'paywall.exampleFreeLabel': 'Gratis',
   'paywall.exampleFreeValue': 'Últimos 5',
   'paywall.exampleProLabel': 'Pro',
@@ -1453,13 +1465,13 @@ export const es: Record<TranslationKey, string> = {
     'No. Pro es una compra única para esta app. No hay cargos recurrentes.',
   'paywall.faq2.q': '¿Qué sigue siendo gratis?',
   'paywall.faq2.a':
-    'Las nueve calculadoras, valores estándar de dobladores, diagramas básicos y alertas de seguridad siguen siendo gratis. Pro agrega calibración personal, opciones detalladas de doblez, perfiles guardados y exportación del historial reciente.',
+    'Las nueve calculadoras, valores estándar de dobladoras, diagramas básicos y alertas de seguridad siguen siendo gratis. Pro agrega calibración personal, opciones detalladas de doblez, perfiles guardados y exportación del historial reciente.',
   'paywall.faq3.q': '¿Qué necesito para calibrar?',
   'paywall.faq3.a':
-    'Necesitas tu doblador, un tramo de conducto sobrante y cinta métrica. Verificación rápida usa una medida de altura final. Huella completa usa ambos lados de un doblez de prueba de 90° para calcular el radio.',
+    'Necesitas tu dobladora, un tramo de conducto sobrante y cinta métrica. Verificación rápida usa una medida de altura final. Huella completa usa ambos lados de un doblez de prueba de 90° para calcular el radio.',
   'paywall.faq4.q': '¿Puedo restaurar mi compra?',
   'paywall.faq4.a':
-    'Sí. En Android, usa la misma cuenta de Google Play y elige Restaurar compra. Si ya desbloqueaste Pro, sigue funcionando sin conexión en este dispositivo. Los perfiles de doblador y el historial reciente se guardan localmente.',
+    'Sí. En Android, usa la misma cuenta de Google Play y elige Restaurar compra. Si ya desbloqueaste Pro, sigue funcionando sin conexión en este dispositivo. Los perfiles de dobladora y el historial reciente se guardan localmente.',
   'paywall.statusPending':
     'Pago pendiente. Pro se desbloqueará cuando Google Play lo confirme. No vuelvas a comprar.',
   'paywall.statusPurchasing':
@@ -1467,11 +1479,11 @@ export const es: Record<TranslationKey, string> = {
   'paywall.statusRestoring': 'Verificando compras de tu cuenta…',
   'paywall.statusLoading': 'Consultando tu compra y el precio local…',
   'paywall.openingTask': 'Abriendo tu tarea…',
-  'paywall.continue.calibration': 'Iniciar calibración del doblador',
+  'paywall.continue.calibration': 'Iniciar calibración de la dobladora',
   'paywall.continue.feasibility': 'Ver alternativas de doblez',
   'paywall.continue.history': 'Ver mis dobleces recientes',
   'paywall.continue.export': 'Exportar mis dobleces recientes',
-  'paywall.continue.bender': 'Seguir agregando mi doblador',
+  'paywall.continue.bender': 'Seguir agregando mi dobladora',
   'paywall.webCaption':
     'Pro está disponible en la app de Android. Google Play muestra tu precio local.',
   'paywall.getAndroidApp': 'Obtener la app de Android',
@@ -1481,12 +1493,15 @@ export const es: Record<TranslationKey, string> = {
   'paywall.loadingPrice': 'Cargando precio…',
   'paywall.oneTimeNote': 'Pago único · Sin suscripción',
   'paywall.unlockCta': 'Desbloquear Pro de por vida',
+  'paywall.cachedPriceNote': 'El precio final aparece al pagar en Google Play.',
   'paywall.storeUnavailableCaption':
     'No se pudo cargar el precio de la tienda. Las calculadoras gratuitas siguen disponibles.',
   'paywall.storeUnavailable.productEmpty':
     'Pro no está disponible en esta instalación. Instala Conduit Bend Calc desde Google Play y vuelve a intentarlo. Las calculadoras gratuitas siguen disponibles.',
   'paywall.storeUnavailable.connection':
-    'No se pudo conectar con Google Play. Revisa tu conexión y que la app de Play Store esté actualizada, y vuelve a intentarlo.',
+    'No se puede conectar con Google Play. Revisa tu conexión y vuelve a intentarlo.',
+  'paywall.storeUnavailable.account': 'Revisa que hayas iniciado sesión en Play Store.',
+  'paywall.storeUnavailable.updateStore': 'Actualiza Play Store y vuelve a intentarlo.',
   'paywall.storeUnavailable.billingUnsupported':
     'Google Play Billing no está disponible en este dispositivo. Actualiza Google Play Store e inicia sesión con tu cuenta de Google, y vuelve a intentarlo. Las calculadoras gratuitas siguen disponibles.',
   'paywall.retryStore': 'Reintentar conexión con la tienda',
@@ -1494,7 +1509,8 @@ export const es: Record<TranslationKey, string> = {
   'paywall.msg.storeUnavailable': 'Compra no disponible por ahora. Revisa tu conexión e inténtalo de nuevo.',
   'paywall.msg.noPreviousPurchase': 'No se encontró ninguna compra anterior.',
   'paywall.msg.cancelled': 'Compra cancelada.',
-  'paywall.msg.network': 'Sin conexión. Se mantiene el estado de tu compra anterior.',
+  'paywall.msg.network':
+    'No se puede conectar con Google Play. Revisa tu conexión y vuelve a intentarlo. Se mantiene el estado de tu compra anterior.',
   'paywall.msg.pendingAutoUnlock': 'Pago pendiente. Pro se desbloqueará automáticamente cuando se complete.',
   'paywall.msg.failed': 'La compra falló. Inténtalo de nuevo.',
   'paywall.msg.pendingNoRepeat': 'El pago está pendiente. No vuelvas a comprar.',
@@ -1512,7 +1528,7 @@ export const es: Record<TranslationKey, string> = {
   'paywall.personalCalibrationNote':
     'Tu doblez de prueba · listo para guardar en todas las calculadoras de doblado',
   'paywall.demoDeltaLabel': 'Prueba una desviación de recogida',
-  'paywall.tryFreeCalibrationCta': 'Medir mi doblador gratis →',
+  'paywall.tryFreeCalibrationCta': 'Medir mi dobladora gratis →',
   'paywall.historyHiddenTitle': '{total} dobleces guardados · {hidden} ocultos',
   'paywall.historyHiddenNote':
     '{total} dobleces guardados en este dispositivo · {hidden} ocultos. Desbloquea Pro para ver los {limit} y exportar.',
@@ -1528,20 +1544,20 @@ export const es: Record<TranslationKey, string> = {
   'calibration.chooser.intro':
     'Las calculadoras gratuitas usan valores estándar. Haz un doblez de prueba gratis para medir tu herramienta — guarda y aplica en todas las calculadoras de doblado con Pro.',
   'calibration.chooser.introUnlocked':
-    'Las calculadoras usan valores estándar. Usa un doblez de prueba para ajustar la recogida o el radio a tu herramienta. Ten a mano tu doblador, un tramo sobrante de conducto y cinta métrica.',
+    'Las calculadoras usan valores estándar. Usa un doblez de prueba para ajustar la recogida o el radio a tu herramienta. Ten a mano tu dobladora, un tramo sobrante de conducto y cinta métrica.',
   'calibration.chooser.quickBadge': 'Recomendado · 1 medida',
   'calibration.chooser.quickTitle': 'Verificación rápida',
   'calibration.chooser.quickBody':
-    'Dobla una subida de {mark} con la recogida estándar de tu doblador, ingresa la altura final y ve tu recogida real al instante.',
+    'Dobla una subida de {mark} con la recogida estándar de tu dobladora, ingresa la altura final y ve tu recogida real al instante.',
   'calibration.chooser.quickCta': 'Iniciar verificación rápida',
   'calibration.chooser.fullTitle': 'Huella completa',
   'calibration.chooser.fullBody':
-    'Corta {length} de conducto sobrante, dobla 90° en el centro y mide ambos lados — la app calcula el radio real de tu doblador.',
+    'Corta {length} de conducto sobrante, dobla 90° en el centro y mide ambos lados — la app calcula el radio real de tu dobladora.',
   'calibration.chooser.fullCta': 'Iniciar huella completa',
   'calibration.guided.stepTitle1': 'Marca el conducto',
   'calibration.guided.stepTitle2': 'Dobla 90°',
   'calibration.guided.stepTitle3': 'Mide la subida',
-  'calibration.guided.stepTitle4': 'Guarda tu doblador',
+  'calibration.guided.stepTitle4': 'Guarda tu dobladora',
   'calibration.guided.progress':
     'Verificación rápida · Paso {current} de {total} · {title}',
   'calibration.guided.calibrating': 'Calibrando: {name}',
@@ -1551,7 +1567,7 @@ export const es: Record<TranslationKey, string> = {
   'calibration.guided.step1Diagram': 'Extremo ─────●───── marca {mark}',
   'calibration.guided.step2Heading': 'Dobla una subida de 90°',
   'calibration.guided.step2Body':
-    'Alinea {datum} con tu marca y dobla una subida completa de 90°. Mantén el conducto bien asentado en el doblador.',
+    'Alinea {datum} con tu marca y dobla una subida completa de 90°. Mantén el conducto bien asentado en la dobladora.',
   'calibration.guided.step2Diagram':
     '{datum} ▼\nExtremo ─────●───── marca\n           90°',
   'calibration.guided.skipToMeasure': '¿Ya doblaste? Ingresa la medida →',
@@ -1564,7 +1580,7 @@ export const es: Record<TranslationKey, string> = {
   'calibration.guided.expectedHint': 'Esperado con recogida estándar de {takeUp}: {expected}',
   'calibration.guided.commonReadings': 'Lecturas típicas:',
   'calibration.guided.tooShortError':
-    'Ingresa la altura final completa desde el extremo del conducto — debe ser mayor que {mark} (cerca de {expected} para este doblador).',
+    'Ingresa la altura final completa desde el extremo del conducto — debe ser mayor que {mark} (cerca de {expected} para esta dobladora).',
   'calibration.guided.invalidError':
     'Ingresa una altura final válida (p. ej. {example}).',
   'calibration.guided.diagramEnd': 'Extremo',
@@ -1573,23 +1589,23 @@ export const es: Record<TranslationKey, string> = {
   'calibration.guided.diagramMeasureS': 'Mide S',
   'calibration.guided.finishedHeightRow': 'Altura final (S)',
   'calibration.guided.deductRow': 'Recogida (S − {mark})',
-  'calibration.guided.diagnosisTitle': 'Diagnóstico de tu doblador',
+  'calibration.guided.diagnosisTitle': 'Diagnóstico de tu dobladora',
   'calibration.guided.standardTakeUp': 'Recogida estándar',
   'calibration.guided.measuredTakeUp': 'Recogida medida',
   'calibration.guided.markCompareLabel': 'Marca para una subida de {target}',
   'calibration.guided.step4Heading': 'Calibrado ✓',
   'calibration.guided.step4Body':
-    'Tu doblador ya coincide con tu doblez de prueba. Ponle un nombre fácil de reconocer en obra.',
+    'Tu dobladora ya coincide con tu doblez de prueba. Ponle un nombre fácil de reconocer en obra.',
   'calibration.guided.nameLabel': 'Nombre del perfil',
   'calibration.guided.defaultName': 'Mi {label}',
-  'calibration.guided.defaultNameFallback': 'Mi doblador',
+  'calibration.guided.defaultNameFallback': 'Mi dobladora',
   'calibration.guided.namePlaceholder': 'p. ej. Mi {label}',
-  'calibration.guided.namePlaceholderFallback': 'p. ej. Mi doblador',
+  'calibration.guided.namePlaceholderFallback': 'p. ej. Mi dobladora',
   'calibration.guided.back': 'Atrás',
   'calibration.guided.next': 'Siguiente',
   'calibration.guided.saveAndApply':
     'Guardar y aplicar a todas las calculadoras de doblado',
-  'calibration.full.step1Title': 'Paso 1: Elige el doblador a calibrar',
+  'calibration.full.step1Title': 'Paso 1: Elige la dobladora a calibrar',
   'calibration.full.step2Title':
     'Paso 2: Calibra R con el método de ganancia (opcional)',
   'calibration.full.step2Hint':
@@ -1607,15 +1623,15 @@ export const es: Record<TranslationKey, string> = {
   'calibration.full.actualHeight': 'Altura real',
   'calibration.full.oldTakeUp': 'Recogida anterior ({name})',
   'calibration.full.calibratedTakeUp': 'Recogida calibrada',
-  'calibration.full.step4Title': 'Paso 4: Guardar como doblador personalizado',
+  'calibration.full.step4Title': 'Paso 4: Guardar como dobladora personalizada',
   'calibration.full.step4Hint':
     'Los valores sin calibrar conservan el ajuste del Paso 1. Se guarda en este dispositivo y queda disponible en todas las calculadoras.',
   'calibration.full.namePlaceholder':
-    'Ponle nombre, p. ej. Mi Ideal (probado en obra)',
-  'calibration.full.saveButton': 'Guardar como personalizado',
+    'Ponle nombre, p. ej. Mi Ideal (probada en obra)',
+  'calibration.full.saveButton': 'Guardar como personalizada',
   'calibration.full.savingButton': 'Guardando…',
   'calibration.full.savedMessage':
-    'Guardado "{name}": R={radius}, recogida={takeUp} — seleccionado para todas las calculadoras y disponible en el selector de dobladores.',
+    'Guardado "{name}": R={radius}, recogida={takeUp} — seleccionado para todas las calculadoras y disponible en el selector de dobladoras.',
   'calibration.full.placeholderExample': 'p. ej. {value}',
   'calibration.full.gainError':
     'Lado A + Lado B debe ser mayor que el largo sobrante L₀.',
@@ -1623,13 +1639,13 @@ export const es: Record<TranslationKey, string> = {
     'La altura real da una recogida no positiva — revisa la altura objetivo y la real.',
 
   // 核心计算器公共与 4 大高频计算器
-  'calc.bender': 'Doblador',
-  'calc.benderA11y': 'Doblador: {name}. Toca para cambiar',
+  'calc.bender': 'Dobladora',
+  'calc.benderA11y': 'Dobladora: {name}. Toca para cambiar',
   'calc.conduitMaterial': 'Material del conducto',
   'calc.conduitMaterialA11y': 'Material del conducto {option}',
   'calc.usingProfile': 'Usando {name}',
   'calc.standardBenderNotice':
-    'Calculado con valores estándar de doblador.',
+    'Calculado con valores estándar de dobladora.',
   'calc.obstacleHeight': 'Altura del obstáculo',
   'calc.obstacleWidth': 'Ancho del obstáculo',
   'calc.bendAngle': 'Ángulo de doblez',
@@ -1720,29 +1736,29 @@ export const es: Record<TranslationKey, string> = {
   // BendGuide / BenderPicker / Feasibility / ExpectedActual
   'bendGuide.showDiagram': 'Mostrar diagrama de doblez',
   'bendGuide.hideDiagram': 'Ocultar diagrama de doblez',
-  'benderPicker.collapseA11y': 'Contraer selector de doblador',
-  'benderPicker.expandA11y': 'Expandir para cambiar de doblador',
+  'benderPicker.collapseA11y': 'Contraer selector de dobladora',
+  'benderPicker.expandA11y': 'Expandir para cambiar de dobladora',
   'benderPicker.specCaption': 'R {r}" · recogida {takeUp}"',
   'benderPicker.specCaptionHook': 'R {r}" · recogida {takeUp}" (ref.: frente del gancho)',
   'benderPicker.brandLabel': 'Marca',
   'benderPicker.modelLabel': 'Modelo',
-  'benderPicker.myBendersLabel': 'Mis dobladores',
+  'benderPicker.myBendersLabel': 'Mis dobladoras',
   'benderPicker.createManuallyLabel': 'Crear manualmente (R / recogida)',
-  'benderPicker.namePlaceholder': 'Nombre, p. ej. Mi doblador (probado en obra)',
+  'benderPicker.namePlaceholder': 'Nombre, p. ej. Mi dobladora (probada en obra)',
   'benderPicker.rPlaceholder': 'R (pulgadas)',
   'benderPicker.takeUpPlaceholder': 'recogida (pulgadas)',
   'benderPicker.customError':
     'Ingresa un nombre, R y recogida — R y recogida deben ser números mayores que 0',
   'benderPicker.saveAndUse': 'Guardar y usar',
-  'benderPicker.proOnlyNote': 'Los dobladores personalizados son una función Pro.',
+  'benderPicker.proOnlyNote': 'Las dobladoras personalizadas son una función Pro.',
   'benderPicker.unlockPro': 'Desbloquear Pro',
   'feasibility.status.feasible': 'Doblez viable',
   'feasibility.status.tight': 'Doblez ajustado',
   'feasibility.status.impossible': 'Doblez no viable',
   'feasibility.freeImpossible':
-    'No dobles este trazado: la geometría del doblador seleccionado no cabe. Cambia las medidas o el doblador y revisa de nuevo.',
+    'No dobles este trazado: la geometría de la dobladora seleccionada no cabe. Cambia las medidas o la dobladora y revisa de nuevo.',
   'feasibility.freeTight':
-    'Doblez ajustado: revisa el doblador seleccionado y el tramo recto disponible antes de doblar.',
+    'Doblez ajustado: revisa la dobladora seleccionada y el tramo recto disponible antes de doblar.',
   'feasibility.seeAlternatives': 'Ver alternativas con Pro',
   'feasibility.remainingStraight': 'Tramo recto restante',
   'feasibility.minConduit': 'Conducto mínimo requerido',
@@ -1750,7 +1766,7 @@ export const es: Record<TranslationKey, string> = {
   'expectedActual.body':
     '{label}: esperado {value} {unit}. Ingresa lo que mediste para ajustar el próximo doblez.',
   'expectedActual.inputLabel': 'Medida real',
-  'expectedActual.updateButton': 'Actualizar calibración del doblador',
+  'expectedActual.updateButton': 'Actualizar calibración de la dobladora',
   'expectedActual.updatedMessage':
     'Corrección actualizada en {delta}". Toca Actualizar de nuevo tras tu próximo doblez.',
   'expectedActual.undo': 'Deshacer',
@@ -1811,9 +1827,9 @@ export const es: Record<TranslationKey, string> = {
   'rolling.riseShort': 'Subida',
   'rolling.rollShort': 'Avance lateral',
   'rolling.trueOffsetShort': 'Desplazamiento real',
-  'rolling.benderRotationShort': 'Rotación del doblador',
+  'rolling.benderRotationShort': 'Rotación de la dobladora',
   'rolling.layoutNote':
-    'Primero gira el doblador al ángulo de rotación y luego marca la distancia entre dobleces',
+    'Primero gira la dobladora al ángulo de rotación y luego marca la distancia entre dobleces',
   'kicked90.kickAngleError': 'El ángulo del kick debe ser un número entre 0 y 90',
   'kicked90.kickAngleInputLabel': 'Ángulo del kick κ (grados, normalmente 10–30)',
   'kicked90.kickAnglePlaceholder': 'p. ej. 15',
@@ -1834,7 +1850,7 @@ export const es: Record<TranslationKey, string> = {
   'kicked90.guideSummary':
     'Alinea la Marca 1 con {datum} para el doblez de 90°, mide {distance} a lo largo del conducto hasta la Marca 2 y dobla el kick de {angle}°.',
 
-  // v2.0 Mesa de trabajo / Doblador rápido / Ajustes / Teclado de fracciones / Diagramas
+  // v2.0 Mesa de trabajo / Dobladora rápida / Ajustes / Teclado de fracciones / Diagramas
   'tabs.bend': 'Doblar',
   'tabs.settings': 'Ajustes',
   'workbench.strip.offset': 'Desplaz.',
@@ -1877,21 +1893,23 @@ export const es: Record<TranslationKey, string> = {
   'workbench.unitsHintDeg': 'GRADOS',
   'workbench.reset': 'Limpiar',
 
-  'benderSheet.title': 'Doblador activo',
+  'benderSheet.title': 'Dobladora activa',
   'benderSheet.conduitMaterial': 'MATERIAL DEL CONDUCTO',
   'benderSheet.tradeSize': 'DIÁMETRO',
-  'benderSheet.benderModel': 'MODELO DE DOBLADOR',
+  'benderSheet.benderModel': 'MODELO DE DOBLADORA',
   'benderSheet.myBenders': 'MIS PERFILES CALIBRADOS',
   'benderSheet.specLine': 'Recogida {takeUp} · R {radius} · {datum}',
   'benderSheet.datumArrow': 'Flecha',
   'benderSheet.datumHook': 'Gancho',
-  'benderSheet.dialInRow': 'Calibrar mi doblador (Dial In)',
-  'benderSheet.customBenderRow': 'Agregar doblador personalizado',
+  'benderSheet.dialInRow': 'Calibrar mi dobladora (Dial In)',
+  'benderSheet.addOwn': '¿No ves tu dobladora? Agrega la tuya',
+  'benderSheet.addOwnPro': '¿No ves tu dobladora? Agrega la tuya (Pro)',
+  'benderSheet.customBenderRow': 'Agregar dobladora personalizada',
   'benderSheet.calibratedBadge': 'Calibrado',
   'benderSheet.factoryPresetBadge': 'Preajuste',
   'benderSheet.recent': 'RECIENTES',
   'benderSheet.searchPlaceholder': 'Buscar marca, modelo o diámetro (ej. Klein 3/4)',
-  'benderSheet.noResults': 'No se encontraron dobladores coincidentes.',
+  'benderSheet.noResults': 'No se encontraron dobladoras coincidentes.',
   'benderSheet.offsetNote': 'Nominal {nominal} · Ajuste calibrado {offset}',
   'benderSheet.proBadge': 'Pro',
 
@@ -1919,14 +1937,14 @@ export const es: Record<TranslationKey, string> = {
   'settings.title': 'Ajustes',
   'settings.sectionPreferences': 'Preferencias de obra',
   'settings.languageLabel': 'Idioma',
-  'settings.sectionBender': 'Mi doblador y calibración',
-  'settings.activeBenderLabel': 'Doblador activo',
-  'settings.changeBender': 'Cambiar doblador',
+  'settings.sectionBender': 'Mi dobladora y calibración',
+  'settings.activeBenderLabel': 'Dobladora activa',
+  'settings.changeBender': 'Cambiar dobladora',
   'settings.sectionPro': 'Conduit Bend Calc Pro',
   'settings.proUnlockedTitle': 'Pro de por vida activo',
   'settings.proUnlockedBody': 'La calibración personal, las alternativas de doblez y la exportación completa están desbloqueadas.',
   'settings.proLockedTitle': 'Desbloquea calibración personal y análisis Pro',
-  'settings.proLockedBody': 'Pago único, sin suscripción. Ajusta tu propio doblador y exporta el historial de obra.',
+  'settings.proLockedBody': 'Pago único, sin suscripción. Ajusta tu propia dobladora y exporta el historial de obra.',
   'settings.proButton': 'Ver detalles Pro',
   'settings.sectionSupport': 'Comentarios y herramientas',
   'settings.tabOrderLabel': 'Orden de pestañas',

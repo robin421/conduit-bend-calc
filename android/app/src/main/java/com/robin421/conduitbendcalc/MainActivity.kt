@@ -1,6 +1,7 @@
 package com.robin421.conduitbendcalc
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 
@@ -18,7 +19,14 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     super.onCreate(null)
+    LaunchScreen.applyWindowBackground(this, resources.configuration)
+    LaunchScreen.hold(this)
     JobReminderModule.recordDeepLinkFromIntent(intent, isNewIntent = false)
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    LaunchScreen.applyWindowBackground(this, newConfig)
   }
 
   override fun onNewIntent(intent: Intent) {

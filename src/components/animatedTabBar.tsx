@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -206,13 +207,34 @@ export default function AnimatedTabBar({
     };
   }, []);
 
+  // Android 键盘弹出会把整页压矮；底栏不收起就会先跳到屏幕中间，再被键盘顶住。
+  const [keyboardShown, setKeyboardShown] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardShown(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardShown(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  // Paywall 或桌面端通过 tabBarStyle: { display: 'none' } 隐藏底栏
+  const focusedRoute = state.routes[state.index];
+  const focusedOptions = descriptors[focusedRoute.key]?.options;
+  const flattenedStyle = StyleSheet.flatten(focusedOptions?.tabBarStyle);
+  const hidden =
+    Boolean(flattenedStyle && 'display' in flattenedStyle && flattenedStyle.display === 'none') ||
+    (keyboardShown && Boolean(focusedOptions?.tabBarHideOnKeyboard));
+
   const routeCount = Math.max(1, state.routes.length);
   const tabWidth = barWidth > 0 ? barWidth / routeCount : 0;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
     const targetX = state.index * tabWidth;
-    if (!hasPositionedRef.current || reduceMotion) {
+    // 底栏收起时没有画面可动，直接就位；此时播放动画，再出现时指示条会停在旧标签上。
+    if (!hasPositionedRef.current || reduceMotion || hidden) {
       hasPositionedRef.current = true;
       railX.setValue(targetX);
       return;
@@ -224,15 +246,9 @@ export default function AnimatedTabBar({
       mass: 0.8,
       useNativeDriver: true,
     }).start();
-  }, [railX, reduceMotion, state.index, tabWidth]);
+  }, [hidden, railX, reduceMotion, state.index, tabWidth]);
 
-  // Paywall 或桌面端通过 tabBarStyle: { display: 'none' } 隐藏底栏
-  const focusedRoute = state.routes[state.index];
-  const focusedOptions = descriptors[focusedRoute.key]?.options;
-  const flattenedStyle = StyleSheet.flatten(focusedOptions?.tabBarStyle);
-  if (flattenedStyle && 'display' in flattenedStyle && flattenedStyle.display === 'none') {
-    return null;
-  }
+  if (hidden) return null;
 
   const isWeb = Platform.OS === 'web';
   const isDark = theme.scheme === 'dark';

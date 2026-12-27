@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class ConduitNativePackage : ReactPackage {
   override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-    listOf(JobReminderModule(reactContext))
+    listOf(JobReminderModule(reactContext), LaunchScreenModule(reactContext))
 
   override fun createViewManagers(
     reactContext: ReactApplicationContext,

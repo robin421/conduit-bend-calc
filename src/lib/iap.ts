@@ -59,6 +59,39 @@ export type SkuFailureReason = 'timeout' | 'connection_failed' | 'query_failed' 
 /** 商店加载整体超时（毫秒）。 */
 export const STORE_LOAD_TIMEOUT_MS = 10_000;
 
+/** 上次从商店查到的价格，只用于展示；发起购买前必须重新查到商品。 */
+export const PRO_PRICE_STORAGE_KEY = '@cbc:pro-price-v1';
+
+export function serializeCachedProPrice(price: string): string {
+  return JSON.stringify({ sku: PRO_SKU, price });
+}
+
+/** 空值、损坏或属于其他商品的缓存一律当作没有。 */
+export function parseCachedProPrice(raw: string | null): string | null {
+  try {
+    const value = JSON.parse(raw ?? 'null') as { sku?: unknown; price?: unknown } | null;
+    if (!value || value.sku !== PRO_SKU || typeof value.price !== 'string') return null;
+    const price = value.price.trim();
+    return price.length > 0 && price.length <= 40 ? price : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 付费页该显示的价格。商店明确答复没有这个商品时不拿旧价格顶替，
+ * 只有查询失败或还没查完（unknown）时才用缓存。
+ */
+export function resolveDisplayPrice(state: {
+  skuAvailability: SkuAvailability;
+  productPrice: string | null;
+  cachedPrice: string | null;
+}): { price: string | null; fromCache: boolean } {
+  if (state.skuAvailability === 'available') return { price: state.productPrice, fromCache: false };
+  if (state.skuAvailability === 'unknown' && state.cachedPrice) return { price: state.cachedPrice, fromCache: true };
+  return { price: null, fromCache: false };
+}
+
 /** 将原生错误码收敛为低基数埋点值；非 E_XXX 形式一律 'other'。 */
 export function telemetryErrorCode(error: unknown): string | undefined {
   if (error === undefined || error === null) return undefined;
@@ -155,6 +188,10 @@ export function extractPurchaseErrorCode(error: unknown): string | undefined {
 /** react-native-iap 的 E_ALREADY_OWNED：用户已拥有该商品，走恢复流程即可。 */
 export const ALREADY_OWNED_CODE = 'E_ALREADY_OWNED';
 
+/** 只说连不上 Google Play，不断定用户没联网：这几个错误码也可能是商店服务自身的问题。 */
+export const NETWORK_MESSAGE =
+  "Can't reach Google Play. Check your connection and try again. Your previous purchase status is kept.";
+
 /**
  * 购买错误 → 用户可懂的英文提示。
  * 映射依据 react-native-iap v12 的 ErrorCode 枚举。
@@ -168,7 +205,7 @@ export function purchaseErrorMessage(code: string | undefined): string {
     case 'E_SERVICE_ERROR':
     case 'E_IAP_NOT_AVAILABLE':
     case 'E_NOT_PREPARED':
-      return 'Network unavailable. Your previous purchase status is kept.';
+      return NETWORK_MESSAGE;
     case 'E_DEFERRED_PAYMENT':
       return 'Payment pending. Pro will unlock automatically once it completes.';
     default:
@@ -222,12 +259,51 @@ const NON_RECOVERABLE_BILLING_RESPONSES: ReadonlySet<BillingResponseName> = new 
   'ITEM_UNAVAILABLE',
 ]);
 
-/** 区分瞬时连接异常（值得自动重连一次）与设备/商店不支持类异常（停止无意义自动重试）。 */
+/** 区分瞬时连接异常（值得自动重连）与设备/商店不支持类异常（停止无意义自动重试）。 */
 export function isRecoverableBillingResponse(
   response: BillingResponseName | null | undefined,
 ): boolean {
   if (!response) return true;
   return !NON_RECOVERABLE_BILLING_RESPONSES.has(response);
+}
+
+/** 连不上、断开和超时值得自动重试；商店已明确答复或设备不支持的不重试。 */
+export function shouldAutoRetryStoreLoad(
+  reason: SkuFailureReason | null,
+  response: BillingResponseName | null,
+): boolean {
+  if (reason === 'timeout') return true;
+  return (reason === 'connection_failed' || reason === 'query_failed') && isRecoverableBillingResponse(response);
+}
+
+/** 付费页按失败原因给出不同说明。 */
+export type StoreFailureKind =
+  | 'network'
+  | 'account'
+  | 'update_store'
+  | 'unsupported_device'
+  | 'product_missing'
+  | 'generic';
+
+const NETWORK_BILLING_RESPONSES: ReadonlySet<BillingResponseName> = new Set([
+  'NETWORK_ERROR',
+  'SERVICE_DISCONNECTED',
+  'SERVICE_UNAVAILABLE',
+  'AUTO_INIT_FAILED',
+  'CONNECTION_FALSE',
+]);
+
+export function storeFailureKind(
+  reason: SkuFailureReason | null | undefined,
+  response: BillingResponseName | null | undefined,
+): StoreFailureKind {
+  if (reason === 'product_empty') return 'product_missing';
+  if (response === 'BILLING_UNAVAILABLE') return 'account';
+  if (response === 'FEATURE_NOT_SUPPORTED') return 'update_store';
+  if (response === 'PLAY_SERVICES_UNAVAILABLE') return 'unsupported_device';
+  if (reason === 'timeout' || (response && NETWORK_BILLING_RESPONSES.has(response))) return 'network';
+  if (reason === 'connection_failed' && isRecoverableBillingResponse(response)) return 'network';
+  return 'generic';
 }
 
 /** 从原生错误还原 Billing 响应码名称；无错误返回 undefined，未知文案返回 'OTHER'。 */
@@ -251,7 +327,7 @@ export const PURCHASE_MESSAGE_KEYS = {
   [SKU_UNAVAILABLE_MESSAGE]: 'paywall.msg.storeUnavailable',
   [NO_PREVIOUS_PURCHASE_MESSAGE]: 'paywall.msg.noPreviousPurchase',
   'Purchase cancelled.': 'paywall.msg.cancelled',
-  'Network unavailable. Your previous purchase status is kept.': 'paywall.msg.network',
+  [NETWORK_MESSAGE]: 'paywall.msg.network',
   'Payment pending. Pro will unlock automatically once it completes.': 'paywall.msg.pendingAutoUnlock',
   'Purchase failed. Please try again.': 'paywall.msg.failed',
   'Payment is pending. Do not purchase again.': 'paywall.msg.pendingNoRepeat',

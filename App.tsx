@@ -1,8 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import {
@@ -11,11 +10,11 @@ import {
   logAmplitudeScreenView,
   setAmplitudeUserProperties,
 } from './src/lib/amplitude';
-import { configureAsyncLangStorage, getLang, hydrateStoredLang } from './src/i18n';
+import { getLang } from './src/i18n';
 import { subscribeDeepLinkRoute } from './src/lib/jobReminder';
-import { loadBendTabOrderState } from './src/lib/bendTabOrderStore';
 import { isBendWorkbenchRoute, saveLastBendRoute } from './src/lib/lastBendStore';
-import { loadUnitSystem } from './src/lib/unitStore';
+import { releaseLaunchScreen, resetLaunchScreen } from './src/lib/launchScreen';
+import { GATE_NAVIGATION_ON_PRELOAD, preloadStartupState } from './src/lib/startupPreload';
 import {
   applyWebDocumentTitle,
   getWebDocumentTitle,
@@ -39,10 +38,14 @@ function isPlaceholderRoute(name: string): boolean {
   return name === (Platform.OS === 'web' ? 'RootTabs' : 'CalcHome');
 }
 
+/** 弯形首屏自己会在标签条就位后通知收起启动图；这里只兜底，防止漏通知。 */
+const LAUNCH_RELEASE_FALLBACK_MS = 600;
+
 export default function App() {
   const theme = useTheme();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const currentRouteRef = useRef<string | undefined>(undefined);
+  const [navigationReady, setNavigationReady] = useState(!GATE_NAVIGATION_ON_PRELOAD);
   const currentPagePath = (): string | undefined => {
     const state = navigationRef.getRootState();
     return Platform.OS === 'web' && state
@@ -58,16 +61,13 @@ export default function App() {
     // Firebase 与 Amplitude 初始化：首屏渲染后执行，避免拖慢冷启动；dev 下 Crashlytics 关闭。
     initFirebase();
     setAmplitudeUserProperties({ app_lang: getLang() });
-    if (Platform.OS !== 'web') {
-      configureAsyncLangStorage(AsyncStorage);
-      void hydrateStoredLang()
-        .then((lang) => {
-          setAmplitudeUserProperties({ app_lang: lang });
-        })
-        .catch(() => undefined);
-    }
-    void loadUnitSystem().catch(() => undefined);
-    void loadBendTabOrderState().catch(() => undefined);
+    resetLaunchScreen();
+    let mounted = true;
+    void preloadStartupState()
+      .catch(() => undefined)
+      .then(() => {
+        if (mounted) setNavigationReady(true);
+      });
     void initAmplitude().catch(() => undefined);
     // Web 端注册 service worker：首屏关键资源离线缓存（工地断网也能开）。
     registerServiceWorker(Platform.OS === 'web');
@@ -101,11 +101,16 @@ export default function App() {
       }
     });
     return () => {
+      mounted = false;
       stopProResume();
       appStateSub.remove();
       deepLinkSub();
     };
   }, []);
+  // Native：本地设置读完前不挂载导航，否则首屏会先按默认值画一遍再逐项跳变（此时系统启动图还盖着）。
+  if (!navigationReady) {
+    return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />;
+  }
   return (
     <SafeAreaProvider>
       {/* Web 固定下载 banner：挂在导航之外才能压过导航头；Native 不渲染 */}
@@ -117,6 +122,11 @@ export default function App() {
         documentTitle={{ enabled: false }}
         onReady={() => {
           const initial = navigationRef.getCurrentRoute()?.name;
+          if (isBendWorkbenchRoute(initial)) {
+            setTimeout(releaseLaunchScreen, LAUNCH_RELEASE_FALLBACK_MS);
+          } else {
+            releaseLaunchScreen();
+          }
           if (!initial || isPlaceholderRoute(initial)) {
             return;
           }

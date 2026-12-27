@@ -60,7 +60,8 @@ function setup(gateway: ScriptedGateway) {
   const events: Array<[GrowthEvent, GrowthEventParams]> = [];
   const store = createProStore(memoryStorage(), () => Promise.resolve(gateway), {
     onEvent: (name, params) => events.push([name, params]),
-    timings: { loadTimeoutMs: 30, autoRetryDelayMs: 0, sleep: () => Promise.resolve() },
+    // 自动重试停在等待里，由 proStoreRetry.test.ts 单独覆盖。
+    timings: { loadTimeoutMs: 30, sleep: () => new Promise<void>(() => undefined) },
   });
   return { store, events };
 }
@@ -75,7 +76,7 @@ test('initConnection 挂起 → 超时结束加载，reason=timeout，不再卡�
   assert.notEqual(snap.phase, 'loading');
   assert.equal(snap.skuAvailability, 'unknown');
   assert.equal(snap.skuFailureReason, 'timeout');
-  // 超时不自动重试，避免长时间 Loading。
+  // 自动重试在后台等待，不占用这次加载。
   assert.equal(gw.initCalls, 1);
 });
 
@@ -93,11 +94,12 @@ test('getProducts 挂起 → 超时；重试会先 endConnection 再重新连接
   assert.equal(snap.skuFailureReason, null);
 });
 
-test('连接失败 → 自动重连一次；第二次成功则价格可用', async () => {
+test('连接失败 → 下一次查询先断开重连；成功则价格可用', async () => {
   const gw = new ScriptedGateway();
   gw.initScript = ['throw', 'ok'];
   const { store } = setup(gw);
   await store.init();
+  await store.refresh();
   const snap = store.snapshot();
   assert.equal(gw.initCalls, 2);
   assert.equal(gw.endCalls, 1);
@@ -111,7 +113,7 @@ test('连接持续失败 → reason=connection_failed，并记录低基数错误
   const { store } = setup(gw);
   await store.init();
   const snap = store.snapshot();
-  assert.equal(gw.initCalls, 2);
+  assert.equal(gw.initCalls, 1);
   assert.equal(snap.skuFailureReason, 'connection_failed');
   assert.equal(snap.skuErrorCode, 'E_SERVICE_ERROR');
 });
@@ -139,13 +141,14 @@ test('getProducts 抛错 → query_failed；返回空 → product_empty；价格
   assert.equal(sc.snapshot().skuFailureReason, 'price_blank');
 });
 
-test('无价格时 buy 上报 blocked_no_price；重试成功后清除旧的不可用提示', async () => {
+test('无价格时 buy 先重查，仍查不到才上报 blocked_no_price；重试成功后清除旧的不可用提示', async () => {
   const gw = new ScriptedGateway();
-  gw.fetchScript = ['throw', 'ok'];
+  gw.fetchScript = ['throw', 'throw', 'ok'];
   const { store, events } = setup(gw);
   await store.init();
   const result = await store.buy({ source: 'history_export', scene: 'history' });
   assert.equal(result.ok, false);
+  assert.equal(gw.fetchCalls, 2);
   const blocked = events.find(([name, p]) => name === 'pro_purchase_result' && p.outcome === 'blocked_no_price');
   assert.ok(blocked);
   assert.equal(blocked[1].failure_reason, 'query_failed');

@@ -36,7 +36,8 @@ interface BendWorkbenchShellProps {
 
 /**
  * 6 大核心弯管计算器统一工作台容器：
- * - Mobile / Native：顶部固定 BendWorkbenchHeader（品牌 + 弯管器胶囊 + 6 弯形快切）
+ * - Mobile / Native：顶部固定 BendWorkbenchHeader（品牌 + 弯管器胶囊 + 6 弯形快切；
+ *   Native 由 WorkbenchScreen 常驻渲染，切换弯形时不重建）
  *   → 遥测读数卡 → 常驻双视图 CAD 图解 → 底部单手输入区，标准竖屏 0 滚动一屏全齐；
  * - Web Desktop (>= 1024px)：左输入控制 + 右固定遥测读数与双视图 CAD 图解。
  */
@@ -59,9 +60,9 @@ export default function BendWorkbenchShell({
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       {wideDesktop ? (
         <WebBreadcrumbBar title={title} />
-      ) : (
+      ) : isWeb ? (
         <BendWorkbenchHeader activeRoute={activeRoute} />
-      )}
+      ) : null}
 
       <KeyboardAvoidingView
         style={styles.scroll}

@@ -45,14 +45,16 @@ import {
 } from '../seo/calculatorNav';
 import { HISTORY_CALCULATOR_SCREENS } from '../lib/homeContent';
 import {
+  getCachedHomeStarterState,
   homeStarterHeightLabel,
   homeStarterOffsetParams,
   loadHomeStarterState,
   markHomeStarterUsed,
   shouldShowHomeStarter,
+  type HomeStarterState,
 } from '../lib/homeStarter';
 import { trackGrowthEvent } from '../lib/growth';
-import { loadHistory, subscribeHistory } from '../lib/history';
+import { getCachedHistory, loadHistory, subscribeHistory } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
@@ -114,11 +116,12 @@ export default function CalcHomeScreen({ navigation }: Props) {
   const { unit, setUnit } = useUnitSystem();
   const { access, phase, pendingPurchase } = useProAccess();
   const [pendingTask, setPendingTask] = useState<PendingProTask | null>(null);
-  const [recent, setRecent] = useState<HistoryEntry | null>(null);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
+  // 已读过历史和示例状态时首帧就画对，避免卡片晚一步插进来把下面的列表顶下去。
+  const [recent, setRecent] = useState<HistoryEntry | null>(() => getCachedHistory()?.[0] ?? null);
+  const [historyLoaded, setHistoryLoaded] = useState(() => getCachedHistory() !== null);
   // 算完后快速计算器内已有安装卡，下方的大卡让位，不重复推销。
   const [quickCalculated, setQuickCalculated] = useState(false);
-  const [starter, setStarter] = useState<{ starterUsed: boolean; successfulCalcCount: number } | null>(null);
+  const [starter, setStarter] = useState<HomeStarterState | null>(getCachedHomeStarterState);
 
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const mobileWeb = Platform.OS === 'web' && !isWideWeb;

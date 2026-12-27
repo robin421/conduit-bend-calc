@@ -7,7 +7,14 @@ import { offsetFeasibility } from '../calculators/feasibility/feasibility';
 import { calculateOffset } from '../calculators/offset/offset';
 import { useI18n, type TranslationKey } from '../i18n';
 import { HISTORY_LIMIT } from '../lib/historyStore';
-import { purchaseMessageKey, type BillingResponseName, type SkuFailureReason } from '../lib/iap';
+import {
+  purchaseMessageKey,
+  SKU_UNAVAILABLE_MESSAGE,
+  storeFailureKind,
+  type BillingResponseName,
+  type SkuFailureReason,
+  type StoreFailureKind,
+} from '../lib/iap';
 import { TEST_BEND_MARK } from '../lib/guidedCalibrationFlow';
 import {
   computeTakeUpComparison,
@@ -15,7 +22,7 @@ import {
   type PendingCalibrationDraft,
 } from '../lib/pendingCalibrationDraftStore';
 import { formatLength, MM_PER_INCH, type UnitSystem } from '../lib/units';
-import { PRO_SCENES, purchaseBusy, type ProIntent, type ProScene, type PurchasePhase } from '../lib/proFlow';
+import { paywallHeadline, PRO_SCENES, purchaseBusy, type ProIntent, type ProScene, type PurchasePhase } from '../lib/proFlow';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
 import Card from './card';
@@ -25,8 +32,10 @@ export interface ProPaywallViewProps {
   intent: ProIntent;
   phase: PurchasePhase;
   unlocked: boolean;
+  /** 要显示的价格；没有可显示的价格时为 null。 */
   price: string | null;
-  available: boolean;
+  /** 显示的是上次查到的价格：注明以结账页为准，点购买时会先重新查询。 */
+  priceFromCache?: boolean;
   /** 价格未加载的原因，决定提示文案。 */
   failureReason?: SkuFailureReason | null;
   /** 底层 Billing 响应码名称（用于区分商店不支持与普通断网）。 */
@@ -74,6 +83,15 @@ const CONTINUE_KEYS: Record<ProIntent['kind'], TranslationKey> = {
   history: 'paywall.continue.history',
   export: 'paywall.continue.export',
   bender: 'paywall.continue.bender',
+};
+
+const STORE_FAILURE_KEYS: Record<StoreFailureKind, TranslationKey> = {
+  network: 'paywall.storeUnavailable.connection',
+  account: 'paywall.storeUnavailable.account',
+  update_store: 'paywall.storeUnavailable.updateStore',
+  unsupported_device: 'paywall.storeUnavailable.billingUnsupported',
+  product_missing: 'paywall.storeUnavailable.productEmpty',
+  generic: 'paywall.storeUnavailableCaption',
 };
 
 const IMPERIAL_DEMO_DELTAS = [
@@ -619,8 +637,13 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
   // 横屏、小高度或放大字体时，让操作区随整页滚动，避免固定区域吞掉内容。
   const footerInScroll = height < 640 || fontScale > 1.2;
   const showRestore = !props.isWeb && !props.unlocked && !waiting;
+  const storeFailureText = props.failureReason
+    ? t(STORE_FAILURE_KEYS[storeFailureKind(props.failureReason, props.billingResponse)])
+    : null;
+  // 点了购买却没查到商品：直接说明具体原因，不用笼统的"检查网络"。
+  const buyBlocked = props.error === SKU_UNAVAILABLE_MESSAGE && storeFailureText !== null;
   const errorKey = purchaseMessageKey(props.error);
-  const localizedError = errorKey ? t(errorKey) : props.error;
+  const localizedError = buyBlocked ? storeFailureText : errorKey ? t(errorKey) : props.error;
   const statusText = props.phase === 'pending' ? t('paywall.statusPending')
     : props.phase === 'purchasing' ? t('paywall.statusPurchasing')
     : props.phase === 'restoring' ? t('paywall.statusRestoring')
@@ -631,20 +654,33 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
     [t('paywall.benefit3.title'), t('paywall.benefit3.desc', { limit: HISTORY_LIMIT })],
   ];
 
+  const headline = paywallHeadline({
+    intent: props.intent,
+    scene: props.scene,
+    hasCalibrationDraft: calibrationDraft !== null,
+    hiddenHistoryCount,
+  });
   const headerTitle = props.unlocked
     ? props.phase === 'restored'
       ? t('paywall.unlockedRestoredTitle')
       : t('paywall.unlockedReadyTitle')
-    : props.scene === 'calibration' && calibrationDraft
-      ? t('paywall.personalCalibrationTitle', {
-          delta: formatSignedDelta(calibrationDraft.deltaInches, unit),
-        })
-      : props.scene === 'history' && hiddenHistoryCount > 0
-        ? t('paywall.historyHiddenTitle', {
-            total: totalHistoryCount,
-            hidden: hiddenHistoryCount,
+    : headline === 'own_bender'
+      ? t('paywall.ownBender.title')
+      : headline === 'calibration_draft' && calibrationDraft
+        ? t('paywall.personalCalibrationTitle', {
+            delta: formatSignedDelta(calibrationDraft.deltaInches, unit),
           })
-        : t(SCENE_TITLE_KEYS[props.scene]);
+        : headline === 'hidden_history'
+          ? t('paywall.historyHiddenTitle', {
+              total: totalHistoryCount,
+              hidden: hiddenHistoryCount,
+            })
+          : t(SCENE_TITLE_KEYS[props.scene]);
+  const headerSubtitle = props.unlocked
+    ? t('paywall.unlockedSubtitle')
+    : headline === 'own_bender'
+      ? t('paywall.ownBender.subtitle')
+      : t('paywall.defaultSubtitle');
 
   const unlockedContinueTitle =
     props.intent.kind === 'calibration' && calibrationDraft
@@ -721,7 +757,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
           disabled
           onPress={props.onBuy}
         />
-      ) : props.available && props.price ? (
+      ) : props.price ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm }}>
             <Text
@@ -754,26 +790,27 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
               </Text>
             </View>
           </View>
+          {props.priceFromCache ? <Caption>{t('paywall.cachedPriceNote')}</Caption> : null}
+          {props.priceFromCache && storeFailureText && !buyBlocked ? <Caption>{storeFailureText}</Caption> : null}
           <BigButton title={t('paywall.unlockCta')} variant="accent" onPress={props.onBuy} disabled={disabled} />
+          {props.priceFromCache && storeFailureText ? (
+            <BigButton
+              title={props.checking ? t('paywall.loadingPrice') : t('paywall.retryStore')}
+              variant="secondary"
+              onPress={props.onRetry}
+              disabled={disabled || props.checking}
+            />
+          ) : null}
         </>
       ) : (
         <>
-          <Caption>
-            {t(
-              props.failureReason === 'product_empty'
-                ? 'paywall.storeUnavailable.productEmpty'
-                : props.billingResponse === 'FEATURE_NOT_SUPPORTED' ||
-                    props.billingResponse === 'BILLING_UNAVAILABLE' ||
-                    props.billingResponse === 'PLAY_SERVICES_UNAVAILABLE'
-                  ? 'paywall.storeUnavailable.billingUnsupported'
-                  : props.failureReason === 'connection_failed' ||
-                      props.failureReason === 'timeout' ||
-                      props.failureReason === 'query_failed'
-                    ? 'paywall.storeUnavailable.connection'
-                    : 'paywall.storeUnavailableCaption',
-            )}
-          </Caption>
-          <BigButton title={t('paywall.retryStore')} variant="secondary" onPress={props.onRetry} disabled={disabled} />
+          {buyBlocked ? null : <Caption>{storeFailureText ?? t('paywall.storeUnavailableCaption')}</Caption>}
+          <BigButton
+            title={props.checking ? t('paywall.loadingPrice') : t('paywall.retryStore')}
+            variant="secondary"
+            onPress={props.onRetry}
+            disabled={disabled || props.checking}
+          />
         </>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
@@ -865,7 +902,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
                 lineHeight: 19,
               }}
             >
-              {props.unlocked ? t('paywall.unlockedSubtitle') : t('paywall.defaultSubtitle')}
+              {headerSubtitle}
             </Text>
           </View>
 

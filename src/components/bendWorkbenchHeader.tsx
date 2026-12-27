@@ -1,5 +1,5 @@
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   Platform,
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
+import { benderListPaywallParams, consumeBenderListReopen } from '../lib/benderListEntry';
 import { useBenderSpec } from '../lib/benderSpecStore';
 import { bendRouteToToolName } from '../lib/bendTabOrderCore';
 import {
@@ -22,6 +23,7 @@ import {
 } from '../lib/bendTabOrderStore';
 import { trackGrowthEvent } from '../lib/growth';
 import { scheduleWorkbenchReviewCheck } from '../lib/inAppReview';
+import { releaseLaunchScreen } from '../lib/launchScreen';
 import {
   saveLastBendRoute,
   type BendWorkbenchRoute,
@@ -43,6 +45,9 @@ interface BendWorkbenchHeaderProps {
   activeRoute: BendWorkbenchRoute;
 }
 
+// 从历史等入口打开另一个弯形会新建一块屏幕；标签条从上次的位置接着滑，不先归零再跳过去。
+let lastStripX: number | null = null;
+
 /**
  * 统一弯管工作台顶栏 + 动态可排序弯形横向快切条：
  * - 行 1 (42pt): 左侧精修应用图标 + Conduit Bend Calc，右侧单行全局弯管器胶囊；
@@ -55,7 +60,16 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp<CalcStackParamList>>();
   const { spec } = useBenderSpec();
-  const { state: tabOrderState, suggestion } = useBendTabOrder();
+  const { state: tabOrderState, suggestion: latestSuggestion } = useBendTabOrder();
+  // 引导条会把下面的内容整体推下去，所以只在进入或切换弯形时更新，不在算到一半时冒出来。
+  const nudgeSlotRef = useRef({ route: activeRoute, suggestion: latestSuggestion });
+  if (nudgeSlotRef.current.route !== activeRoute) {
+    nudgeSlotRef.current = { route: activeRoute, suggestion: latestSuggestion };
+  }
+  const suggestion =
+    latestSuggestion && nudgeSlotRef.current.suggestion?.route === latestSuggestion.route
+      ? latestSuggestion
+      : null;
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
@@ -63,20 +77,44 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
     'strip_button' | 'strip_long_press' | 'strip_banner'
   >('strip_button');
 
+  // 从列表去了付费页又没买就返回：重新打开列表。
+  useFocusEffect(
+    useCallback(() => {
+      if (consumeBenderListReopen('workbench')) setSheetOpen(true);
+    }, []),
+  );
+
   const stripScrollRef = useRef<ScrollView>(null);
   const pillLayoutsRef = useRef<Partial<Record<BendWorkbenchRoute, { x: number; width: number }>>>({});
   const stripWidthRef = useRef(0);
+  const [initialStripX] = useState(() => (Platform.OS === 'web' ? null : lastStripX));
+  const stripPositionedRef = useRef(initialStripX !== null);
+  const stripTargetRef = useRef(initialStripX ?? 0);
+  const iconLoadedRef = useRef(false);
   const lastLoggedSuggestionRef = useRef<string | null>(null);
+
+  // 冷启动：标签条就位、图标画好之后才收起启动图。
+  const releaseLaunchWhenSettled = () => {
+    if (stripPositionedRef.current && iconLoadedRef.current) releaseLaunchScreen();
+  };
 
   const scrollActiveIntoView = (route: BendWorkbenchRoute) => {
     const item = pillLayoutsRef.current[route];
     const containerW = stripWidthRef.current;
     if (!item || containerW <= 0) return;
     const targetX = Math.max(0, item.x - (containerW - item.width) / 2);
-    stripScrollRef.current?.scrollTo({ x: targetX, animated: false });
+    // 选中后字体加粗会让宽度差一两个点并再次触发 onLayout，不值得重启一次滚动。
+    if (stripPositionedRef.current && Math.abs(targetX - stripTargetRef.current) < 6) return;
+    stripTargetRef.current = targetX;
+    lastStripX = targetX;
+    // 首次定位直接到位；之后切换弯形时平滑滚过去，标签条不会突然跳位。
+    stripScrollRef.current?.scrollTo({ x: targetX, animated: stripPositionedRef.current });
+    stripPositionedRef.current = true;
+    releaseLaunchWhenSettled();
   };
 
-  useEffect(() => {
+  // 用 layout effect：和新内容一起开始滚动，不等新页面的埋点、存储等副作用跑完。
+  useLayoutEffect(() => {
     scrollActiveIntoView(activeRoute);
   }, [activeRoute, tabOrderState.order]);
 
@@ -132,6 +170,8 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
       tool_name: bendRouteToToolName(suggestion.route),
     });
     showAppToast(t('tabOrder.toastUpdated'));
+    stripTargetRef.current = 0;
+    lastStripX = 0;
     stripScrollRef.current?.scrollTo({ x: 0, animated: true });
   };
 
@@ -171,6 +211,11 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
             source={require('../../assets/icon.png')}
             accessible={false}
             accessibilityIgnoresInvertColors
+            fadeDuration={0}
+            onLoadEnd={() => {
+              iconLoadedRef.current = true;
+              releaseLaunchWhenSettled();
+            }}
             resizeMode="contain"
             style={styles.icon}
           />
@@ -213,6 +258,7 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
         ref={stripScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
+        contentOffset={initialStripX === null ? undefined : { x: initialStripX, y: 0 }}
         onLayout={(e) => {
           stripWidthRef.current = e.nativeEvent.layout.width;
           scrollActiveIntoView(activeRoute);
@@ -248,7 +294,8 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
                       backgroundColor: c.chipBackground,
                       borderColor: c.chipBorder,
                     },
-                pressed ? { opacity: 0.85 } : null,
+                // 点中后立即变成选中色，不再叠加按下的变暗，否则会先暗一下再变亮。
+                pressed && !selected ? { opacity: 0.85 } : null,
               ]}
             >
               <Text
@@ -348,6 +395,9 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
         }
         onOpenCustom={() =>
           navigation.navigate('Bender', { createCustom: true })
+        }
+        onUnlockCustom={(entryPoint) =>
+          navigation.navigate('Paywall', benderListPaywallParams(entryPoint, 'workbench'))
         }
       />
 

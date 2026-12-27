@@ -174,6 +174,25 @@ export function formatInputValueForUnit(inches: number, unit: UnitSystem): strin
 }
 
 /**
+ * 数值框文本 → 计算用的正数；空、非法或越界返回 null。
+ * 长度返回英寸；角度模式（如 Kicked 90° 的 kick 角）只接受 0–90° 之间。
+ */
+export function parseFieldValue(
+  text: string,
+  unit: UnitSystem,
+  angleMode = false,
+): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (angleMode) {
+    const n = Number(trimmed.replace(/°$/, ''));
+    return Number.isFinite(n) && n > 0 && n < 90 ? n : null;
+  }
+  const inches = parseLength(trimmed, unit);
+  return inches !== null && Number.isFinite(inches) && inches > 0 ? inches : null;
+}
+
+/**
  * 单位切换时将当前输入框中的合法数值从旧单位换算到新单位（inch ↔ mm）。
  * - 空白输入或同单位切换原样返回。
  * - 合法正数按实际物理长度换算。

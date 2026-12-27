@@ -4,7 +4,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { HistoryStorage } from './historyStore.ts';
@@ -42,39 +42,78 @@ export function serializeScreenMemory<T extends Record<string, unknown>>(
   return JSON.stringify(value);
 }
 
+/** 预加载用到的批量读取能力（AsyncStorage 自带）。 */
+export interface ScreenMemoryBulkStorage {
+  getAllKeys(): Promise<readonly string[]>;
+  multiGet(keys: string[]): Promise<readonly (readonly [string, string | null])[]>;
+}
+
 export interface ScreenMemoryStore {
   load<T extends Record<string, unknown>>(key: string, initial: T): Promise<T>;
   save<T extends Record<string, unknown>>(key: string, value: T): Promise<void>;
   clear(key: string): Promise<void>;
+  /**
+   * 同步读取进程内缓存；还没读过存储时返回 null。
+   * 页面首帧直接用它，避免先画默认值、再跳成上次的输入。
+   */
+  peek<T extends Record<string, unknown>>(key: string, initial: T): T | null;
+  /** 启动时一次读完所有屏幕的记忆，之后 peek 都能同步命中。 */
+  preload(bulk: ScreenMemoryBulkStorage): Promise<void>;
 }
 
 export function createScreenMemoryStore(
   storage: HistoryStorage,
 ): ScreenMemoryStore {
+  const rawByKey = new Map<string, string | null>();
+  let allKeysRead = false;
   return {
     async load<T extends Record<string, unknown>>(
       key: string,
       initial: T,
     ): Promise<T> {
-      const raw = await storage.getItem(screenMemoryStorageKey(key));
+      const storageKey = screenMemoryStorageKey(key);
+      const raw = await storage.getItem(storageKey);
+      // 读取期间如果已经写入了新值，以新值为准。
+      if (!rawByKey.has(storageKey)) rawByKey.set(storageKey, raw);
       return parseScreenMemory(raw, initial);
     },
     async save<T extends Record<string, unknown>>(
       key: string,
       value: T,
     ): Promise<void> {
-      await storage.setItem(
-        screenMemoryStorageKey(key),
-        serializeScreenMemory(value),
-      );
+      const storageKey = screenMemoryStorageKey(key);
+      const raw = serializeScreenMemory(value);
+      rawByKey.set(storageKey, raw);
+      await storage.setItem(storageKey, raw);
     },
     async clear(key: string): Promise<void> {
+      rawByKey.set(screenMemoryStorageKey(key), null);
       await storage.removeItem(screenMemoryStorageKey(key));
+    },
+    peek<T extends Record<string, unknown>>(key: string, initial: T): T | null {
+      const raw = rawByKey.get(screenMemoryStorageKey(key));
+      if (raw === undefined && !allKeysRead) return null;
+      return parseScreenMemory(raw ?? null, initial);
+    },
+    async preload(bulk: ScreenMemoryBulkStorage): Promise<void> {
+      const keys = (await bulk.getAllKeys()).filter((key) =>
+        key.startsWith(SCREEN_MEMORY_KEY_PREFIX),
+      );
+      const pairs = keys.length > 0 ? await bulk.multiGet(keys) : [];
+      for (const [storageKey, raw] of pairs) {
+        if (!rawByKey.has(storageKey)) rawByKey.set(storageKey, raw);
+      }
+      allKeysRead = true;
     },
   };
 }
 
 const store = createScreenMemoryStore(AsyncStorage);
+
+/** 启动预加载：读失败时各屏仍按原来的方式自行异步恢复。 */
+export function preloadScreenMemory(): Promise<void> {
+  return store.preload(AsyncStorage);
+}
 
 /**
  * 恢复写入守卫：记录异步恢复完成前用户是否已改动状态。
@@ -128,20 +167,26 @@ export function settleRestoredMemory<T>(
 
 /**
  * 屏幕输入记忆 hook：挂载时恢复，之后每次状态变化立即落盘。
+ * 缓存里已有记忆时首帧就是恢复后的值；否则先用 initial，异步读完再补上。
  * 返回值与 useState 一致，便于直接替换原有 useState。
  */
 export function useScreenMemory<T extends Record<string, unknown>>(
   key: string,
   initial: T,
 ): [T, Dispatch<SetStateAction<T>>] {
-  const [state, setState] = useState<T>(initial);
+  const [cached] = useState<T | null>(() => store.peek(key, initial));
+  const [state, setState] = useState<T>(cached ?? initial);
   const initialRef = useRef(initial);
+  const restoredKeyRef = useRef(cached === null ? null : key);
   const guardRef = useRef<ScreenMemoryRestoreGuard | null>(null);
   if (guardRef.current === null) {
     guardRef.current = createScreenMemoryRestoreGuard();
+    if (cached !== null) guardRef.current.markLoaded();
   }
 
   useEffect(() => {
+    if (restoredKeyRef.current === key) return;
+    restoredKeyRef.current = null;
     const guard = guardRef.current as ScreenMemoryRestoreGuard;
     let cancelled = false;
     guard.reset();
@@ -232,13 +277,18 @@ export function useWorkbenchMemory<
   unit: UnitSystem,
   lengthKeys: readonly (keyof T)[],
 ): [T, Dispatch<SetStateAction<T>>] {
-  const [memory, setMemory] = useScreenMemory<T>(key, { ...initial, inputUnit: unit });
+  const [stored, setMemory] = useScreenMemory<T>(key, { ...initial, inputUnit: unit });
   const lengthKeysRef = useRef(lengthKeys);
   lengthKeysRef.current = lengthKeys;
+  // 渲染时就换算好：切单位的那一帧不会把 `6"` 当成 6 mm 画出来。
+  const memory = useMemo(
+    () => reconcileScreenMemoryUnit(stored, unit, lengthKeysRef.current),
+    [stored, unit],
+  );
 
   useEffect(() => {
     setMemory((prev) => reconcileScreenMemoryUnit(prev, unit, lengthKeysRef.current));
-  }, [memory.inputUnit, setMemory, unit]);
+  }, [stored.inputUnit, setMemory, unit]);
 
   return [memory, setMemory];
 }
@@ -264,6 +314,22 @@ export function setSharedObstacleHeight(inches: number | null): void {
   for (const listener of sharedObstacleListeners) {
     listener(sharedObstacleHeightInches);
   }
+}
+
+/**
+ * 「上次高度」按钮要显示的值；不需要显示时返回 null。
+ * 用户在本页改过的高度马上就会成为「上次高度」，渲染时直接当作相同处理，
+ * 否则每改一次高度、每换一次单位，按钮都会闪现一帧并把下面的内容顶开。
+ */
+export function reusableObstacleHeight(
+  shared: number | null,
+  current: number | null,
+  editedHere: boolean,
+): number | null {
+  if (shared === null) return null;
+  if (current === null) return shared;
+  if (editedHere) return null;
+  return Math.abs(shared - current) > 1e-3 ? shared : null;
 }
 
 export function useSharedObstacleHeight(): number | null {

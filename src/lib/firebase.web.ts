@@ -53,6 +53,7 @@ export function logFirebaseProPaywallViewed(
 ): void {
   logAmplitudeEvent('pro_paywall_viewed', {
     trigger_source: triggerSource,
+    ...(extra?.entry_point ? { entry_point: extra.entry_point } : {}),
     ...(extra?.scene ? { scene: extra.scene } : {}),
     ...(extra?.sku_status ? { sku_status: extra.sku_status } : {}),
     ...(extra?.price_loaded !== undefined ? { price_loaded: extra.price_loaded } : {}),

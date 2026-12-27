@@ -99,7 +99,7 @@
 
 - 首页 My Bender 之前与 Reference 页尾提供中立评分入口；自动评分仅在成功使用后返回首页空闲时请求，不与付费流程叠加。
 - Pro 页分为 My bender / Bend options / History & export，先展示明确标注的示例、免费与付费边界和折叠 FAQ。底部固定本地价格、一次性购买、恢复和退出入口。
-- 待付款显示等待确认与查询状态，保留免费使用入口；取消为中立提示，失败可重试。成功/恢复页由用户点击继续原任务，不自动跳走。
+- 待付款显示等待确认与查询状态，保留免费使用入口；取消为中立提示，失败可重试。成功/恢复页由用户点击继续原任务，不自动跳走；唯一例外是为添加弯管器而购买，买成后直接进入添加页。
 - 沿用现有字号、橙色控制面与白字/白色按压反馈；不加阴影、渐变或装饰动画。详见 [验收记录](validation/t80/README.md)。
 
 ## 8. 工单反馈（T82）
@@ -123,6 +123,7 @@
 
 - **4 Tab 信息架构（Native）**：`Bend`（冷启动直达上次使用的弯管工作台，默认 Offset）/ `Reference`（顶部收拢 3 个 NEC 电气计算器，下方为角度倍数与 Take-up 速查表）/ `History`（历史记录与一键复算）/ `Settings`（集中收容 Units、Language、My Bender & Calibration、Pro、Rating、Feedback、Trade Tools）。Web 端首页继续保留 `CalcHome` 与 SEO 着陆页结构。
 - **顶部工作台控制栏**：48pt 品牌栏右侧常驻单行全局弯管器胶囊（如 `Ideal 3/4" EMT ▾`），点击弹 `Active Bender Setup` Bottom Sheet，2 步切换管材（EMT / Rigid）、管径（1/2"–2"）与预设/已校准型号；下方 36pt 横向快切条一键切换 6 大弯形，彻底移除各页内叠床架屋的 Units / Conduit Material / BenderRow 与底部 56pt 校准推广条。
+- **弯管器列表的添加入口**：搜索框下固定一行「Don't see your bender? Add your own (Pro)」，不随列表滚动；搜不到时改为显示在空结果下方，同一时刻只出现一个。已购用户不显示 (Pro)，点击直达添加页；未购用户进付费页，返回后列表仍打开。
 - **单屏三段式布局（390×844 一屏闭环）**：
   1. **顶部遥测读数卡（FieldTelemetryCard）**：深蓝（方案 A 亮色 `#0E2038`）/ 炭蓝（方案 C 暗色 `#131D2A`）高对比仪表，主数字单行不折行（`adjustsFontSizeToFit`），内嵌 `Feasible / Tight / Impossible` 状态徽章（点击看可行性详情）、一键复制与 `1/16"` 微型卷尺直读条；
   2. **中央常驻双视图 CAD 图解（BendGuide + BendDiagram）**：默认常驻展开，上层为带障碍物与双壁管体的成品工程图，下层为 `0"` 管口直管打点下尺条（含 `SHOE UP / ROTATE 180° / ARROW / HOOK / NOTCH` 朝向符号），支持右上角全屏放大查看分步说明；

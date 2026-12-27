@@ -105,7 +105,7 @@ function setup(gw: IapGateway) {
   const events: Array<[GrowthEvent, GrowthEventParams]> = [];
   const store = createProStore(memoryStorage(), () => Promise.resolve(gw), {
     onEvent: (name, params) => events.push([name, params]),
-    timings: { loadTimeoutMs: 30, autoRetryDelayMs: 0, sleep: () => Promise.resolve() },
+    timings: { loadTimeoutMs: 30, sleep: () => new Promise<void>(() => undefined) },
   });
   return { store, events };
 }

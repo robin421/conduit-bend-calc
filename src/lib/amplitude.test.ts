@@ -888,3 +888,24 @@ test('统一遥测治理：10 个通用属性口径与 prod vs test/debug/sidelo
   assert.equal(sent[1].event_properties.build_id, '19');
   assert.equal(sent[1].event_properties.save_trigger, 'manual');
 });
+
+test('付费流程新增属性命中白名单；自定义弯管器的名称和尺寸不会上传', () => {
+  const priceStatus = {
+    app_version: '2.1.4', build_id: '22', build_type: 'release', app_env: 'production',
+    installer_source: 'google_play', is_internal_tester: false, is_internal_build: false,
+    is_test_lab: false, is_automation: false, billing_environment: 'unknown',
+    source: 'bender_picker', trigger_source: 'bender_picker', scene: 'calibration', entry_point: 'bender_list',
+    action: 'open', sku_status: 'unknown', price_loaded: false, failure_reason: 'query_failed',
+    error_code: 'E_NETWORK_ERROR', billing_response: 'NETWORK_ERROR', stage: 'query',
+    attempt: 1, from_cache: true, load_ms: 300, wait_ms: 300, product_id: 'cbc_pro_lifetime',
+  };
+  assert.deepEqual(sanitizeEventProperties(priceStatus), priceStatus);
+  assert.deepEqual(
+    sanitizeEventProperties({
+      source: 'workbench_sheet', entry_point: 'bender_search_empty', action: 'paywall',
+      profile_name: 'My Ideal', bender_name: 'My Ideal', custom_name: 'My Ideal',
+      search_query: 'my ideal', take_up: 5.5, takeUp: 5.5, radius: 4, centerlineRadius: 4,
+    }),
+    { source: 'workbench_sheet', entry_point: 'bender_search_empty', action: 'paywall' },
+  );
+});

@@ -708,6 +708,7 @@ function QuickCheckWizard({
       });
       navigation.navigate('Paywall', {
         triggerSource: rawEntrySource ?? 'guided_calibration_save',
+        entryPoint: 'calibration_save',
         intent: { kind: 'calibration' },
       });
     });

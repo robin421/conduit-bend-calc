@@ -7,6 +7,7 @@ import {
   createScreenMemoryStore,
   parseScreenMemory,
   reconcileScreenMemoryUnit,
+  reusableObstacleHeight,
   SCREEN_MEMORY_KEY_PREFIX,
   screenMemoryStorageKey,
   serializeScreenMemory,
@@ -159,4 +160,69 @@ test('reconcileScreenMemoryUnit: 切换单位物理换算，回填匹配单位�
   );
   assert.equal(legacyImperial.heightText, '152');
   assert.equal(legacyImperial.inputUnit, 'metric');
+});
+
+test('peek: 没读过存储时返回 null，预加载后同步给出上次的输入', async () => {
+  const storage = createMemoryStorage();
+  storage.data.set('@cbc:screen:offset', '{"heightText":"8\\"","angle":45}');
+  storage.data.set('other:key', 'x');
+  const store = createScreenMemoryStore(storage);
+  const requested: string[][] = [];
+  const bulk = {
+    getAllKeys: async () => [...storage.data.keys()],
+    multiGet: async (keys: string[]) => {
+      requested.push(keys);
+      return keys.map((key) => [key, storage.data.get(key) ?? null] as const);
+    },
+  };
+
+  assert.equal(store.peek('offset', initial), null);
+  await store.preload(bulk);
+  assert.deepEqual(requested, [['@cbc:screen:offset']], '只读本应用的屏幕记忆');
+  assert.deepEqual(store.peek('offset', initial), { heightText: '8"', angle: 45 });
+  assert.deepEqual(store.peek('stub', initial), initial, '没有记录的屏幕直接用默认值');
+});
+
+test('peek: 保存、清除后立即反映最新值，迟到的读取不会盖回旧值', async () => {
+  const storage = createMemoryStorage();
+  storage.data.set('@cbc:screen:offset', '{"heightText":"old"}');
+  const store = createScreenMemoryStore(storage);
+
+  const slowRead = store.preload({
+    getAllKeys: async () => ['@cbc:screen:offset'],
+    multiGet: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return [['@cbc:screen:offset', '{"heightText":"old"}']];
+    },
+  });
+  await store.save('offset', { heightText: 'new', angle: 30 });
+  await slowRead;
+  assert.equal(store.peek('offset', initial)?.heightText, 'new');
+
+  await store.clear('offset');
+  assert.deepEqual(store.peek('offset', initial), initial);
+});
+
+test('preload: 存储读失败时保持未知，页面会退回异步恢复', async () => {
+  const store = createScreenMemoryStore(createMemoryStorage());
+  await assert.rejects(
+    store.preload({
+      getAllKeys: async () => { throw new Error('disk'); },
+      multiGet: async () => [],
+    }),
+  );
+  assert.equal(store.peek('offset', initial), null);
+});
+
+test('上次高度按钮：本页刚改过高度时不闪现，换到别的弯形才显示', () => {
+  // 本页刚把 4 改成 5，共享值还停在 4：不能闪出“上次 4”。
+  assert.equal(reusableObstacleHeight(4, 5, true), null);
+  // 单位换算的舍入误差同理。
+  assert.equal(reusableObstacleHeight(3.937, 3.94, true), null);
+  // 别的弯形留下的高度，与本页不同才值得显示。
+  assert.equal(reusableObstacleHeight(4, 6, false), 4);
+  assert.equal(reusableObstacleHeight(4, 4, false), null);
+  // 本页清空了输入：允许一键填回。
+  assert.equal(reusableObstacleHeight(4, null, true), 4);
+  assert.equal(reusableObstacleHeight(null, 6, false), null);
 });

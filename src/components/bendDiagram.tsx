@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Svg, {
   Circle,
@@ -99,6 +99,13 @@ export default function BendDiagram({
   const { t } = useI18n();
   const { width: windowWidth } = useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(0);
+  const containerRef = useRef<View>(null);
+  // onLayout 晚于首帧才到，图会先按估算宽度画、再整体挪几像素；挂载时先同步量好，首帧就画对。
+  useLayoutEffect(() => {
+    containerRef.current?.measure((_x, _y, measured) => {
+      if (measured > 0) setContainerWidth(measured);
+    });
+  }, []);
   const measuredWidth =
     containerWidth > 0 ? containerWidth : windowWidth - theme.spacing.md * 2;
   const width = Math.max(240, measuredWidth);
@@ -144,6 +151,7 @@ export default function BendDiagram({
   if (!diagram) {
     return (
       <View
+        ref={containerRef}
         style={{ height, backgroundColor: theme.colors.diagramCanvas }}
         onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
       />
@@ -178,6 +186,7 @@ export default function BendDiagram({
 
   return (
     <View
+      ref={containerRef}
       style={{
         height,
         backgroundColor: c.diagramCanvas,

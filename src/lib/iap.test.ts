@@ -65,7 +65,7 @@ test('purchaseErrorMessage: 取消 → "Purchase cancelled."', () => {
 });
 
 test('purchaseErrorMessage: 网络类错误 → 网络文案', () => {
-  const expected = 'Network unavailable. Your previous purchase status is kept.';
+  const expected = "Can't reach Google Play. Check your connection and try again. Your previous purchase status is kept.";
   for (const code of [
     'E_NETWORK_ERROR',
     'E_REMOTE_ERROR',

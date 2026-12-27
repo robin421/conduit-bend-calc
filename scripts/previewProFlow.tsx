@@ -40,7 +40,7 @@ function Preview() {
     <ProPaywallView
       phase={phase} intent={intent} scene={scene}
       unlocked={state === 'purchased' || state === 'restored'}
-      available={state !== 'unavailable'} price={state === 'unavailable' ? null : 'US$4.99'}
+      price={state === 'unavailable' ? null : 'US$4.99'}
       error={state === 'error' ? 'Store connection failed. Your free calculators still work.' : state === 'cancelled' ? 'Purchase cancelled.' : null}
       onSceneChange={setScene}
       onBuy={() => { setState('purchasing'); setMessage(''); }}

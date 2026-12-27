@@ -1,8 +1,24 @@
 import type { GrowthEventParams } from './growthEvents.ts';
-import { PRO_SKU, type ProAccess, type SkuAvailability } from './iap.ts';
-import type { ProScene, PurchasePhase } from './proFlow.ts';
+import { PRO_SKU, resolveDisplayPrice, type ProAccess, type SkuAvailability } from './iap.ts';
+import type { ProEntryPoint, ProScene, PurchasePhase } from './proFlow.ts';
+
+/** 付费流程每个事件都带的来源属性；`source` 是旧字段，保留并同时带 `trigger_source`。 */
+export function paywallContextParams(params: {
+  source: string;
+  scene: ProScene;
+  entryPoint: ProEntryPoint;
+}): { source: string; trigger_source: string; scene: ProScene; entry_point: ProEntryPoint } {
+  return {
+    source: params.source,
+    trigger_source: params.source,
+    scene: params.scene,
+    entry_point: params.entryPoint,
+  };
+}
 
 export type PaywallDismissMethod = 'button' | 'back';
+/** open = 打开付费页；retry = 用户点重试；auto_retry = 自动重试拿到价格或已用完次数。 */
+export type PaywallPriceAction = 'open' | 'retry' | 'auto_retry';
 
 export interface PaywallSkuSnapshot {
   initialized: boolean;
@@ -137,10 +153,13 @@ export function buildPaywallRetryTapParams(params: {
   };
 }
 
-/** 价格状态（每次打开付费墙 / 每次重试各上报一次，商店加载结束后）。 */
+/** 价格状态（每次打开付费墙 / 每次重试各上报一次，商店加载结束后；自动重试有结果时再补一次）。 */
 export interface PaywallPriceStatusSnapshot {
   skuAvailability: SkuAvailability;
   productPrice: string | null;
+  cachedPrice?: string | null;
+  skuAttempt?: number;
+  skuRetryPending?: boolean;
   skuFailureReason: string | null;
   skuErrorCode: string | null;
   skuBillingResponse?: string | null;
@@ -149,13 +168,16 @@ export interface PaywallPriceStatusSnapshot {
 
 /**
  * pro_paywall_price_status：无论成功、SKU 缺失、连接失败还是超时都上报，
- * 是"价格加载成功率"的唯一口径（分母 = 事件数，分子 = price_loaded=true）。
+ * 是"价格加载成功率"的唯一口径（按人算：任意一次 price_loaded=true 即成功）。
+ * price_loaded 只看这次有没有从商店拿到价格，显示缓存价格时仍为 false、from_cache=true。
  */
 export function buildPaywallPriceStatusParams(params: {
   source: string;
   scene: ProScene;
-  action: 'open' | 'retry';
+  action: PaywallPriceAction;
   loadMs: number;
+  /** 从打开付费页到现在一共过了多久。 */
+  waitMs?: number;
   snapshot: PaywallPriceStatusSnapshot;
 }): GrowthEventParams {
   const priceLoaded = params.snapshot.skuAvailability === 'available' && Boolean(params.snapshot.productPrice);
@@ -169,7 +191,15 @@ export function buildPaywallPriceStatusParams(params: {
     ...(!priceLoaded && params.snapshot.skuErrorCode ? { error_code: params.snapshot.skuErrorCode } : {}),
     ...(!priceLoaded && params.snapshot.skuBillingResponse ? { billing_response: params.snapshot.skuBillingResponse } : {}),
     ...(!priceLoaded && params.snapshot.skuFailureStage ? { stage: params.snapshot.skuFailureStage } : {}),
+    ...(params.snapshot.skuAttempt ? { attempt: params.snapshot.skuAttempt } : {}),
+    from_cache: resolveDisplayPrice({ ...params.snapshot, cachedPrice: params.snapshot.cachedPrice ?? null }).fromCache,
     load_ms: Math.max(0, Math.round(params.loadMs)),
+    ...(params.waitMs !== undefined ? { wait_ms: Math.max(0, Math.round(params.waitMs)) } : {}),
     product_id: PRO_SKU,
   };
+}
+
+/** 上报时没拿到价格、但还会自动重试：等重试有结果后再补报一次。 */
+export function isAwaitingAutoRetry(snapshot: PaywallPriceStatusSnapshot): boolean {
+  return !snapshot.productPrice && snapshot.skuRetryPending === true;
 }

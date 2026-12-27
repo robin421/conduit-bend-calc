@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { stubFeasibility } from '../calculators/feasibility/feasibility';
@@ -45,6 +45,7 @@ import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  parseFieldValue,
   type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
@@ -73,7 +74,8 @@ export default function StubScreen({ route, navigation }: Props) {
     STUB_LENGTH_KEYS,
   );
   const { heightText } = memory;
-  const [heightInches, setHeightInches] = useState<number | null>(null);
+  // 渲染时直接解析：换弯形、换单位的那一帧就是最终数值，不会先显示旧值再跳一下。
+  const heightInches = useMemo(() => parseFieldValue(heightText, unit), [heightText, unit]);
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
   );
@@ -100,7 +102,8 @@ export default function StubScreen({ route, navigation }: Props) {
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
-  useEffect(() => {
+  // 画出来之前就填好历史数值，否则会先闪一帧本页原来的输入。
+  useLayoutEffect(() => {
     if (!focused || !backfill || !customSpecsReady || appliedBackfill.current === backfill) {
       return;
     }
@@ -297,7 +300,6 @@ export default function StubScreen({ route, navigation }: Props) {
           noteReviewInteraction();
           setHeightText(text);
         }}
-        onParsedChange={setHeightInches}
         unit={unit}
         placeholder={unit === 'metric' ? t('placeholder.mm300') : t('placeholder.inch12')}
       />

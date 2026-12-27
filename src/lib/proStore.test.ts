@@ -115,7 +115,7 @@ function createStore(
   storage?: HistoryStorage & { data: Map<string, string> },
 ): { store: ProStore; storage: HistoryStorage & { data: Map<string, string> } } {
   const mem = storage ?? createMemoryStorage();
-  return { store: createProStore(mem, () => Promise.resolve(gateway), { timings: { sleep: () => Promise.resolve() } }), storage: mem };
+  return { store: createProStore(mem, () => Promise.resolve(gateway), { timings: { sleep: () => new Promise<void>(() => undefined) } }), storage: mem };
 }
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -249,7 +249,7 @@ test('restore 网络异常 → ok=false + 网络文案', async () => {
   const result = await store.restore();
   assert.equal(result.ok, false);
   assert.equal(result.found, false);
-  assert.equal(result.message, 'Network unavailable. Your previous purchase status is kept.');
+  assert.equal(result.message, "Can't reach Google Play. Check your connection and try again. Your previous purchase status is kept.");
 });
 
 test('buy 成功 → 经购买更新监听授权并 finish（非消耗）', async () => {
@@ -339,7 +339,9 @@ test('setGateway 替换网关后可重新 init', async () => {
 
 test('buy 时网关不可用 → 不可用文案且不抛异常', async () => {
   const storage = createMemoryStorage();
-  const store = createProStore(storage, () => Promise.reject(new Error('no module')));
+  const store = createProStore(storage, () => Promise.reject(new Error('no module')), {
+    timings: { sleep: () => new Promise<void>(() => undefined) },
+  });
   const result = await store.buy();
   assert.equal(result.ok, false);
   // fail-fast：sku 未知时直接拒绝，不走到 requestPurchase

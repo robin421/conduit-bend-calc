@@ -38,9 +38,24 @@ export function shouldShowHomeStarter(input: HomeStarterInput): boolean {
 
 type StarterStorage = Pick<HistoryStorage, 'getItem' | 'setItem'>;
 
-export async function loadHomeStarterState(
-  storage: StarterStorage,
-): Promise<{ starterUsed: boolean; successfulCalcCount: number }> {
+export interface HomeStarterState {
+  starterUsed: boolean;
+  successfulCalcCount: number;
+}
+
+let cachedState: HomeStarterState | null = null;
+
+/** 最近一次读到的状态，供首帧直接决定要不要放示例卡；没读过时为 null。 */
+export function getCachedHomeStarterState(): HomeStarterState | null {
+  return cachedState;
+}
+
+export async function loadHomeStarterState(storage: StarterStorage): Promise<HomeStarterState> {
+  cachedState = await readHomeStarterState(storage);
+  return cachedState;
+}
+
+async function readHomeStarterState(storage: StarterStorage): Promise<HomeStarterState> {
   try {
     const [used, review] = await Promise.all([
       storage.getItem(HOME_STARTER_STORAGE_KEY),

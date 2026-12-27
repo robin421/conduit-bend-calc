@@ -5,10 +5,13 @@ import { PRO_SKU } from './iap.ts';
 import {
   buildPaywallBuyTapParams,
   buildPaywallDismissParams,
+  buildPaywallPriceStatusParams,
   buildPaywallRetryTapParams,
   buildPaywallSkuLoadedParams,
   buildPaywallViewedExtra,
+  isAwaitingAutoRetry,
   isPaywallSkuPending,
+  paywallContextParams,
   shouldEmitPaywallDismiss,
   shouldEmitPaywallSkuLoaded,
 } from './paywallTelemetry.ts';
@@ -225,4 +228,41 @@ test('Paywall 事件参数构造：透传 has_personal_data 与 has_hidden_histo
       has_hidden_history: true,
     },
   );
+});
+
+test('来源属性：保留 source，同时带 trigger_source、scene 和 entry_point', () => {
+  assert.deepEqual(
+    paywallContextParams({ source: 'direct', scene: 'calibration', entryPoint: 'settings' }),
+    { source: 'direct', trigger_source: 'direct', scene: 'calibration', entry_point: 'settings' },
+  );
+});
+
+test('价格状态：显示缓存价格不算加载成功，并带尝试次数和等待时间', () => {
+  const offline = {
+    skuAvailability: 'unknown', productPrice: null, cachedPrice: '$4.99',
+    skuFailureReason: 'query_failed', skuErrorCode: 'E_NETWORK_ERROR', skuAttempt: 1, skuRetryPending: true,
+  } as const;
+  const params = buildPaywallPriceStatusParams({
+    source: 'bender_picker', scene: 'calibration', action: 'open', loadMs: 300, waitMs: 300.6, snapshot: offline,
+  });
+  assert.equal(params.price_loaded, false);
+  assert.equal(params.from_cache, true);
+  assert.equal(params.attempt, 1);
+  assert.equal(params.wait_ms, 301);
+
+  const recovered = buildPaywallPriceStatusParams({
+    source: 'bender_picker', scene: 'calibration', action: 'auto_retry', loadMs: 7300, waitMs: 7300,
+    snapshot: { ...offline, skuAvailability: 'available', productPrice: '$4.99', skuFailureReason: null, skuErrorCode: null, skuAttempt: 3, skuRetryPending: false },
+  });
+  assert.equal(recovered.price_loaded, true);
+  assert.equal(recovered.from_cache, false);
+  assert.equal(recovered.attempt, 3);
+  assert.equal(recovered.action, 'auto_retry');
+});
+
+test('只有没拿到价格且还会自动重试时，才等结果补报', () => {
+  const base = { skuAvailability: 'unknown', productPrice: null, skuFailureReason: 'timeout', skuErrorCode: null } as const;
+  assert.equal(isAwaitingAutoRetry({ ...base, skuRetryPending: true }), true);
+  assert.equal(isAwaitingAutoRetry({ ...base, skuRetryPending: false }), false);
+  assert.equal(isAwaitingAutoRetry({ ...base, productPrice: '$4.99', skuRetryPending: true }), false);
 });

@@ -248,6 +248,9 @@ test('电工术语口径：desplazamiento / conducto / contracción / subida', (
   assert.match(terms, /contracción/i);
   assert.match(terms, /subida de 90°/i);
   assert.match(terms, /recogida/i);
+  // 弯管器统一用 dobladora，和商店页一致
+  assert.match(terms, /dobladora/i);
+  assert.doesNotMatch(terms, /\bdoblador(es)?\b/i);
   // 不要用 tubería（brief 指定 conducto 并保持一致）
   assert.doesNotMatch(terms, /tuber/i);
 });
@@ -339,9 +342,32 @@ test('T40 全量原生屏词条（Conduit Fill / BenderPicker / BendGuide / Wire
   assert.equal(translate('es', 'voltageDrop.oneWayLength'), 'Distancia de ida');
   assert.equal(translate('es', 'lookup.title'), 'Referencia rápida');
   assert.equal(translate('es', 'lookup.stubSection'), 'Recogida de subida de 90° (EMT)');
-  assert.equal(translate('es', 'rolling.benderRotationShort'), 'Rotación del doblador');
+  assert.equal(translate('es', 'rolling.benderRotationShort'), 'Rotación de la dobladora');
   assert.equal(
     translate('es', 'kicked90.layoutNote', { distance: '12"', angle: 15 }),
     'Dobla primero 90°, mide 12" a lo largo del conducto desde Marca 1 hasta Marca 2 y luego dobla 15°',
   );
+});
+
+test('弯管器列表入口与价格加载说明：en / es 文案与约定一致', () => {
+  assert.equal(translate('en', 'benderSheet.addOwnPro'), "Don't see your bender? Add your own (Pro)");
+  assert.equal(translate('es', 'benderSheet.addOwnPro'), '¿No ves tu dobladora? Agrega la tuya (Pro)');
+  assert.equal(translate('es', 'paywall.ownBender.title'), 'Calcula con tu propia dobladora');
+  assert.match(translate('en', 'paywall.cachedPriceNote'), /Google Play checkout/);
+  assert.match(translate('es', 'paywall.cachedPriceNote'), /Google Play/);
+  // 每种失败原因的说明互不相同，两种语言都有。
+  const keys = [
+    'paywall.storeUnavailable.connection', 'paywall.storeUnavailable.account', 'paywall.storeUnavailable.updateStore',
+    'paywall.storeUnavailable.billingUnsupported', 'paywall.storeUnavailable.productEmpty', 'paywall.storeUnavailableCaption',
+  ] as const;
+  for (const lang of ['en', 'es'] as const) {
+    assert.equal(new Set(keys.map((key) => translate(lang, key))).size, keys.length);
+  }
+  // 只说连不上 Google Play，不断定用户没联网。
+  for (const key of ['paywall.storeUnavailable.connection', 'paywall.msg.network'] as const) {
+    assert.match(translate('en', key), /^Can't reach Google Play/);
+    assert.match(translate('es', key), /^No se puede conectar con Google Play/);
+    assert.doesNotMatch(translate('en', key), /offline|no internet|network unavailable/i);
+    assert.doesNotMatch(translate('es', key), /sin conexión|sin internet/i);
+  }
 });

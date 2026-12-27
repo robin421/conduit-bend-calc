@@ -10,7 +10,7 @@ import {
 
 import { useI18n } from '../i18n';
 import {
-  parseLength,
+  parseFieldValue,
   sanitizeInputForUnit,
   type UnitSystem,
 } from '../lib/units';
@@ -92,16 +92,10 @@ export default function FractionField({
     }
   }, [angleMode, disableUnitSanitize, onChangeText, unit, value]);
 
-  const parsed = useMemo(() => {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    if (angleMode) {
-      const n = Number(trimmed.replace(/°$/, ''));
-      return Number.isFinite(n) && n > 0 && n < 90 ? n : null;
-    }
-    const inches = parseLength(trimmed, unit);
-    return inches !== null && Number.isFinite(inches) && inches > 0 ? inches : null;
-  }, [angleMode, unit, value]);
+  const parsed = useMemo(
+    () => parseFieldValue(value, unit, angleMode),
+    [angleMode, unit, value],
+  );
 
   const isError = value.trim() !== '' && parsed === null;
 

@@ -7,6 +7,8 @@
 ## 解读口径（必读）
 
 - **按 `app_version` 切分**。价格诊断字段从 1.12.5 起才有；`pro_paywall_price_status` 从 1.12.2 起才有。
+- **价格成功率按人算**：同一人任意一次 `price_loaded = true` 即算成功。2.1.3 之后的版本断网会自动重试，一次打开可能报两条（`open` + `auto_retry`），按次数算不可比。显示手机上存的旧价格时仍是 `price_loaded = false`，另带 `from_cache = true`。
+- **`bender_changed` 在 2.1.3 及之前偏低**：选中内置弯管器时，列表里切换管材、管径和搜索会立刻被弹回，几乎选不到 Rigid。跨版本不可比。
 - **`history_saved` 是自动保存**（`trigger: 'auto'`，结果出现 800ms 后写入），不代表用户主动保存。复用率 = `history_reused` 用户 / 有 ≥2 次计算会话的用户。
 - **`calculation_completed` 用 1000ms 防抖**，输入中途停顿也会记一次，因此偏高。
 - **留存看 28 天内第 2 次计算会话**，不看 D1/D7（弯管按工单发生）。
@@ -31,6 +33,7 @@
 | `bend_tab_order_changed` | 智能排序引导曝光/采纳/关闭、手动调序、按频次一键排序、恢复默认 | `action` (`prompt_shown`/`prompt_accepted`/`prompt_dismissed`/`manual_move`/`pin_first`/`auto_sort`/`reset_default`), `source` (`strip_banner`/`strip_button`/`strip_long_press`/`settings`), `tool_name` | 全部 |
 | `bender_sheet_opened` | 打开全局弯管器设置底盘 | `source` (`workbench_header`/`settings`) | 全部 |
 | `bender_changed` | 切换弯管器预设、已校准档案、自定义档案或 Stub 快捷管径 | `source` (`workbench_sheet`/`settings_sheet`/`stub_quick`), `mode` (`EMT`/`Rigid`), `action` (`preset`/`calibrated`/`custom`) | 全部 |
+| `bender_custom_entry_viewed` / `bender_custom_entry_tapped` | 弯管器列表里「添加自己的弯管器」入口曝光 / 点击；每次打开列表，两个位置各记一次曝光 | `source` (`workbench_sheet`/`settings_sheet`), `entry_point` (`bender_list` 固定行 / `bender_search_empty` 搜索无结果), `action` (`paywall` 未购 / `form` 已购直接进添加页)。不带弯管器名称和尺寸 | 全部（2.1.3 之后） |
 | `fraction_keypad_used` | 关闭内置 1/16" 分数键盘且发生过有效编辑（单次会话聚合 1 条，绝不每键上报） | `tool_name`, `unit_mode`, `action` (`digits_only`/`with_fraction`/`with_16ths`/`with_nudge`) | Android / iOS |
 | `diagram_expanded` | 点击常驻双视图 CAD 图解右上角放大全屏按钮 | `tool_name`, `bend_type` | 全部 |
 | `feasibility_badge_tapped` | 点击遥测卡 `Feasible`/`Tight`/`Impossible` 状态徽章打开详情 | `tool_name`, `outcome` | 全部 |
@@ -57,8 +60,8 @@
 ### 4. Pro 商业化
 | 事件 | 触发 | 关键属性 |
 |---|---|---|
-| `pro_paywall_viewed` | 付费墙曝光 | `trigger_source`, `scene`, `sku_status`, `price_loaded`（打开时刻） |
-| `pro_paywall_price_status` | 每次打开或重试，在商店加载结束后 | `action`, `price_loaded`, `failure_reason`, `error_code`, **`billing_response`**, **`stage`**（1.12.5 起）, `load_ms` |
+| `pro_paywall_viewed` | 付费墙曝光 | `trigger_source`, `entry_point`, `scene`, `sku_status`, `price_loaded`（打开时刻） |
+| `pro_paywall_price_status` | 每次打开或重试，在第一次查询结束后；若那次没拿到且还有自动重试，拿到价格或次数用完时再补报一条 | `action` = `open` / `retry` / `auto_retry`, `price_loaded`, `failure_reason`, `error_code`, **`billing_response`**, **`stage`**（1.12.5 起）, `load_ms`（本次等待；`auto_retry` 从打开付费页算起）, `attempt`（这一轮第几次查询）, `from_cache`, `wait_ms`（从打开付费页算起） |
 | `pro_paywall_sku_loaded` | 从加载中变为可用或不可用 | `sku_status` |
 | `pro_retry_tapped` / `pro_buy_tapped` | 点击重试 / 购买 | `scene`, `sku_status` |
 | `pro_checkout_started` | 已拉起 Play 结账 | `source`, `scene` |
@@ -67,6 +70,10 @@
 | `pro_restore_started` / `pro_restore_result` | 恢复购买 | `outcome` = found / not_found / failed；failed 时带 `error_code`, `billing_response` 或 `failure_reason='timeout'` |
 | `pro_paywall_dismissed` | 关闭付费墙 | `dismiss_method` |
 | `pro_preview_changed` / `pro_paywall_demo_interacted` / `pro_next_step_started` | 付费墙内交互 | `scene`, `action` |
+
+**来源属性**（2.1.3 之后）：上表付费流程各事件统一带 `trigger_source`、`source`、`scene`、`entry_point`（`pro_paywall_viewed` 不带 `source`）。`trigger_source` 与 `source` 同值，都沿用旧值（设置页按钮一直记为 `direct`）；要区分具体入口用 `entry_point`：
+`settings`（设置页按钮） · `bender_list`（弯管器列表固定行） · `bender_search_empty`（搜索无结果） · `history`（历史上限或导出） · `bend_alternatives`（替代方案） · `calibration_save`（校准保存） · `bender_setup`（弯管器设置页内的解锁按钮） · `pending_resume`（继续未完成的购买） · `other`。
+例外：上次付款待确认、重启后才到账的购买没有来源属性。
 
 **`billing_response`**（由原生错误文案还原，见 `iap.ts` `billingResponseFromError`）：
 `SERVICE_DISCONNECTED` · `NETWORK_ERROR` · `SERVICE_UNAVAILABLE` · `BILLING_UNAVAILABLE`（常见于 Play 未登录、地区不支持或 Play 商店版本过旧） · `FEATURE_NOT_SUPPORTED` · `ITEM_UNAVAILABLE` · `DEVELOPER_ERROR` · `ERROR` · `PLAY_SERVICES_UNAVAILABLE`（设备无 GMS） · `AUTO_INIT_FAILED` · `CONNECTION_FALSE` · `OTHER`。

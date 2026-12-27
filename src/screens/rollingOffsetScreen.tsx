@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import {
@@ -43,6 +43,7 @@ import {
   formatLength,
   formatMeasurement,
   formatTotalInchesHint,
+  parseFieldValue,
   type UnitSystem,
 } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
@@ -75,8 +76,9 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
     ROLLING_LENGTH_KEYS,
   );
   const { riseText, rollText, angle } = memory;
-  const [riseInches, setRiseInches] = useState<number | null>(null);
-  const [rollInches, setRollInches] = useState<number | null>(null);
+  // 渲染时直接解析：换弯形、换单位的那一帧就是最终数值，不会先显示旧值再跳一下。
+  const riseInches = useMemo(() => parseFieldValue(riseText, unit), [riseText, unit]);
+  const rollInches = useMemo(() => parseFieldValue(rollText, unit), [rollText, unit]);
   const [rollOpenToken, setRollOpenToken] = useState(0);
   const [userTouched, setUserTouched] = useState<boolean>(
     () => Boolean(route.params?.backfill),
@@ -118,7 +120,8 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
   const backfill = route.params?.backfill;
   const appliedBackfill = useRef<typeof backfill>(undefined);
 
-  useEffect(() => {
+  // 画出来之前就填好历史数值，否则会先闪一帧本页原来的输入。
+  useLayoutEffect(() => {
     if (!focused || !backfill || !customSpecsReady || appliedBackfill.current === backfill) {
       return;
     }
@@ -302,7 +305,6 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
           noteReviewInteraction();
           setRiseText(text);
         }}
-        onParsedChange={setRiseInches}
         unit={unit}
         placeholder={unit === 'metric' ? t('placeholder.mm150') : t('placeholder.inch6')}
       />
@@ -316,7 +318,6 @@ export default function RollingOffsetScreen({ route, navigation }: Props) {
           noteReviewInteraction();
           setRollText(text);
         }}
-        onParsedChange={setRollInches}
         unit={unit}
         placeholder={unit === 'metric' ? t('placeholder.mm200') : t('placeholder.inch8')}
       />

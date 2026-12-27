@@ -62,7 +62,8 @@ export default function AngleBar({
                       backgroundColor: c.chipBackground,
                       borderColor: c.chipBorder,
                     },
-                pressed ? { opacity: 0.85 } : null,
+                // 选中后不再叠加变暗，否则会先暗一下再亮起来。
+                pressed && !selected ? { opacity: 0.85 } : null,
               ]}
             >
               {dotColor ? (

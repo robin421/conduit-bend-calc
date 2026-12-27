@@ -12,10 +12,14 @@ export type GrowthEvent =
   | 'home_starter_tapped'
   | 'bend_tab_switched' | 'bend_tab_order_changed'
   | 'bender_sheet_opened' | 'bender_changed'
+  | 'bender_custom_entry_viewed' | 'bender_custom_entry_tapped'
   | 'fraction_keypad_used' | 'diagram_expanded' | 'feasibility_badge_tapped'
   | 'bottom_tab_switched';
 export interface GrowthEventParams {
   source?: string;
+  trigger_source?: string;
+  /** 付费页的真实入口，取值见 proFlow.ts ProEntryPoint。 */
+  entry_point?: string;
   outcome?: string;
   scene?: string;
   action?: string;
@@ -43,4 +47,10 @@ export interface GrowthEventParams {
   trigger?: string;
   save_trigger?: 'auto' | 'manual';
   load_ms?: number;
+  /** 这一轮价格查询的第几次尝试（1 起）。 */
+  attempt?: number;
+  /** 上报时页面显示的是不是缓存价格。 */
+  from_cache?: boolean;
+  /** 从打开付费页到上报一共过了多久。 */
+  wait_ms?: number;
 }

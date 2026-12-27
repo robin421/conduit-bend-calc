@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
 import {
   cancelJobReminder,
+  getCachedJobReminderStatus,
   getJobReminderStatus,
   scheduleNextMorningReminder,
   subscribeJobReminderStatus,
@@ -26,12 +27,7 @@ export default function JobReminderChip({ route, summary = '' }: JobReminderChip
   const theme = useTheme();
   const { t } = useI18n();
   const isFocused = useIsFocused();
-  const [status, setStatus] = useState<JobReminderStatus>({
-    enabled: false,
-    triggerAtMs: null,
-    route: null,
-    summary: null,
-  });
+  const [status, setStatus] = useState<JobReminderStatus>(getCachedJobReminderStatus);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

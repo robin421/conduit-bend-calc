@@ -25,6 +25,7 @@ import { useDebouncedCalculationCompleted } from './useDebouncedCalculationCompl
 export type UnitSystemSlug = 'fractional' | 'decimal' | 'metric';
 
 export interface ProPaywallViewedParams {
+  entry_point?: string;
   scene?: string;
   sku_status?: string;
   price_loaded?: boolean;
@@ -183,6 +184,7 @@ export function logFirebaseProPaywallViewed(
 ): void {
   const params: Record<string, string | boolean | undefined> = {
     trigger_source: triggerSource,
+    ...(extra?.entry_point ? { entry_point: extra.entry_point } : {}),
     ...(extra?.scene ? { scene: extra.scene } : {}),
     ...(extra?.sku_status ? { sku_status: extra.sku_status } : {}),
     ...(extra?.price_loaded !== undefined ? { price_loaded: extra.price_loaded } : {}),
