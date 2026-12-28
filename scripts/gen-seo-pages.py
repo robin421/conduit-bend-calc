@@ -3073,6 +3073,20 @@ def render_page(page: dict, base_url: str, ga4_id: str | None) -> str:
         quick_links = [(f"/{slug}/", label) for slug, label in tools_list[:3]]
     faqs = page.get("faqs", [])
     raw_body = page["body"] + render_faq_section(faqs, lang)
+    # A single contextual link on three English learning articles, not on the calculator or paywall.
+    # The destination uses the existing privacy-preserving web analytics; no additional SDK.
+    if page["slug"] in {"conduit-bending-formula", "conduit-bending-chart", "offset-multiplier-guide"}:
+        practice_url = (
+            "https://electrician.wattflow.net/us/electrical-theory-questions/"
+            "?utm_source=bendcalc&utm_medium=referral&utm_campaign=electrician_practice"
+            f"&utm_content={page['slug']}"
+        )
+        raw_body += (
+            '<section aria-label="Electrician practice"><h2>Studying electrical theory?</h2>'
+            '<p>Try free electrical theory practice questions with answer explanations. '
+            'These are study exercises, not official licensing exam questions. '
+            f'<a href="{html.escape(practice_url)}">Free electrician practice questions</a>.</p></section>'
+        )
     body = enhance_body_html(
         raw_body,
         tool_url,
