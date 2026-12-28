@@ -33,7 +33,32 @@ execFileSync('python3', [join(root, 'scripts/gen-seo-pages.py'), outDir, 'https:
 const pages = new Map(
   MINI_CALC_SLUGS.map((slug) => [slug, readFileSync(join(outDir, slug, 'index.html'), 'utf8')]),
 );
+const PRACTICE_LINK_SLUGS = ['conduit-bending-formula', 'conduit-bending-chart', 'offset-multiplier-guide'];
+const practicePages = new Map(
+  [...PRACTICE_LINK_SLUGS, '6-inch-offset-3-4-emt-30-degrees', 'es/offset-6-pulgadas-emt-3-4-30-grados']
+    .map((slug) => [slug, readFileSync(join(outDir, slug, 'index.html'), 'utf8')]),
+);
 rmSync(outDir, { recursive: true });
+
+test('免费电工理论链接仅出现在三篇相关英文学习文章，并保留来源归因', () => {
+  for (const [slug, html] of practicePages) {
+    const matches = [...html.matchAll(/href="(https:\/\/electrician\.wattflow\.net[^"]+)"/g)];
+    if (!PRACTICE_LINK_SLUGS.includes(slug)) {
+      assert.equal(matches.length, 0, slug);
+      continue;
+    }
+    assert.equal(matches.length, 1, slug);
+    const url = new URL(matches[0][1].replaceAll('&amp;', '&'));
+    assert.equal(url.pathname, '/us/electrical-theory-questions/');
+    assert.equal(url.searchParams.get('utm_source'), 'bendcalc');
+    assert.equal(url.searchParams.get('utm_medium'), 'referral');
+    assert.equal(url.searchParams.get('utm_campaign'), 'electrician_practice');
+    assert.equal(url.searchParams.get('utm_content'), slug);
+    assert.ok(html.includes('not official licensing exam questions'));
+    assert.ok(html.includes('seo_landing_cta_clicked'));
+    assert.ok(html.includes('google_play_cta_clicked'));
+  }
+});
 
 type Numbers = Record<string, number>;
 const sandbox = {
