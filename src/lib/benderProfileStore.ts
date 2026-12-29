@@ -19,6 +19,7 @@ import {
   profileSpecKey,
   profileToSpec,
   specToProfile,
+  standardCounterpart,
   standardProfileId,
   standardProfiles,
   type BenderProfile,
@@ -33,11 +34,35 @@ export const LEGACY_CUSTOM_SPECS_KEY = 'bendcalc:customSpecs:v1';
 /** 最近使用弯管器保留上限。 */
 export const RECENT_BENDER_LIMIT = 4;
 
+/** off = 没有通行证或已买断；active = 新存的档案打上标记；expired = 带标记的档案锁住。 */
+export type PassMode = 'off' | 'active' | 'expired';
+
 export interface ProfileState {
   version: 1;
   userProfiles: BenderProfile[];
   activeId: string;
   recentIds?: string[];
+  passMode?: Exclude<PassMode, 'off'>;
+  /** 到期时正在用的档案和替换它的标准档案；再次解锁后据此换回来。 */
+  passReturn?: { lockedId: string; standardId: string };
+}
+
+/** 通行证状态变化对当前弯管器的影响，供界面明确告诉用户。 */
+export interface PassModeChange {
+  from: PassMode;
+  to: PassMode;
+  /** 被换下的档案和换上的标准档案。 */
+  switchedOff: { profile: BenderProfile; standard: BenderProfile } | null;
+  /** 重新解锁后换回来的档案。 */
+  switchedBack: BenderProfile | null;
+}
+
+export function isPassLocked(state: Pick<ProfileState, 'passMode'>, profile: BenderProfile): boolean {
+  return state.passMode === 'expired' && profile.proPass === true;
+}
+
+function usableProfiles(state: ProfileState): BenderProfile[] {
+  return state.userProfiles.filter((profile) => !isPassLocked(state, profile));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -96,11 +121,18 @@ export function parseProfileState(raw: string | null): ProfileState | null {
           .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
           .slice(0, RECENT_BENDER_LIMIT)
       : undefined;
+    const passReturn = isRecord(parsed.passReturn)
+      && typeof parsed.passReturn.lockedId === 'string'
+      && typeof parsed.passReturn.standardId === 'string'
+      ? { lockedId: parsed.passReturn.lockedId, standardId: parsed.passReturn.standardId }
+      : null;
     return {
       version: 1,
       userProfiles,
       activeId: parsed.activeId,
       ...(recentIds && recentIds.length > 0 ? { recentIds } : {}),
+      ...(parsed.passMode === 'active' || parsed.passMode === 'expired' ? { passMode: parsed.passMode } : {}),
+      ...(passReturn ? { passReturn } : {}),
     };
   } catch {
     return null;
@@ -217,6 +249,7 @@ export interface BenderProfileStore {
   remove(id: string): void;
   setCalibrationOffset(id: string, offset: number, now: number): void;
   selectSpecByValue(spec: BenderSpec): void;
+  setPassMode(mode: PassMode): Promise<PassModeChange | null>;
   subscribe(listener: (state: ProfileState) => void): () => void;
 }
 
@@ -240,10 +273,13 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
   }
 
   function mergeUpsert(base: ProfileState, profile: BenderProfile): ProfileState {
-    const rest = base.userProfiles.filter(
-      (item) => item.id !== profile.id && item.name !== profile.name,
-    );
-    return { ...base, userProfiles: [profile, ...rest] };
+    const same = (item: BenderProfile) => item.id === profile.id || item.name === profile.name;
+    const { proPass: _previousMark, ...clean } = profile;
+    // 覆盖的是本来就免费可用的档案时不打标记，到期后不能把它收走。
+    const viaPass = base.passMode === 'active'
+      && !base.userProfiles.some((item) => same(item) && !item.proPass);
+    const saved: BenderProfile = viaPass ? { ...clean, proPass: true } : clean;
+    return { ...base, userProfiles: [saved, ...base.userProfiles.filter((item) => !same(item))] };
   }
 
   async function ensureLoaded(): Promise<ProfileState> {
@@ -262,7 +298,7 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
           dirty = true;
         }
         if (pendingActiveId) {
-          const all = allProfiles(next.userProfiles);
+          const all = allProfiles(usableProfiles(next));
           if (all.some((p) => p.id === pendingActiveId)) {
             next = {
               ...next,
@@ -290,6 +326,8 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
       void ensureLoaded();
       return;
     }
+    const target = cachedState.userProfiles.find((item) => item.id === id);
+    if (target && isPassLocked(cachedState, target)) return;
     const recentIds = withRecentProfileId(cachedState.recentIds, id);
     if (
       cachedState.activeId === id &&
@@ -331,7 +369,7 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
 
   function selectSpecByValue(spec: BenderSpec): void {
     const key = specKey(spec);
-    const candidates = allProfiles(cachedState?.userProfiles ?? pendingUpserts);
+    const candidates = allProfiles(cachedState ? usableProfiles(cachedState) : pendingUpserts);
     const match = candidates.find((profile) => profileSpecKey(profile) === key);
     if (match) {
       setActive(match.id);
@@ -342,6 +380,40 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
     setActive(profile.id);
   }
 
+  async function setPassMode(mode: PassMode): Promise<PassModeChange | null> {
+    await ensureLoaded();
+    const current = cachedState!;
+    const from = current.passMode ?? 'off';
+    if (from === mode) return null;
+    const { passMode: _mode, passReturn, ...base } = current;
+    const change: PassModeChange = { from, to: mode, switchedOff: null, switchedBack: null };
+    if (mode === 'expired') {
+      const next: ProfileState = { ...base, passMode: 'expired' };
+      const active = base.userProfiles.find((item) => item.id === base.activeId);
+      if (!active?.proPass) {
+        persist(next);
+        return change;
+      }
+      const standard = standardCounterpart(active);
+      persist({
+        ...next,
+        activeId: standard.id,
+        recentIds: withRecentProfileId(base.recentIds, standard.id),
+        passReturn: { lockedId: active.id, standardId: standard.id },
+      });
+      return { ...change, switchedOff: { profile: active, standard } };
+    }
+    const next: ProfileState = mode === 'active' ? { ...base, passMode: 'active' } : base;
+    // 到期后用户自己换过弯管器，就尊重他现在的选择。
+    const back = passReturn && base.activeId === passReturn.standardId
+      ? base.userProfiles.find((item) => item.id === passReturn.lockedId) ?? null
+      : null;
+    persist(back
+      ? { ...next, activeId: back.id, recentIds: withRecentProfileId(base.recentIds, back.id) }
+      : next);
+    return { ...change, switchedBack: back };
+  }
+
   return {
     load: ensureLoaded,
     getState: () => cachedState,
@@ -350,6 +422,7 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
     remove,
     setCalibrationOffset,
     selectSpecByValue,
+    setPassMode,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -380,6 +453,17 @@ export function upsertProfile(profile: BenderProfile): void {
   defaultStore.upsert(profile);
 }
 
+export function setProfilePassMode(mode: PassMode): Promise<PassModeChange | null> {
+  return defaultStore.setPassMode(mode);
+}
+
+/** 历史记录用的是一个已锁住的档案时返回它，好提示用户这次会改用别的弯管器。 */
+export function lockedProfileForSpecKey(key: string | undefined): BenderProfile | null {
+  const state = defaultStore.getState();
+  if (!state || !key) return null;
+  return state.userProfiles.find((item) => isPassLocked(state, item) && profileSpecKey(item) === key) ?? null;
+}
+
 export function removeProfile(id: string): void {
   defaultStore.remove(id);
 }
@@ -391,7 +475,9 @@ export function setProfileCalibrationOffset(id: string, offset: number, now: num
 
 export interface UseBenderProfilesResult {
   profiles: BenderProfile[];
+  /** 此刻能用的用户档案；通行证到期后锁住的不在里面。 */
   userProfiles: BenderProfile[];
+  lockedProfiles: BenderProfile[];
   recentProfiles: BenderProfile[];
   activeProfile: BenderProfile;
   ready: boolean;
@@ -431,9 +517,10 @@ export function useBenderProfiles(): UseBenderProfilesResult {
     };
   }, []);
 
-  const current =
-    state ?? { version: 1 as const, userProfiles: [] as BenderProfile[], activeId: defaultActiveId() };
-  const profiles = allProfiles(current.userProfiles);
+  const current: ProfileState =
+    state ?? { version: 1, userProfiles: [], activeId: defaultActiveId() };
+  const userProfiles = usableProfiles(current);
+  const profiles = allProfiles(userProfiles);
   const activeProfile =
     profiles.find((profile) => profile.id === current.activeId) ??
     profiles.find((profile) => profile.id === defaultActiveId()) ??
@@ -446,7 +533,8 @@ export function useBenderProfiles(): UseBenderProfilesResult {
 
   return {
     profiles,
-    userProfiles: current.userProfiles,
+    userProfiles,
+    lockedProfiles: current.userProfiles.filter((profile) => isPassLocked(current, profile)),
     recentProfiles,
     activeProfile,
     ready,

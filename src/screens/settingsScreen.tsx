@@ -34,10 +34,11 @@ import { trackGrowthEvent } from '../lib/growth';
 import { loadPendingProTask } from '../lib/pendingProIntent';
 import { formatSignedDelta } from '../lib/pendingCalibrationDraftStore';
 import type { PendingProTask } from '../lib/pendingProTaskStore';
+import { passDaysLeft } from '../lib/proPass';
 import { useProAccess } from '../lib/proStore';
 import { formatLength, type UnitSystem } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
-import { openPaywallFromTab } from '../navigation/openPaywall';
+import { openPassPaywall, openPaywallFromTab } from '../navigation/openPaywall';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { useTheme } from '../theme';
@@ -63,7 +64,7 @@ export default function SettingsScreen() {
   const { unit, setUnit } = useUnitSystem();
   const { spec } = useBenderSpec();
   const { activeProfile } = useBenderProfiles();
-  const { access, phase, pendingPurchase } = useProAccess();
+  const { access, phase, pendingPurchase, plan, passExpiresAt } = useProAccess();
   const { state: tabOrderState } = useBendTabOrder();
   const navigation = useNavigation<NavigationProp<RootTabParamList>>();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -96,6 +97,8 @@ export default function SettingsScreen() {
 
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const maxWidth = isWideWeb ? workspaceMaxWidth(width) : 720;
+  const onPass = plan === 'pass';
+  const passDays = passExpiresAt === null ? 0 : Math.max(1, passDaysLeft(passExpiresAt, Date.now()));
 
   const handleUnitChange = (next: UnitSystem) => {
     if (next !== unit) {
@@ -217,7 +220,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.rowBetween}>
             <Text style={[styles.label, { color: theme.colors.textPrimary, flex: 1 }]}>
-              {t('settings.proUnlockedTitle')}
+              {onPass ? t('settings.proPassTitle') : t('settings.proUnlockedTitle')}
             </Text>
             <StatusBadge label="PRO" tone="success" />
           </View>
@@ -225,8 +228,20 @@ export default function SettingsScreen() {
             numberOfLines={2}
             style={{ color: theme.colors.textSecondary, fontSize: 12.5, lineHeight: 17 }}
           >
-            {t('settings.proUnlockedBody')}
+            {onPass
+              ? passDays === 1
+                ? t('settings.proPassBodyLastDay')
+                : t('settings.proPassBody', { days: passDays })
+              : t('settings.proUnlockedBody')}
           </Text>
+          {onPass ? (
+            <BigButton
+              title={t('settings.proPassUpgrade')}
+              variant="secondary"
+              style={{ minHeight: 44, marginTop: 6 }}
+              onPress={() => openPassPaywall(navigation, 'pass_upgrade')}
+            />
+          ) : null}
         </Card>
       )}
 
@@ -412,6 +427,7 @@ export default function SettingsScreen() {
         onUnlockCustom={(entryPoint) =>
           openPaywallFromTab(navigation, benderListPaywallParams(entryPoint, 'settings'))
         }
+        onUnlockSaved={() => openPassPaywall(navigation, 'pass_expired')}
       />
 
       <BendTabOrderSheet

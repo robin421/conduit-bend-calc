@@ -43,3 +43,40 @@ test('原生确认失败保留原始交易供重试，同 SKU 不同 token 不�
   await Promise.all([gateway.finishPurchase(a), gateway.finishPurchase(a), gateway.finishPurchase(b)]);
   assert.deepEqual(finished, ['a', 'a', 'b']);
 });
+
+test('一次查询多个商品：带上对比用的数值价格，商店没有的商品不返回', async () => {
+  const asked: string[][] = [];
+  const native = {
+    getProducts: async ({ skus }: { skus: string[] }) => {
+      asked.push(skus);
+      return [
+        { productId: 'life', localizedPrice: '$9.99', oneTimePurchaseOfferDetails: { priceAmountMicros: '9990000', priceCurrencyCode: 'USD', formattedPrice: '$9.99' } },
+        { productId: 'unrelated', localizedPrice: '$1.00' },
+      ];
+    },
+  };
+  const gateway = createRnIapGateway(() => native as unknown as typeof import('react-native-iap'), 'android');
+  assert.deepEqual(await gateway.fetchProducts!(['life', 'pass']), [
+    { productId: 'life', localizedPrice: '$9.99', priceMicros: 9_990_000, currency: 'USD' },
+  ]);
+  assert.deepEqual(asked, [['life', 'pass']]);
+  assert.equal(await gateway.fetchProduct('pass'), null);
+});
+
+test('到期的通行证走消耗，正常购买走确认；购买时间来自商店', async () => {
+  const calls: Array<[string, boolean]> = [];
+  const native = {
+    getAvailablePurchases: async () => [
+      { productId: 'pass', purchaseToken: 't', purchaseStateAndroid: 1, transactionDate: 1_800_000_000_000 },
+    ],
+    finishTransaction: async ({ purchase, isConsumable }: { purchase: { purchaseToken: string }; isConsumable: boolean }) => {
+      calls.push([purchase.purchaseToken, isConsumable]);
+    },
+  };
+  const gateway = createRnIapGateway(() => native as unknown as typeof import('react-native-iap'), 'android');
+  const [purchase] = await gateway.getPurchases!();
+  assert.equal(purchase.purchasedAt, 1_800_000_000_000);
+  await gateway.finishPurchase(purchase);
+  await gateway.consumePurchase!(purchase);
+  assert.deepEqual(calls, [['t', false], ['t', true]]);
+});

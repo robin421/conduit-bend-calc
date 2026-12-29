@@ -23,6 +23,8 @@ export type ProEntryPoint =
   | 'bender_setup'
   | 'pending_resume'
   | 'first_run'
+  | 'pass_expired'
+  | 'pass_upgrade'
   | 'other';
 export type PurchasePhase = 'idle' | 'loading' | 'purchasing' | 'pending' | 'restoring' | 'cancelled' | 'error' | 'purchased' | 'restored';
 
@@ -52,6 +54,8 @@ export function normalizeProSource(source: string): string {
     'full_fingerprint_save',
     'paywall_try_free',
     'first_run',
+    'pass_expired',
+    'pass_upgrade',
   ];
   if (known.includes(source)) return source;
   for (const prefix of Object.keys(SOURCE_SCREENS)) {
@@ -62,7 +66,7 @@ export function normalizeProSource(source: string): string {
 
 const PRO_ENTRY_POINTS: ReadonlySet<string> = new Set<ProEntryPoint>([
   'settings', 'bender_list', 'bender_search_empty', 'history', 'bend_alternatives',
-  'calibration_save', 'bender_setup', 'pending_resume', 'first_run', 'other',
+  'calibration_save', 'bender_setup', 'pending_resume', 'first_run', 'pass_expired', 'pass_upgrade', 'other',
 ]);
 
 /**
@@ -77,7 +81,7 @@ export function resolveProEntryPoint(
   if (triggerSource === 'settings_screen') return 'settings';
   if (triggerSource === 'bender_picker') return 'bender_setup';
   if (triggerSource === 'pending_resume') return 'pending_resume';
-  if (triggerSource === 'first_run') return 'first_run';
+  if (triggerSource === 'first_run' || triggerSource === 'pass_expired' || triggerSource === 'pass_upgrade') return triggerSource;
   if (triggerSource === 'history_export' || triggerSource === 'history_limit') return 'history';
   if (triggerSource && proIntentForSource(triggerSource).kind === 'feasibility') return 'bend_alternatives';
   return 'other';

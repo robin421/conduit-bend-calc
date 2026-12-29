@@ -14,6 +14,11 @@ export function openPaywallFromTab(navigation: unknown, params: CalcStackParamLi
   else navigate('Paywall', params);
 }
 
+/** 通行证到期后再买，或没到期时升级买断：买完回到原来的页面，不另开任务。 */
+export function openPassPaywall(navigation: unknown, entryPoint: 'pass_expired' | 'pass_upgrade'): void {
+  openPaywallFromTab(navigation, { triggerSource: entryPoint, entryPoint, intent: { kind: 'calibration' } });
+}
+
 interface NavigationNode {
   getParent: () => NavigationNode | undefined;
   getState: () => StateLike;

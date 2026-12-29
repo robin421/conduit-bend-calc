@@ -30,7 +30,7 @@ import {
   type BendWorkbenchRoute,
 } from '../lib/lastBendStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
-import { firstRunPaywallOpener } from '../navigation/openPaywall';
+import { firstRunPaywallOpener, openPassPaywall } from '../navigation/openPaywall';
 import { PRODUCT_NAME } from '../seo/brand';
 import { useTheme } from '../theme';
 import BenderQuickSheet from './benderQuickSheet';
@@ -406,6 +406,7 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
         onUnlockCustom={(entryPoint) =>
           navigation.navigate('Paywall', benderListPaywallParams(entryPoint, 'workbench'))
         }
+        onUnlockSaved={() => openPassPaywall(navigation, 'pass_expired')}
       />
 
       <BendTabOrderSheet

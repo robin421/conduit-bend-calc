@@ -14,7 +14,7 @@
 
 import { BENDER_SPECS, GAIN_90_FACTOR } from '../constants.ts';
 import type { BenderBrand, BenderSpec } from '../constants.ts';
-import { specKey } from '../calculators/geometry/benderSpecs.ts';
+import { defaultBenderSpec, specKey } from '../calculators/geometry/benderSpecs.ts';
 
 export type ProfileSource = 'standard' | 'custom' | 'calibrated';
 
@@ -97,6 +97,8 @@ export interface BenderProfile {
   /** 90° stub take-up（英寸，计算引擎用）。calibrated 时 = actualDeduct。 */
   takeUp: number;
   datum: 'arrow' | 'hook';
+  /** 用 30 天通行证保存的档案：到期后锁住但不删除，再次解锁后照常使用。 */
+  proPass?: boolean;
 }
 
 /** 导体材质类型：目前 UI 只区分 EMT / Rigid（预设表中仅这两种）。 */
@@ -204,6 +206,17 @@ export function standardProfiles(): BenderProfile[] {
   return BENDER_SPECS.map((spec) =>
     specToProfile(spec, { source: 'standard' }),
   );
+}
+
+/** 换回标准值时用哪个内置档案：先同型号同管径，再同材质同管径，都没有才用默认。 */
+export function standardCounterpart(profile: BenderProfile): BenderProfile {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const standards = standardProfiles();
+  const sameSize = standards.filter((item) =>
+    same(item.conduitSize, profile.conduitSize) && same(item.conduitType, profile.conduitType));
+  return sameSize.find((item) => item.brand === profile.brand && item.model === profile.model)
+    ?? sameSize[0]
+    ?? specToProfile(defaultBenderSpec(), { source: 'standard' });
 }
 
 /** 展示名：standard 用 `品牌 型号 管径`，用户档案用自定义名。 */

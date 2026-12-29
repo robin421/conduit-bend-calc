@@ -533,6 +533,16 @@ export const en = {
   'paywall.actionError': 'Unable to complete this action. Please try again.',
   'paywall.msg.storeUnavailable': 'Purchase temporarily unavailable. Please check your connection and try again.',
   'paywall.msg.noPreviousPurchase': 'No previous purchase found.',
+  'paywall.msg.passEnded': 'Your 30-day pass has ended. You can buy another pass or get Pro for life.',
+  'proPass.endedTitle': 'Your 30-day Pro pass has ended',
+  'proPass.endedSwitchedBody':
+    'Calculations now use standard values for {standard}. "{name}" is still saved and comes back when you get Pro again.',
+  'proPass.endedBody':
+    'Your saved benders and history are kept. All calculators stay free.',
+  'proPass.keepFree': 'Keep using Free',
+  'proPass.seePlans': 'See Pro plans',
+  'proPass.benderBack': 'Using {name} again',
+  'proPass.historyUsesStandard': '"{name}" needs Pro. Using {current} for this result.',
   'paywall.msg.cancelled': 'Purchase cancelled.',
   'paywall.msg.network':
     "Can't reach Google Play. Check your connection and try again. Your previous purchase status is kept.",
@@ -929,6 +939,7 @@ export const en = {
   'benderSheet.recent': 'RECENT',
   'benderSheet.searchPlaceholder': 'Search brand, model, or size (e.g. Klein 3/4)',
   'benderSheet.noResults': 'No matching benders found.',
+  'benderSheet.lockedA11y': '{name}, saved, needs Pro',
   'benderSheet.offsetNote': 'Nominal {nominal} · Calibration offset {offset}',
   'benderSheet.proBadge': 'Pro',
 
@@ -965,6 +976,10 @@ export const en = {
   'settings.sectionPro': 'Conduit Bend Calc Pro',
   'settings.proUnlockedTitle': 'Pro Lifetime active',
   'settings.proUnlockedBody': 'Personal calibration, bend alternatives, and full history export are unlocked on this device.',
+  'settings.proPassTitle': 'Pro pass active',
+  'settings.proPassBody': '{days} days left. It does not renew on its own.',
+  'settings.proPassBodyLastDay': 'Last day. It does not renew on its own.',
+  'settings.proPassUpgrade': 'Get Pro for life',
   'settings.proLockedTitle': 'Unlock personal calibration & Pro checks',
   'settings.proLockedBody': 'One-time purchase, no subscription. Dial in your own bender and export job history.',
   'settings.proButton': 'View Pro details',
@@ -1555,6 +1570,16 @@ export const es: Record<TranslationKey, string> = {
   'paywall.restorePurchase': 'Restaurar compra',
   'paywall.msg.storeUnavailable': 'Compra no disponible por ahora. Revisa tu conexión e inténtalo de nuevo.',
   'paywall.msg.noPreviousPurchase': 'No se encontró ninguna compra anterior.',
+  'paywall.msg.passEnded': 'Tu pase de 30 días terminó. Puedes comprar otro pase o Pro de por vida.',
+  'proPass.endedTitle': 'Tu pase Pro de 30 días terminó',
+  'proPass.endedSwitchedBody':
+    'Los cálculos ahora usan los valores estándar de {standard}. "{name}" sigue guardada y vuelve cuando tengas Pro otra vez.',
+  'proPass.endedBody':
+    'Tus dobladoras guardadas y tu historial se conservan. Todas las calculadoras siguen siendo gratis.',
+  'proPass.keepFree': 'Seguir con Gratis',
+  'proPass.seePlans': 'Ver planes Pro',
+  'proPass.benderBack': 'Usando {name} de nuevo',
+  'proPass.historyUsesStandard': '"{name}" requiere Pro. Este resultado usa {current}.',
   'paywall.msg.cancelled': 'Compra cancelada.',
   'paywall.msg.network':
     'No se puede conectar con Google Play. Revisa tu conexión y vuelve a intentarlo. Se mantiene el estado de tu compra anterior.',
@@ -1965,6 +1990,7 @@ export const es: Record<TranslationKey, string> = {
   'benderSheet.recent': 'RECIENTES',
   'benderSheet.searchPlaceholder': 'Buscar marca, modelo o diámetro (ej. Klein 3/4)',
   'benderSheet.noResults': 'No se encontraron dobladoras coincidentes.',
+  'benderSheet.lockedA11y': '{name}, guardada, requiere Pro',
   'benderSheet.offsetNote': 'Nominal {nominal} · Ajuste calibrado {offset}',
   'benderSheet.proBadge': 'Pro',
 
@@ -1998,6 +2024,10 @@ export const es: Record<TranslationKey, string> = {
   'settings.sectionPro': 'Conduit Bend Calc Pro',
   'settings.proUnlockedTitle': 'Pro de por vida activo',
   'settings.proUnlockedBody': 'La calibración personal, las alternativas de doblez y la exportación completa están desbloqueadas.',
+  'settings.proPassTitle': 'Pase Pro activo',
+  'settings.proPassBody': 'Quedan {days} días. No se renueva solo.',
+  'settings.proPassBodyLastDay': 'Último día. No se renueva solo.',
+  'settings.proPassUpgrade': 'Obtener Pro de por vida',
   'settings.proLockedTitle': 'Desbloquea calibración personal y análisis Pro',
   'settings.proLockedBody': 'Pago único, sin suscripción. Ajusta tu propia dobladora y exporta el historial de obra.',
   'settings.proButton': 'Ver detalles Pro',

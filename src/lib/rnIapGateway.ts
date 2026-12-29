@@ -14,10 +14,12 @@ import type {
 
 import type {
   IapGateway,
+  IapProduct,
   IapPurchaseError,
   IapPurchaseInfo,
   IapUnsubscribe,
 } from './iap.ts';
+import { normalizePurchaseTime } from './proPass.ts';
 import { createPurchaseFinisher, purchaseKey } from './purchaseCompletion.ts';
 
 /** typeof import 仅用于类型查询，编译后擦除。 */
@@ -49,6 +51,7 @@ export function createRnIapGateway(
       productId: native.productId,
       purchaseToken: typeof raw.purchaseToken === 'string' ? raw.purchaseToken : undefined,
       transactionId: native.transactionId,
+      purchasedAt: normalizePurchaseTime(native.transactionDate) ?? undefined,
       isPurchased: platform === 'ios' || raw.purchaseStateAndroid === 1,
       isPending: raw.purchaseStateAndroid === PURCHASE_STATE_PENDING_ANDROID,
     };
@@ -82,6 +85,21 @@ export function createRnIapGateway(
     nativeByKey.delete(purchaseKey(purchase));
   });
 
+  async function fetchProducts(skus: string[]): Promise<IapProduct[]> {
+    // v12 没有 fetchProducts，实际函数是 getProducts({ skus })；商店里没有的商品不会返回。
+    const products: RniapProduct[] = await nativeLoader().getProducts({ skus });
+    return products.filter((product) => skus.includes(product.productId)).map((product) => {
+      const offer = product.oneTimePurchaseOfferDetails;
+      const micros = Number(offer?.priceAmountMicros);
+      return {
+        productId: product.productId,
+        localizedPrice: product.localizedPrice,
+        ...(offer && Number.isFinite(micros) && micros > 0
+          ? { priceMicros: micros, currency: offer.priceCurrencyCode } : {}),
+      };
+    });
+  }
+
   async function getPurchases(): Promise<IapPurchaseInfo[]> {
     const purchases = await nativeLoader().getAvailablePurchases();
     return purchases.map(toInfo);
@@ -102,15 +120,10 @@ export function createRnIapGateway(
       await nativeLoader().endConnection();
     },
 
-    async fetchProduct(sku: string): Promise<{ productId: string; localizedPrice: string } | null> {
-      const m = nativeLoader();
-      // v12 没有 fetchProducts，实际函数是 getProducts({ skus })。
-      const products: RniapProduct[] = await m.getProducts({ skus: [sku] });
-      const found = products.find((p) => p.productId === sku) ?? null;
-      if (!found) {
-        return null;
-      }
-      return { productId: found.productId, localizedPrice: found.localizedPrice };
+    fetchProducts,
+
+    async fetchProduct(sku: string): Promise<IapProduct | null> {
+      return (await fetchProducts([sku]))[0] ?? null;
     },
 
     async requestPurchase(sku: string): Promise<void> {
@@ -128,6 +141,11 @@ export function createRnIapGateway(
     },
 
     finishPurchase: finish,
+
+    async consumePurchase(purchase: IapPurchaseInfo): Promise<void> {
+      const native = { purchaseToken: purchase.purchaseToken } as RniapPurchase;
+      await nativeLoader().finishTransaction({ purchase: native, isConsumable: true });
+    },
 
     getPurchases,
 

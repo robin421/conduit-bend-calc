@@ -17,6 +17,7 @@ import {
 
 import AnimatedTabBar from '../components/animatedTabBar';
 import AppBrandBar from '../components/appBrandBar';
+import ProPassWatcher from '../components/proPassWatcher';
 import { useI18n, type TranslationKey } from '../i18n';
 import { trackGrowthEvent } from '../lib/growth';
 import { scheduleWorkbenchReviewCheck } from '../lib/inAppReview';
@@ -204,7 +205,12 @@ export default function RootTabs() {
   );
 
   if (!desktopWebNav) {
-    return tabNavigator;
+    return (
+      <>
+        {tabNavigator}
+        <ProPassWatcher />
+      </>
+    );
   }
 
   return (
