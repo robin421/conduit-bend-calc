@@ -20,12 +20,17 @@ import {
   type SkuFailureReason,
   type StoreFailureKind,
 } from '../lib/iap';
+import type { HistoryEntry } from '../lib/history';
 import { formatSignedDelta, type PendingCalibrationDraft } from '../lib/pendingCalibrationDraftStore';
+import type { PlanComparison } from '../lib/proPass';
+import type { ProPlan } from '../lib/proStore';
 import { paywallHeadline, purchaseBusy, type ProIntent, type ProScene, type PurchasePhase } from '../lib/proFlow';
 import type { UnitSystem } from '../lib/units';
 import { useTheme } from '../theme';
 import BigButton from './bigButton';
 import BottomSheetShell from './bottomSheetShell';
+import PaywallPlanPicker from './paywallPlanPicker';
+import PaywallResultHero from './paywallResultHero';
 import {
   BanIcon,
   CheckIcon,
@@ -46,6 +51,17 @@ export interface ProPaywallViewProps {
   price: string | null;
   /** 显示的是上次查到的价格：注明以结账页为准，点购买时会先重新查询。 */
   priceFromCache?: boolean;
+  /** 30 天通行证价格；为 null 时只显示买断。 */
+  passPrice?: string | null;
+  planComparison?: PlanComparison | null;
+  plan?: ProPlan;
+  onPlanSelect?(plan: ProPlan): void;
+  /** 靠通行证解锁的，要说明 30 天后结束。 */
+  onPass?: boolean;
+  /** 买完直接回到原来的页面，没有后续任务。 */
+  returnsOnly?: boolean;
+  /** 自动弹出的首次付费页：用户刚算出的结果。 */
+  firstRunResult?: HistoryEntry | null;
   /** 价格未加载的原因，决定提示文案。 */
   failureReason?: SkuFailureReason | null;
   /** 底层 Billing 响应码名称（用于区分商店不支持与普通断网）。 */
@@ -74,6 +90,13 @@ const FAQ_KEYS: ReadonlyArray<readonly [TranslationKey, TranslationKey]> = [
   ['paywall.faq2.q', 'paywall.faq2.a'],
   ['paywall.faq3.q', 'paywall.faq3.a'],
   ['paywall.faq4.q', 'paywall.faq4.a'],
+];
+
+/** 两种方案都在卖时，订阅问题要连通行证一起回答，并说清到期后会怎样。 */
+const PLAN_FAQ_KEYS: typeof FAQ_KEYS = [
+  ['paywall.faq1.q', 'paywall.faqPlans.a'],
+  ['paywall.faqPassEnd.q', 'paywall.faqPassEnd.a'],
+  ...FAQ_KEYS.slice(1),
 ];
 
 const MATRIX_ROWS: ReadonlyArray<readonly [TranslationKey, TranslationKey, TranslationKey]> = [
@@ -178,8 +201,11 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
   const disabled = busy || Boolean(props.continuing);
   const waiting = props.phase === 'pending' || props.phase === 'purchasing';
   const loading = props.phase === 'loading' || props.phase === 'restoring';
+  const passPrice = props.unlocked ? null : props.passPrice ?? null;
+  const plan: ProPlan = passPrice ? props.plan ?? 'lifetime' : 'lifetime';
+  const firstRunResult = props.firstRunResult ?? null;
   // 横屏、小高度或放大字体时，让操作区随整页滚动，避免固定区域吞掉内容。
-  const footerInScroll = height < 640 || fontScale > 1.2;
+  const footerInScroll = height < (passPrice ? 700 : 640) || fontScale > 1.2;
   const showRestore = !props.isWeb && !props.unlocked && !waiting;
   const showTryFree = !props.unlocked && !waiting && !calibrationDraft && Boolean(props.onTryFreeCalibration);
 
@@ -199,10 +225,13 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
     scene: props.scene,
     hasCalibrationDraft: calibrationDraft !== null,
     hiddenHistoryCount,
+    hasFirstRunResult: firstRunResult !== null,
   });
 
   const heroTitleText =
-    headline === 'own_bender'
+    headline === 'first_run'
+      ? t('paywall.firstRun.title')
+      : headline === 'own_bender'
       ? t('paywall.ownBender.title')
       : headline === 'calibration_draft' && calibrationDraft
         ? t('paywall.personalCalibrationTitle', {
@@ -220,8 +249,9 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
       ? t('paywall.unlockedRestoredTitle')
       : t('paywall.unlockedReadyTitle');
 
-  const unlockedContinueTitle =
-    props.intent.kind === 'calibration' && calibrationDraft
+  const unlockedContinueTitle = props.returnsOnly
+    ? t('keypad.done')
+    : props.intent.kind === 'calibration' && calibrationDraft
       ? t('paywall.continue.saveAndApplyDraft', { name: calibrationDraft.profileName })
       : t(CONTINUE_KEYS[props.intent.kind]);
 
@@ -247,7 +277,9 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
 
   // 底部次级文本操作列表：按状态显示，弱化视觉权重
   const secondaryActions: Array<{ key: string; title: string; onPress(): void; disabled?: boolean }> = [];
-  if (props.unlocked || waiting) {
+  if (props.unlocked && props.returnsOnly) {
+    // 主按钮就是回到原来的页面，不再重复一个。
+  } else if (props.unlocked || waiting) {
     secondaryActions.push({
       key: 'close',
       title: props.unlocked ? t('paywall.backToCalculators') : t('paywall.continueWithFree'),
@@ -349,8 +381,24 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
         />
       ) : props.price ? (
         <>
+          {passPrice ? (
+            <PaywallPlanPicker
+              selected={plan}
+              lifetimePrice={props.price}
+              passPrice={passPrice}
+              comparison={props.planComparison ?? null}
+              disabled={disabled}
+              onSelect={(next) => props.onPlanSelect?.(next)}
+            />
+          ) : null}
           <BigButton
-            title={t('paywall.unlockWithPrice', { price: props.price })}
+            title={
+              passPrice
+                ? plan === 'pass'
+                  ? t('paywall.plan.buyPass', { price: passPrice })
+                  : t('paywall.plan.buyLifetime', { price: props.price })
+                : t('paywall.unlockWithPrice', { price: props.price })
+            }
             variant="accent"
             onPress={props.onBuy}
             disabled={disabled}
@@ -362,7 +410,11 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
               { color: theme.colors.textSecondary, fontFamily: theme.fonts.sans },
             ]}
           >
-            {t('paywall.oneTimeLifetime')}
+            {plan === 'pass'
+              ? t('paywall.plan.passTerms')
+              : passPrice && props.planComparison?.yearlySavingsPercent
+                ? t('paywall.plan.lifetimeSavings', { percent: props.planComparison.yearlySavingsPercent })
+                : t('paywall.oneTimeLifetime')}
           </Text>
           {props.priceFromCache ? <Caption>{t('paywall.cachedPriceNote')}</Caption> : null}
           {props.priceFromCache && storeFailureText && !buyBlocked ? (
@@ -391,6 +443,19 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
           />
         </>
       )}
+
+      {firstRunResult && !props.unlocked && !waiting ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={props.onClose}
+          android_ripple={{ color: theme.colors.pressFeedback }}
+          style={styles.keepFree}
+        >
+          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.sans, fontSize: 15, fontWeight: '600' }}>
+            {t('paywall.keepUsingFree')}
+          </Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.secondaryRow}>
         {secondaryActions.map((action, index) => (
@@ -422,21 +487,27 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
             style={[
               styles.heroFullBleed,
               {
-                height: 248 + (Platform.OS === 'web' ? 0 : (props.topInset ?? 0)),
+                height: firstRunResult
+                  ? undefined
+                  : (passPrice ? 196 : 248) + (Platform.OS === 'web' ? 0 : (props.topInset ?? 0)),
                 backgroundColor: heroBg,
                 borderBottomWidth: isDark ? 0 : StyleSheet.hairlineWidth,
                 borderBottomColor: theme.colors.border,
               },
             ]}
           >
-            <Image
-              source={{ uri: PAYWALL_HERO_DATA_URI }}
-              resizeMode="cover"
-              fadeDuration={0}
-              accessibilityIgnoresInvertColors
-              accessible={false}
-              style={styles.heroImage}
-            />
+            {firstRunResult ? (
+              <PaywallResultHero entry={firstRunResult} topInset={props.topInset ?? 0} />
+            ) : (
+              <Image
+                source={{ uri: PAYWALL_HERO_DATA_URI }}
+                resizeMode="cover"
+                fadeDuration={0}
+                accessibilityIgnoresInvertColors
+                accessible={false}
+                style={styles.heroImage}
+              />
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('paywall.closeA11y')}
@@ -501,7 +572,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
                   {unlockedTitle}
                 </Text>
                 <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.sans, fontSize: 14, lineHeight: 20 }}>
-                  {t('paywall.unlockedSubtitle')}
+                  {props.onPass ? t('paywall.unlockedPassSubtitle') : t('paywall.unlockedSubtitle')}
                 </Text>
               </View>
               <View
@@ -527,7 +598,9 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
                   </Text>
                 </View>
                 <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.sans, fontSize: 13.5, lineHeight: 20 }}>
-                  {props.intent.kind === 'calibration' && calibrationDraft
+                  {props.returnsOnly
+                    ? t('paywall.readyDefaultNote')
+                    : props.intent.kind === 'calibration' && calibrationDraft
                     ? t('paywall.readyDraftNote', { name: calibrationDraft.profileName })
                     : props.intent.kind === 'calibration' || props.intent.kind === 'bender'
                       ? t('paywall.readyCalibrationNote')
@@ -551,14 +624,14 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
                 >
                   {heroTitleText}
                 </Text>
-                {headline === 'own_bender' ? (
+                {headline === 'own_bender' || headline === 'first_run' ? (
                   <Text
                     style={[
                       styles.heroSubtitle,
                       { color: theme.colors.textSecondary, fontFamily: theme.fonts.sans },
                     ]}
                   >
-                    {t('paywall.ownBender.subtitle')}
+                    {t(headline === 'first_run' ? 'paywall.firstRun.subtitle' : 'paywall.ownBender.subtitle')}
                   </Text>
                 ) : (
                   <Text
@@ -795,7 +868,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
         onClose={() => setFaqOpen(false)}
       >
         <ScrollView style={{ maxHeight: Math.min(height * 0.6, 420) }}>
-          {FAQ_KEYS.map(([questionKey, answerKey], index) => {
+          {(passPrice ? PLAN_FAQ_KEYS : FAQ_KEYS).map(([questionKey, answerKey], index) => {
             const isOpen = openFaqIndex === index;
             return (
               <View key={questionKey}>
@@ -1024,6 +1097,11 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '500',
     textAlign: 'center',
+  },
+  keepFree: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryRow: {
     flexDirection: 'row',

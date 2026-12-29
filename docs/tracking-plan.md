@@ -63,7 +63,7 @@
 | `pro_paywall_viewed` | 付费墙曝光 | `trigger_source`, `entry_point`, `scene`, `sku_status`, `price_loaded`（打开时刻） |
 | `pro_paywall_price_status` | 每次打开或重试，在第一次查询结束后；若那次没拿到且还有自动重试，拿到价格或次数用完时再补报一条 | `action` = `open` / `retry` / `auto_retry`, `price_loaded`, `failure_reason`, `error_code`, **`billing_response`**, **`stage`**（1.12.5 起）, `load_ms`（本次等待；`auto_retry` 从打开付费页算起）, `attempt`（这一轮第几次查询）, `from_cache`, `wait_ms`（从打开付费页算起） |
 | `pro_paywall_sku_loaded` | 从加载中变为可用或不可用 | `sku_status` |
-| `pro_retry_tapped` / `pro_buy_tapped` | 点击重试 / 购买 | `scene`, `sku_status` |
+| `pro_retry_tapped` / `pro_buy_tapped` | 点击重试 / 购买 | `scene`, `sku_status`, `product_id`（购买时选中的方案） |
 | `pro_checkout_started` | 已拉起 Play 结账 | `source`, `scene` |
 | `pro_purchase_result` | 结账终态 | `outcome` = purchased / cancelled / failed / pending / blocked_no_price / restored, `error_code` |
 | `pro_entitlement_granted` | 授予权益 | `outcome` |
@@ -72,7 +72,10 @@
 | `pro_preview_changed` / `pro_paywall_demo_interacted` / `pro_next_step_started` | 付费墙内交互 | `scene`, `action` |
 
 **来源属性**（2.1.3 之后）：上表付费流程各事件统一带 `trigger_source`、`source`、`scene`、`entry_point`（`pro_paywall_viewed` 不带 `source`）。`trigger_source` 与 `source` 同值，都沿用旧值（设置页按钮一直记为 `direct`）；要区分具体入口用 `entry_point`：
-`settings`（设置页按钮） · `bender_list`（弯管器列表固定行） · `bender_search_empty`（搜索无结果） · `history`（历史上限或导出） · `bend_alternatives`（替代方案） · `calibration_save`（校准保存） · `bender_setup`（弯管器设置页内的解锁按钮） · `pending_resume`（继续未完成的购买） · `other`。
+`settings`（设置页按钮） · `bender_list`（弯管器列表固定行） · `bender_search_empty`（搜索无结果） · `history`（历史上限或导出） · `bend_alternatives`（替代方案） · `calibration_save`（校准保存） · `bender_setup`（弯管器设置页内的解锁按钮） · `pending_resume`（继续未完成的购买） · `first_run`（新用户首次结果后自动弹出，每次安装最多一次） · `pass_expired`（通行证到期提示） · `pass_upgrade`（通行证用户在设置页升级买断） · `other`。
+计算主动打开付费页的转化率时要排除 `first_run`。
+
+**方案**（T104 起）：购买类事件的 `product_id` = `cbc_pro_lifetime`（买断）或 `cbc_pro_30d`（30 天通行证，不自动续费）。算收入时必须按 `product_id` 拆开。
 例外：上次付款待确认、重启后才到账的购买没有来源属性。
 
 **`billing_response`**（由原生错误文案还原，见 `iap.ts` `billingResponseFromError`）：

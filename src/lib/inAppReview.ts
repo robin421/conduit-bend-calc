@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState, InteractionManager, Keyboard, Linking, Platform } from 'react-native';
 
 import { createFirstRunPaywallGate, REVIEW_QUIET_AFTER_PAYWALL_MS } from './firstRunPaywall';
-import { getCachedHistory } from './history';
+import { getCachedHistory, type HistoryEntry } from './history';
 import { GOOGLE_PLAY_URL } from './homeContent';
 import { getCurrentProState } from './proStore';
 import { createReviewCoordinator } from './reviewCoordinator';
@@ -34,6 +34,12 @@ export function notePaywallOpened(automatic: boolean): void {
 /** 自动付费页关闭：没买的用户过一会儿、再算出新结果后才可能看到评分卡。 */
 export function noteAutomaticPaywallClosed(): void {
   void coordinator.holdFor(REVIEW_QUIET_AFTER_PAYWALL_MS);
+}
+
+/** 首次付费页顶部要展示的结果：本次启动里用户最新的有效弯管结果。 */
+export function getFirstRunResult(): HistoryEntry | null {
+  const history = getCachedHistory() ?? [];
+  return history[firstRunPaywall.latestResultIndex(history.map((entry) => entry.signature))] ?? null;
 }
 
 function firstRunDecision(canOpen: boolean) {

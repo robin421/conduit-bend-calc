@@ -111,7 +111,10 @@ export function paywallHeadline(params: {
   scene: ProScene;
   hasCalibrationDraft: boolean;
   hiddenHistoryCount: number;
-}): 'own_bender' | 'calibration_draft' | 'hidden_history' | 'scene' {
+  /** 自动弹出的首次付费页，顶部放的是用户刚算出的结果。 */
+  hasFirstRunResult?: boolean;
+}): 'first_run' | 'own_bender' | 'calibration_draft' | 'hidden_history' | 'scene' {
+  if (params.hasFirstRunResult) return 'first_run';
   if (params.scene === 'calibration') {
     if (params.intent.kind === 'bender') return 'own_bender';
     if (params.hasCalibrationDraft) return 'calibration_draft';

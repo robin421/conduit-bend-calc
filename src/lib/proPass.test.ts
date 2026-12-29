@@ -285,7 +285,15 @@ test('通行证期间存的弯管器到期后锁住：换回同管径标准值�
   assert.equal(store.getState()?.activeId, ideal.id);
   store.setActive(mine.id);
   assert.equal(store.getState()?.activeId, ideal.id, '锁住的档案选不中');
-  assert.equal(await store.setPassMode('expired'), null, '同一次到期只提示一次');
+
+  // 提示还没点掉应用就被关了：下次打开要再说一遍，内容不变。
+  const relaunched = createBenderProfileStore(storage);
+  const again = await relaunched.setPassMode('expired');
+  assert.equal(again?.switchedOff?.profile.id, mine.id);
+  assert.equal(again?.switchedOff?.standard.id, ideal.id);
+  relaunched.acknowledgePassNotice();
+  assert.equal(await relaunched.setPassMode('expired'), null, '点掉以后不再提示');
+  assert.equal(await createBenderProfileStore(storage).setPassMode('expired'), null, '重启也不再提示');
 
   // 重启后仍锁着，数据没丢。
   const saved = parseProfileState(storage.data.get(PROFILE_STORAGE_KEY)!)!;

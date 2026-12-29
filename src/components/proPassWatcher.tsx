@@ -5,7 +5,7 @@ import { Alert, Platform } from 'react-native';
 import { displaySpecName } from '../calculators/geometry/benderSpecs';
 import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
-import { profileToSpec, setProfilePassMode, type PassMode } from '../lib/benderProfileStore';
+import { acknowledgePassNotice, profileToSpec, setProfilePassMode, type PassMode } from '../lib/benderProfileStore';
 import { useProAccess } from '../lib/proStore';
 import { openPassPaywall } from '../navigation/openPaywall';
 
@@ -38,8 +38,14 @@ export default function ProPassWatcher() {
             })
           : t('proPass.endedBody'),
         [
-          { text: t('proPass.keepFree'), style: 'cancel' },
-          { text: t('proPass.seePlans'), onPress: () => openPassPaywall(navigation, 'pass_expired') },
+          { text: t('proPass.keepFree'), style: 'cancel', onPress: acknowledgePassNotice },
+          {
+            text: t('proPass.seePlans'),
+            onPress: () => {
+              acknowledgePassNotice();
+              openPassPaywall(navigation, 'pass_expired');
+            },
+          },
         ],
       );
     }).catch(() => undefined);

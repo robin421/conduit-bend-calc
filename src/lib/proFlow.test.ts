@@ -58,6 +58,7 @@ test('entry_point 区分真实入口，trigger_source 的旧值不变', () => {
 test('添加自己的弯管器时，付费页标题先讲这件事，不被校准草稿盖掉；历史排最后', () => {
   const base = { scene: 'calibration', hasCalibrationDraft: true, hiddenHistoryCount: 5 } as const;
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'bender' } }), 'own_bender');
+  assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' }, hasFirstRunResult: true }), 'first_run');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' } }), 'calibration_draft');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' }, hasCalibrationDraft: false }), 'scene');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'bender' }, scene: 'history' }), 'hidden_history');

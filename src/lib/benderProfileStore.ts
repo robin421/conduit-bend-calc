@@ -45,6 +45,8 @@ export interface ProfileState {
   passMode?: Exclude<PassMode, 'off'>;
   /** 到期时正在用的档案和替换它的标准档案；再次解锁后据此换回来。 */
   passReturn?: { lockedId: string; standardId: string };
+  /** 到期提示还没被用户点掉；应用中途被关，下次打开要再提示。 */
+  passNoticePending?: true;
 }
 
 /** 通行证状态变化对当前弯管器的影响，供界面明确告诉用户。 */
@@ -133,6 +135,7 @@ export function parseProfileState(raw: string | null): ProfileState | null {
       ...(recentIds && recentIds.length > 0 ? { recentIds } : {}),
       ...(parsed.passMode === 'active' || parsed.passMode === 'expired' ? { passMode: parsed.passMode } : {}),
       ...(passReturn ? { passReturn } : {}),
+      ...(parsed.passNoticePending === true ? { passNoticePending: true } : {}),
     };
   } catch {
     return null;
@@ -250,6 +253,7 @@ export interface BenderProfileStore {
   setCalibrationOffset(id: string, offset: number, now: number): void;
   selectSpecByValue(spec: BenderSpec): void;
   setPassMode(mode: PassMode): Promise<PassModeChange | null>;
+  acknowledgePassNotice(): void;
   subscribe(listener: (state: ProfileState) => void): () => void;
 }
 
@@ -384,11 +388,26 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
     await ensureLoaded();
     const current = cachedState!;
     const from = current.passMode ?? 'off';
-    if (from === mode) return null;
-    const { passMode: _mode, passReturn, ...base } = current;
+    const { passMode: _mode, passReturn, passNoticePending, ...base } = current;
+    if (from === mode) {
+      if (mode !== 'expired' || !passNoticePending) return null;
+      const locked = passReturn && base.activeId === passReturn.standardId
+        ? base.userProfiles.find((item) => item.id === passReturn.lockedId)
+        : undefined;
+      return {
+        from: 'active',
+        to: 'expired',
+        switchedOff: locked ? { profile: locked, standard: standardCounterpart(locked) } : null,
+        switchedBack: null,
+      };
+    }
     const change: PassModeChange = { from, to: mode, switchedOff: null, switchedBack: null };
     if (mode === 'expired') {
-      const next: ProfileState = { ...base, passMode: 'expired' };
+      const next: ProfileState = {
+        ...base,
+        passMode: 'expired',
+        ...(from === 'active' ? { passNoticePending: true as const } : {}),
+      };
       const active = base.userProfiles.find((item) => item.id === base.activeId);
       if (!active?.proPass) {
         persist(next);
@@ -400,6 +419,7 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
         activeId: standard.id,
         recentIds: withRecentProfileId(base.recentIds, standard.id),
         passReturn: { lockedId: active.id, standardId: standard.id },
+        passNoticePending: true,
       });
       return { ...change, switchedOff: { profile: active, standard } };
     }
@@ -414,6 +434,12 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
     return { ...change, switchedBack: back };
   }
 
+  function acknowledgePassNotice(): void {
+    if (!cachedState?.passNoticePending) return;
+    const { passNoticePending: _seen, ...rest } = cachedState;
+    persist(rest);
+  }
+
   return {
     load: ensureLoaded,
     getState: () => cachedState,
@@ -423,6 +449,7 @@ export function createBenderProfileStore(storage: HistoryStorage): BenderProfile
     setCalibrationOffset,
     selectSpecByValue,
     setPassMode,
+    acknowledgePassNotice,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -455,6 +482,11 @@ export function upsertProfile(profile: BenderProfile): void {
 
 export function setProfilePassMode(mode: PassMode): Promise<PassModeChange | null> {
   return defaultStore.setPassMode(mode);
+}
+
+/** 用户点掉到期提示后调用。 */
+export function acknowledgePassNotice(): void {
+  defaultStore.acknowledgePassNotice();
 }
 
 /** 历史记录用的是一个已锁住的档案时返回它，好提示用户这次会改用别的弯管器。 */
