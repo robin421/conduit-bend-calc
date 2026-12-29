@@ -3,6 +3,8 @@ import * as StoreReview from 'expo-store-review';
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState, InteractionManager, Keyboard, Linking, Platform } from 'react-native';
 
+import { createFirstRunPaywallGate, REVIEW_QUIET_AFTER_PAYWALL_MS } from './firstRunPaywall';
+import { getCachedHistory } from './history';
 import { GOOGLE_PLAY_URL } from './homeContent';
 import { getCurrentProState } from './proStore';
 import { createReviewCoordinator } from './reviewCoordinator';
@@ -12,10 +14,39 @@ const coordinator = createReviewCoordinator(AsyncStorage, {
   isAvailable: () => Platform.OS === 'android' ? StoreReview.isAvailableAsync() : Promise.resolve(false),
   request: () => StoreReview.requestReview(),
 }, { onEvent: trackGrowthEvent });
+const firstRunPaywall = createFirstRunPaywallGate(AsyncStorage);
 let suspended = false;
 let activeBlockingModals = 0;
 
-export function suspendReviewForSession(): void { suspended = true; }
+/** 自动付费页的打开方式，由切换标签的地方提供。 */
+export interface FirstRunPaywallOpener {
+  /** 仍停在普通标签页上，没有别的提示。 */
+  canOpen: () => boolean;
+  open: () => void;
+}
+
+/** 用户自己打开付费页后，本次启动不再请求评分；自动弹出的那一次不算。 */
+export function notePaywallOpened(automatic: boolean): void {
+  firstRunPaywall.markSeen();
+  if (!automatic) suspended = true;
+}
+
+/** 自动付费页关闭：没买的用户过一会儿、再算出新结果后才可能看到评分卡。 */
+export function noteAutomaticPaywallClosed(): void {
+  void coordinator.holdFor(REVIEW_QUIET_AFTER_PAYWALL_MS);
+}
+
+function firstRunDecision(canOpen: boolean) {
+  const pro = getCurrentProState();
+  return firstRunPaywall.decide({
+    access: pro.access,
+    pendingPurchase: pro.pendingPurchase,
+    hasStorePrice: Boolean(pro.productPrice),
+    reviewAttempted: coordinator.attemptedThisSession(),
+    historySignatures: (getCachedHistory() ?? []).map((entry) => entry.signature),
+    canOpen,
+  });
+}
 
 /** 当分数键盘、弯管器底盘、全屏图解或排序底盘打开时，禁止自动弹出评分卡打扰用户。 */
 export function useReviewModalGuard(isOpen: boolean): void {
@@ -30,7 +61,9 @@ export function useReviewModalGuard(isOpen: boolean): void {
 
 /** 首次打开即记录起点；评分请求等待用户完成任务并处于非输入空闲态时触发。 */
 export function initInAppReview(): Promise<unknown> {
-  return Platform.OS === 'android' ? coordinator.initialize() : Promise.resolve();
+  return Platform.OS === 'android'
+    ? firstRunPaywall.initialize().then(() => coordinator.initialize())
+    : Promise.resolve();
 }
 
 export function requestReviewWhenIdle(
@@ -38,28 +71,41 @@ export function requestReviewWhenIdle(
   source = 'calculator_home',
 ): Promise<unknown> {
   return Platform.OS === 'android'
-    ? coordinator.requestWhenIdle(() => !suspended && activeBlockingModals === 0 && isIdle(), source)
+    ? coordinator.requestWhenIdle(
+        () => !suspended && activeBlockingModals === 0 && firstRunDecision(false) !== 'wait' && isIdle(),
+        source,
+      )
     : Promise.resolve();
 }
 
 /**
  * v2.0+ 工作台安全空闲评分触发：
  * 在切弯形 Tab、切底部主 Tab 或复制结果 1.2s 后检查，确保前台活跃、无键盘、无弹窗、非支付态。
+ * 切换标签时传入 firstRun：新用户先看一次付费页，这一次就不请求评分，两者不会同时出现。
  */
 export function scheduleWorkbenchReviewCheck(
   source: 'workbench_switch' | 'tab_idle' | 'copy_result',
   delayMs = 350,
+  firstRun?: FirstRunPaywallOpener,
 ): void {
   if (Platform.OS !== 'android') return;
   setTimeout(() => {
     InteractionManager.runAfterInteractions(() => {
-      void requestReviewWhenIdle(
-        () =>
-          AppState.currentState === 'active' &&
-          !Keyboard.isVisible() &&
-          getCurrentProState().phase === 'idle',
-        source,
-      );
+      const isIdle = () =>
+        AppState.currentState === 'active' &&
+        !Keyboard.isVisible() &&
+        getCurrentProState().phase === 'idle';
+      if (
+        firstRun &&
+        activeBlockingModals === 0 &&
+        isIdle() &&
+        firstRunDecision(firstRun.canOpen()) === 'paywall'
+      ) {
+        firstRunPaywall.markSeen();
+        firstRun.open();
+        return;
+      }
+      void requestReviewWhenIdle(isIdle, source);
     });
   }, delayMs);
 }
@@ -84,6 +130,7 @@ export function useReviewOnSuccessfulCalc(
     if (!signature || !dirty.current || feasibilityStatus === 'impossible') return;
     const timer = setTimeout(() => {
       dirty.current = false;
+      firstRunPaywall.noteValidResult(signature);
       if (Platform.OS === 'android') void coordinator.noteCalculation(signature, feasibilityStatus).catch(() => undefined);
     }, 900);
     return () => clearTimeout(timer);

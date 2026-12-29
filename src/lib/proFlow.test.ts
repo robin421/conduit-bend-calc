@@ -49,6 +49,8 @@ test('entry_point 区分真实入口，trigger_source 的旧值不变', () => {
   assert.equal(resolveProEntryPoint(undefined, 'kicked_90_feasibility'), 'bend_alternatives');
   assert.equal(resolveProEntryPoint(undefined, 'bender_picker'), 'bender_setup');
   assert.equal(resolveProEntryPoint(undefined, 'pending_resume'), 'pending_resume');
+  assert.equal(resolveProEntryPoint('first_run', 'first_run'), 'first_run');
+  assert.equal(normalizeProSource('first_run'), 'first_run');
   assert.equal(resolveProEntryPoint(undefined, undefined), 'other');
   assert.equal(resolveProEntryPoint('injected<script>', 'unknown_feasibility'), 'other');
 });

@@ -31,7 +31,7 @@ import {
 import { beginPendingProTask, clearPendingProTask } from '../lib/pendingProIntent';
 import { continueProTask } from '../lib/proContinuation';
 import { useUnitSystem } from '../lib/unitStore';
-import { suspendReviewForSession } from '../lib/inAppReview';
+import { noteAutomaticPaywallClosed, notePaywallOpened } from '../lib/inAppReview';
 import { createProActionGuard, type ProAction } from '../lib/proActionGuard';
 import {
   buildPaywallBuyTapParams,
@@ -89,8 +89,13 @@ export default function PaywallScreen({ route, navigation }: Props) {
   const contextParams = () => paywallContextParams({ source, scene: sceneRef.current, entryPoint });
 
   useEffect(() => {
+    const automatic = entryPoint === 'first_run';
+    notePaywallOpened(automatic);
+    return () => { if (automatic) noteAutomaticPaywallClosed(); };
+  }, [entryPoint]);
+
+  useEffect(() => {
     let active = true;
-    suspendReviewForSession();
 
     void Promise.all([
       loadPendingCalibrationDraft().catch(() => null),
