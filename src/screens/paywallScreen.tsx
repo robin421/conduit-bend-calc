@@ -8,6 +8,7 @@ import ProPaywallView from '../components/proPaywallView';
 import { useI18n } from '../i18n';
 import { requestBenderListReopen, shouldReturnToBenderList } from '../lib/benderListEntry';
 import { PRO_SKU, resolveDisplayPrice } from '../lib/iap';
+import { isLaunchPriceActive } from '../lib/launchPrice';
 import { PRO_PASS_SKU } from '../lib/proPass';
 import {
   buyPro,
@@ -361,6 +362,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     price={shown.price}
     passPrice={passPrice}
     planComparison={state.planComparison}
+    priceAfterLaunch={isLaunchPriceActive(Date.now()) ? state.priceAfterLaunch : null}
     plan={productId === PRO_PASS_SKU ? 'pass' : 'lifetime'}
     onPlanSelect={setPlan}
     priceFromCache={shown.fromCache}

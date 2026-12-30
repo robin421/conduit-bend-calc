@@ -38,6 +38,7 @@ import {
   type SkuFailureReason,
 } from './iap.ts';
 import type { HistoryStorage } from './historyStore.ts';
+import { priceAfterLaunch } from './launchPrice.ts';
 import {
   comparePlans,
   isPassActive,
@@ -83,6 +84,8 @@ export interface ProAccessState {
   /** 商店此刻的通行证价格；商品没上架或没查到时为 null，页面只显示买断。 */
   passPrice: string | null;
   planComparison: PlanComparison | null;
+  /** 首发期结束后的买断价；当前不是首发价时为 null。 */
+  priceAfterLaunch: string | null;
   /** 本机保存的权益已读完；在这之前不能断定用户没买。 */
   entitlementLoaded: boolean;
   skuAvailability: SkuAvailability;
@@ -119,6 +122,8 @@ interface InternalState {
   passActive: boolean;
   passPrice: string | null;
   planComparison: PlanComparison | null;
+  /** 首发期结束后的买断价；当前不是首发价时为 null。 */
+  priceAfterLaunch: string | null;
   entitlementLoaded: boolean;
   productPrice: string | null;
   cachedPrice: string | null;
@@ -141,6 +146,7 @@ const INITIAL_STATE: InternalState = {
   passActive: false,
   passPrice: null,
   planComparison: null,
+  priceAfterLaunch: null,
   entitlementLoaded: false,
   productPrice: null,
   cachedPrice: null,
@@ -458,6 +464,7 @@ export function createProStore(
         setPatch({
           skuAvailability: product ? 'available' : 'unavailable', productPrice: price, skuAttempt: attempt,
           passPrice: pass?.localizedPrice?.trim() || null, planComparison: comparePlans(product, pass),
+          priceAfterLaunch: priceAfterLaunch(product),
           skuFailureReason: reason, skuErrorCode: null, skuBillingResponse: null, skuFailureStage: null,
           // A stale "store unavailable" message must not sit under a freshly loaded price.
           ...(reason === null && state.lastError === SKU_UNAVAILABLE_MESSAGE ? { lastError: null } : {}),
@@ -471,7 +478,7 @@ export function createProStore(
         const response = reason === 'timeout' ? null : billingResponseFromError(staged?.error) ?? null;
         if (reason !== 'query_failed' || response === 'SERVICE_DISCONNECTED') needsReconnect = true;
         setPatch({ skuAvailability: 'unknown', productPrice: null, passPrice: null, planComparison: null,
-          skuFailureReason: reason, skuAttempt: attempt,
+          priceAfterLaunch: null, skuFailureReason: reason, skuAttempt: attempt,
           skuErrorCode: reason === 'timeout' ? null : telemetryErrorCode(staged?.error) ?? null,
           skuBillingResponse: response,
           skuFailureStage: reason === 'timeout' ? null : staged?.stage ?? 'connect' });
@@ -485,7 +492,7 @@ export function createProStore(
       needsReconnect = true;
       productReady = false;
       setPatch({ skuAvailability: 'unknown', productPrice: null, passPrice: null, planComparison: null,
-        skuFailureReason: 'connection_failed', skuAttempt: attempt,
+        priceAfterLaunch: null, skuFailureReason: 'connection_failed', skuAttempt: attempt,
         skuErrorCode: telemetryErrorCode(error) ?? null,
         skuBillingResponse: billingResponseFromError(error) ?? null, skuFailureStage: 'connect' });
     }

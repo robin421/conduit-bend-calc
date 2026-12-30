@@ -54,6 +54,8 @@ export interface ProPaywallViewProps {
   /** 30 天通行证价格；为 null 时只显示买断。 */
   passPrice?: string | null;
   planComparison?: PlanComparison | null;
+  /** 首发价期间：2 月 1 日起的买断价。 */
+  priceAfterLaunch?: string | null;
   plan?: ProPlan;
   onPlanSelect?(plan: ProPlan): void;
   /** 靠通行证解锁的，要说明 30 天后结束。 */
@@ -204,6 +206,9 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
   const passPrice = props.unlocked ? null : props.passPrice ?? null;
   const plan: ProPlan = passPrice ? props.plan ?? 'lifetime' : 'lifetime';
   const firstRunResult = props.firstRunResult ?? null;
+  const launchNote = plan === 'lifetime' && props.priceAfterLaunch
+    ? t('paywall.launchPrice', { price: props.priceAfterLaunch })
+    : null;
   // 横屏、小高度或放大字体时，让操作区随整页滚动，避免固定区域吞掉内容。
   const footerInScroll = height < (passPrice ? 700 : 640) || fontScale > 1.2;
   const showRestore = !props.isWeb && !props.unlocked && !waiting;
@@ -408,13 +413,15 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
             style={[
               styles.dockSubtitle,
               { color: theme.colors.textSecondary, fontFamily: theme.fonts.sans },
+              launchNote ? { color: theme.colors.textPrimary, fontWeight: '700' } : null,
             ]}
           >
             {plan === 'pass'
               ? t('paywall.plan.passTerms')
-              : passPrice && props.planComparison?.yearlySavingsPercent
-                ? t('paywall.plan.lifetimeSavings', { percent: props.planComparison.yearlySavingsPercent })
-                : t('paywall.oneTimeLifetime')}
+              : launchNote
+                ?? (passPrice && props.planComparison?.yearlySavingsPercent
+                  ? t('paywall.plan.lifetimeSavings', { percent: props.planComparison.yearlySavingsPercent })
+                  : t('paywall.oneTimeLifetime'))}
           </Text>
           {props.priceFromCache ? <Caption>{t('paywall.cachedPriceNote')}</Caption> : null}
           {props.priceFromCache && storeFailureText && !buyBlocked ? (
