@@ -102,6 +102,14 @@ export async function continueProTask(
       navigation.replace('GuidedCalibration');
       break;
     }
+    case 'angle_compare':
+      // 当页的预览在付费页下方仍然展开。跨会话恢复只请求展开，绝不回填旧尺寸。
+      if (previous === 'Offset' && context.entry_point === 'angle_compare') navigation.goBack();
+      else if (tabs) tabs.popTo(TABS_ROUTE, {
+        screen: 'CalcHome', params: { screen: 'Offset', params: { showComparison: true } },
+      });
+      else navigation.replace('Offset', { showComparison: true });
+      break;
     case 'feasibility':
       if (previous === intent.screen) navigation.goBack();
       else if (tabs) tabs.popTo(TABS_ROUTE, { screen: 'CalcHome', params: { screen: intent.screen } });

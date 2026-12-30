@@ -1,5 +1,7 @@
 /** 分类事件白名单；函数签名不接受输入尺寸、收据或支付 token。 */
 export type GrowthEvent =
+  | 'pro_hint_viewed' | 'pro_hint_dismissed' | 'offset_compare_opened' | 'offset_compare_all_tapped'
+  | 'pro_plan_selected'
   | 'review_request_attempted' | 'review_store_open' | 'review_request_result'
   | 'pro_checkout_started' | 'pro_purchase_result' | 'pro_next_step_started' | 'pro_preview_changed'
   | 'pro_restore_started' | 'pro_restore_result' | 'pro_paywall_dismissed'
@@ -35,6 +37,8 @@ export interface GrowthEventParams {
   tool_name?: string;
   sku_status?: string;
   price_loaded?: boolean;
+  pass_price_loaded?: boolean;
+  plans_shown?: string;
   dismiss_method?: string;
   product_id?: string;
   failure_reason?: string;

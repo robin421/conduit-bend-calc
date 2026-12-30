@@ -197,7 +197,7 @@ export default function SettingsScreen() {
             {t('settings.proTopPitch')}
           </Text>
           <BigButton
-            title={t('paywall.unlockCta')}
+            title={t('paywall.viewPlans')}
             variant="accent"
             rightIcon={<ChevronRightIcon size={16} color={theme.colors.onControlAccent} />}
             style={{ minHeight: 44 }}

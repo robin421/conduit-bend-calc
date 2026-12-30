@@ -55,6 +55,11 @@ class FakeGateway implements IapGateway {
     }
   }
 
+  async fetchProducts(skus: string[]) {
+    const product = await this.fetchProduct(skus[0]);
+    return product ? [product] : [];
+  }
+
   async fetchProduct(sku: string): Promise<{ productId: string; localizedPrice: string } | null> {
     if (this.opts.fetchThrows) {
       throw new Error('network down');
@@ -406,7 +411,7 @@ test('PENDING 持久化、阻止购买，重启后只有 PURCHASED 才解锁', a
   gateway.purchases = [{ productId: PRO_SKU, purchaseToken: 'pending', isPending: true, isPurchased: false }];
   gateway.emitPurchase(gateway.purchases[0]);
   await tick();
-  assert.equal(storage.data.get(PRO_PENDING_STORAGE_KEY), 'true');
+  assert.deepEqual(JSON.parse(storage.data.get(PRO_PENDING_STORAGE_KEY)!), { productId: PRO_SKU });
   assert.equal((await store.buy()).ok, false);
   const restarted = createStore(gateway, storage).store;
   await restarted.init();

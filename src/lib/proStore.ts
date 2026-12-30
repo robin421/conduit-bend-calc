@@ -13,9 +13,12 @@ import { useEffect, useState } from 'react';
 import {
   ALREADY_OWNED_CODE,
   NO_PREVIOUS_PURCHASE_MESSAGE,
+  NO_LIFETIME_PURCHASE_MESSAGE,
   PASS_ENDED_MESSAGE,
+  PASS_TIME_UNVERIFIED_MESSAGE,
   PRO_ENTITLEMENT_STORAGE_KEY,
   PRO_PRICE_STORAGE_KEY,
+  PRICE_CHANGED_MESSAGE,
   PRO_SKU,
   SKU_UNAVAILABLE_MESSAGE,
   STORE_LOAD_TIMEOUT_MS,
@@ -38,7 +41,6 @@ import {
   type SkuFailureReason,
 } from './iap.ts';
 import type { HistoryStorage } from './historyStore.ts';
-import { priceAfterLaunch } from './launchPrice.ts';
 import {
   comparePlans,
   isPassActive,
@@ -84,8 +86,8 @@ export interface ProAccessState {
   /** 商店此刻的通行证价格；商品没上架或没查到时为 null，页面只显示买断。 */
   passPrice: string | null;
   planComparison: PlanComparison | null;
-  /** 首发期结束后的买断价；当前不是首发价时为 null。 */
-  priceAfterLaunch: string | null;
+  lifetimePriceAvailable: boolean;
+  passPriceAvailable: boolean;
   /** 本机保存的权益已读完；在这之前不能断定用户没买。 */
   entitlementLoaded: boolean;
   skuAvailability: SkuAvailability;
@@ -122,8 +124,8 @@ interface InternalState {
   passActive: boolean;
   passPrice: string | null;
   planComparison: PlanComparison | null;
-  /** 首发期结束后的买断价；当前不是首发价时为 null。 */
-  priceAfterLaunch: string | null;
+  lifetimePriceAvailable: boolean;
+  passPriceAvailable: boolean;
   entitlementLoaded: boolean;
   productPrice: string | null;
   cachedPrice: string | null;
@@ -146,7 +148,8 @@ const INITIAL_STATE: InternalState = {
   passActive: false,
   passPrice: null,
   planComparison: null,
-  priceAfterLaunch: null,
+  lifetimePriceAvailable: false,
+  passPriceAvailable: false,
   entitlementLoaded: false,
   productPrice: null,
   cachedPrice: null,
@@ -172,7 +175,7 @@ export interface PurchaseContext {
 export interface ProStore {
   init(): Promise<void>;
   refresh(): Promise<void>;
-  buy(context?: PurchaseContext, productId?: ProProductId): Promise<BuyResult>;
+  buy(context?: PurchaseContext, productId?: ProProductId, expectedPrice?: string): Promise<BuyResult>;
   restore(context?: PurchaseContext): Promise<RestoreResult>;
   getAccess(): ProAccess;
   snapshot(): ProAccessState;
@@ -225,11 +228,6 @@ export function createProStore(
   const sleep = options.timings?.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   /** 上次连接失败/超时：下次 init 前先 endConnection 重建 BillingClient。 */
   let needsReconnect = false;
-  /**
-   * 当前连接上是否已查到商品。endConnection 会清空原生层的商品信息，
-   * 所以每次重新 init 后都要等 fetchProduct 成功，才能发起购买。
-   */
-  let productReady = false;
   /** 每开始一次查询就递增，让还在等待的旧自动重试作废。 */
   let loadGeneration = 0;
   /** 每次 buy() 递增；同一次结账的取消/失败只上报一次（reject 与 errorListener 可能双发）。 */
@@ -249,6 +247,8 @@ export function createProStore(
   let queryGeneration = 0;
   let checkoutContext: GrowthEventParams = {};
   let checkoutProduct: ProProductId = PRO_SKU;
+  // 旧版只保存布尔值，未知商品时依靠完整的商店查询核对。
+  let pendingProductId: ProProductId | null = null;
   let lastReportedIsPro: boolean | null = null;
 
   function emitEvent(name: GrowthEvent, params: GrowthEventParams): void {
@@ -295,9 +295,13 @@ export function createProStore(
     setPatch({ cachedPrice: price });
     try { await storage.setItem(PRO_PRICE_STORAGE_KEY, serializeCachedProPrice(price)); } catch { /* display-only cache */ }
   }
-  async function setPending(pending: boolean): Promise<void> {
+  async function setPending(pending: boolean, productId: ProProductId | null = null): Promise<void> {
+    pendingProductId = pending ? productId : null;
     setPatch({ pendingPurchase: pending });
-    try { await storage.setItem(PRO_PENDING_STORAGE_KEY, JSON.stringify(pending)); } catch { /* queried again on resume */ }
+    try { await storage.setItem(PRO_PENDING_STORAGE_KEY, JSON.stringify(pending ? { productId } : false)); } catch { /* queried again on resume */ }
+  }
+  async function clearPendingFor(productId: ProProductId): Promise<void> {
+    if (state.pendingPurchase && (pendingProductId === productId || pendingProductId === null)) await setPending(false);
   }
   const finish = createPurchaseFinisher(async (purchase) => {
     if (!activeGateway) throw new Error('Store connection unavailable');
@@ -312,10 +316,12 @@ export function createProStore(
     if (purchase.productId !== PRO_SKU && purchase.productId !== PRO_PASS_SKU) return;
     purchaseEpoch++;
     if (purchase.isPending) {
+      if (state.pendingPurchase && pendingProductId !== null && pendingProductId !== purchase.productId) return;
+      if (state.phase === 'purchasing' && checkoutProduct !== purchase.productId) return;
       if (!state.purchased) {
         const wasPending = state.pendingPurchase;
         setPatch({ phase: 'pending', lastError: null });
-        await setPending(true);
+        await setPending(true, purchase.productId as ProProductId);
         if (!wasPending) emit('pending', {}, purchase.productId);
       }
       return;
@@ -324,9 +330,9 @@ export function createProStore(
     if (purchase.productId === PRO_PASS_SKU) return handlePassPurchase(purchase, origin);
     const wasPurchased = state.purchased;
     const newlyCompleted = !wasPurchased && origin !== 'restore' && (origin === 'listener' || state.pendingPurchase || state.phase === 'purchasing');
-    setPatch({ purchased: true, pendingPurchase: false, lastError: null,
+    setPatch({ purchased: true, lastError: null,
       phase: origin === 'restore' ? 'restored' : newlyCompleted ? 'purchased' : state.phase === 'purchased' ? 'purchased' : 'idle' });
-    await Promise.all([persistEntitlement(true), setPending(false)]);
+    await Promise.all([persistEntitlement(true), clearPendingFor(PRO_SKU)]);
     emitUserPro(true);
     if (newlyCompleted) {
       emit('purchased', {}, PRO_SKU);
@@ -335,17 +341,30 @@ export function createProStore(
     await acknowledge(purchase);
   }
   async function handlePassPurchase(purchase: IapPurchaseInfo, origin: 'listener' | 'startup' | 'refresh' | 'restore'): Promise<void> {
-    const purchasedAt = normalizePurchaseTime(purchase.purchasedAt)
-      ?? (origin === 'listener' ? now() : state.passPurchasedAt ?? now());
+    // 恢复时不能以当前时间冒充商店购买时间，否则每次恢复都会重新发放通行证。
+    const purchasedAt = normalizePurchaseTime(purchase.purchasedAt);
+    if (purchasedAt === null || purchasedAt > now()) {
+      // 未核实时间的订单不能发新权益，保留已生效的本地通行证。用户可以重查，避免重复下单。
+      if (!unlocked() && pendingProductId !== PRO_SKU && (state.phase !== 'purchasing' || checkoutProduct === PRO_PASS_SKU)) {
+        setPatch({ phase: 'pending', lastError: PASS_TIME_UNVERIFIED_MESSAGE });
+        await setPending(true, PRO_PASS_SKU);
+      }
+      return;
+    }
+    // 旧交易的延迟回调不能覆盖更新的通行证。
+    if (state.passPurchasedAt !== null && purchasedAt < state.passPurchasedAt) return;
     const active = isPassActive(purchasedAt, now());
-    const newlyCompleted = active && purchasedAt !== state.passPurchasedAt && origin !== 'restore'
+    const differentPurchase = purchasedAt !== state.passPurchasedAt;
+    const belongsToOtherCheckout = (state.pendingPurchase && pendingProductId !== null && pendingProductId !== PRO_PASS_SKU)
+      || (state.phase === 'purchasing' && checkoutProduct !== PRO_PASS_SKU);
+    const newlyCompleted = active && differentPurchase && origin !== 'restore' && !belongsToOtherCheckout
       && (origin === 'listener' || state.pendingPurchase || state.phase === 'purchasing');
     // 通行证还有效时用户可能正在升级买断，重复查到它不能打断那次结账。
-    const phase = active && origin === 'restore' ? 'restored' : newlyCompleted ? 'purchased' : state.phase;
+    const phase = active && origin === 'restore' && !belongsToOtherCheckout ? 'restored' : newlyCompleted ? 'purchased' : state.phase;
     setPatch({ passPurchasedAt: purchasedAt, passActive: active, phase, ...(newlyCompleted ? { lastError: null } : {}) });
     try { await storage.setItem(PRO_PASS_STORAGE_KEY, serializeProPass(purchasedAt)); } catch { /* retain in-memory entitlement */ }
+    if (active && differentPurchase) await clearPendingFor(PRO_PASS_SKU);
     if (newlyCompleted) {
-      await setPending(false);
       emit('purchased', {}, PRO_PASS_SKU);
       emitEvent('pro_entitlement_granted', { ...checkoutContext, outcome: 'purchased', product_id: PRO_PASS_SKU });
     }
@@ -362,9 +381,12 @@ export function createProStore(
       return;
     }
     if (state.purchased || state.phase === 'purchased') return; // a late error must not undo a completed purchase
-    if (error.code === 'E_DEFERRED_PAYMENT' || state.pendingPurchase) {
+    if (error.code === 'E_USER_CANCELLED' && state.pendingPurchase) {
+      if (pendingProductId !== null && pendingProductId !== checkoutProduct) return;
+      void setPending(false);
+    } else if (error.code === 'E_DEFERRED_PAYMENT' || state.pendingPurchase) {
       setPatch({ phase: 'pending', lastError: error.code === 'E_DEFERRED_PAYMENT' ? null : purchaseErrorMessage(error.code) });
-      void setPending(true);
+      void setPending(true, checkoutProduct);
       return;
     }
     const cancelled = error.code === 'E_USER_CANCELLED';
@@ -382,29 +404,41 @@ export function createProStore(
       gw.onPurchaseError(handlePurchaseError),
     ];
   }
-  async function queryPurchases(gw: IapGateway, origin: 'startup' | 'refresh' | 'restore'): Promise<boolean> {
+  async function queryPurchases(gw: IapGateway, origin: 'startup' | 'refresh' | 'restore', isCurrent = () => true): Promise<boolean> {
     const epoch = purchaseEpoch;
     const generation = ++queryGeneration;
     const purchases: IapPurchaseInfo[] = gw.getPurchases
       ? await gw.getPurchases()
       : (await gw.getPurchasedSkus()).map((productId) => ({ productId, isPending: false }));
     // A newer listener/query result wins over an older async store snapshot.
-    if (epoch !== purchaseEpoch || generation !== queryGeneration) return unlocked();
+    if (!isCurrent() || epoch !== purchaseEpoch || generation !== queryGeneration) return unlocked();
     const pro = purchases.filter((purchase) => purchase.productId === PRO_SKU || purchase.productId === PRO_PASS_SKU);
     const complete = pro.filter((purchase) => !purchase.isPending && purchase.isPurchased !== false);
-    for (const purchase of complete) await handlePurchaseUpdate(purchase, origin);
+    for (const purchase of complete) {
+      if (!isCurrent()) return unlocked();
+      await handlePurchaseUpdate(purchase, origin);
+    }
+    if (!isCurrent()) return unlocked();
     if (complete.some((purchase) => purchase.productId === PRO_SKU)) return true;
     // 有通行证的人也可能有一笔买断在等付款，所以还要看待支付的交易。
     const pending = pro.find((purchase) => purchase.isPending);
     if (pending) await handlePurchaseUpdate(pending, origin);
-    else if (state.pendingPurchase) {
+    else if (state.pendingPurchase && pendingProductId === PRO_PASS_SKU && complete.some(purchase =>
+      purchase.productId === PRO_PASS_SKU && (!normalizePurchaseTime(purchase.purchasedAt) || purchase.purchasedAt! > now()))) {
+      return false;
+    } else if (state.pendingPurchase) {
       await setPending(false);
-      setPatch({ phase: 'idle' });
+      setPatch({ phase: 'idle', lastError: null });
     }
     return complete.length > 0 && state.passActive;
   }
   async function fetchProducts(gw: IapGateway): Promise<{ lifetime: IapProduct | null; pass: IapProduct | null }> {
-    if (!gw.fetchProducts) return { lifetime: await gw.fetchProduct(PRO_SKU), pass: null };
+    if (!gw.fetchProducts) {
+      const [lifetime, pass] = await Promise.allSettled([gw.fetchProduct(PRO_SKU), gw.fetchProduct(PRO_PASS_SKU)]);
+      if (lifetime.status === 'rejected' && pass.status === 'rejected') throw lifetime.reason;
+      return { lifetime: lifetime.status === 'fulfilled' && lifetime.value?.productId === PRO_SKU ? lifetime.value : null,
+        pass: pass.status === 'fulfilled' && pass.value?.productId === PRO_PASS_SKU ? pass.value : null };
+    }
     const products = await gw.fetchProducts([PRO_SKU, PRO_PASS_SKU]);
     const find = (sku: string) => products.find((product) => product.productId === sku) ?? null;
     return { lifetime: find(PRO_SKU), pass: find(PRO_PASS_SKU) };
@@ -415,8 +449,10 @@ export function createProStore(
     const owned = await withTimeout(gw.getPurchases(), loadTimeoutMs);
     for (const purchase of owned) {
       if (purchase.productId !== PRO_PASS_SKU || purchase.isPending || purchase.isPurchased === false) continue;
+      const purchasedAt = normalizePurchaseTime(purchase.purchasedAt);
+      if (purchasedAt === null || purchasedAt > now()) throw new Error('Purchase time unavailable');
       await handlePurchaseUpdate(purchase, 'refresh');
-      if (!state.passActive) await withTimeout(gw.consumePurchase(purchase), loadTimeoutMs);
+      if (!isPassActive(purchasedAt, now()) && !state.passActive) await withTimeout(gw.consumePurchase(purchase), loadTimeoutMs);
     }
   }
   async function initialize(attempt: number): Promise<void> {
@@ -436,8 +472,14 @@ export function createProStore(
         const purchased = parseProEntitlement(entitlement).purchased;
         const cachedPrice = state.cachedPrice ?? parseCachedProPrice(savedPrice);
         const passPurchasedAt = state.passPurchasedAt ?? parseProPass(savedPass);
+        let pendingValue: unknown = null;
+        try { pendingValue = JSON.parse(pending ?? 'null'); } catch { /* legacy or damaged */ }
+        const pendingId = pendingValue && typeof pendingValue === 'object'
+          ? (pendingValue as { productId?: unknown }).productId : null;
+        pendingProductId = pendingId === PRO_SKU || pendingId === PRO_PASS_SKU ? pendingId : null;
+        if (pendingProductId) checkoutProduct = pendingProductId;
         setPatch({ purchased: state.purchased || purchased, entitlementLoaded: true,
-          passPurchasedAt, passActive: isPassActive(passPurchasedAt, now()), pendingPurchase: !purchased && pending === 'true', cachedPrice,
+          passPurchasedAt, passActive: isPassActive(passPurchasedAt, now()), pendingPurchase: !purchased && (pendingValue === true || pendingProductId !== null), cachedPrice,
           ...(cachedPrice && state.phase === 'loading' ? { phase: 'idle' as const } : {}) });
       } catch { /* store query below is authoritative for new purchases */ }
     }
@@ -450,7 +492,7 @@ export function createProStore(
         const { lifetime: product, pass } = await withTimeout((async () => {
           // 结账进行中不能断开：endConnection 会让未完成的购买请求直接失败。
           if (needsReconnect && gw.end && state.phase !== 'purchasing') { try { await gw.end(); } catch { /* reconnect anyway */ } }
-          productReady = false;
+          setPatch({ lifetimePriceAvailable: false, passPriceAvailable: false });
           try { await gw.init(); } catch (error) { throw { stage: 'connect', error }; }
           if (expired) throw new StoreTimeoutError(); // 这次已判超时，不再改动新一次查询的状态
           connected = true;
@@ -460,14 +502,14 @@ export function createProStore(
         })(), loadTimeoutMs);
         const price = product?.localizedPrice?.trim() || null;
         const reason: SkuFailureReason | null = !product ? 'product_empty' : !price ? 'price_blank' : null;
-        productReady = reason === null;
+        const passPrice = pass?.localizedPrice?.trim() || null;
         setPatch({
           skuAvailability: product ? 'available' : 'unavailable', productPrice: price, skuAttempt: attempt,
-          passPrice: pass?.localizedPrice?.trim() || null, planComparison: comparePlans(product, pass),
-          priceAfterLaunch: priceAfterLaunch(product),
+          passPrice, planComparison: comparePlans(product, pass),
+          lifetimePriceAvailable: Boolean(price), passPriceAvailable: Boolean(passPrice),
           skuFailureReason: reason, skuErrorCode: null, skuBillingResponse: null, skuFailureStage: null,
           // A stale "store unavailable" message must not sit under a freshly loaded price.
-          ...(reason === null && state.lastError === SKU_UNAVAILABLE_MESSAGE ? { lastError: null } : {}),
+          ...((price || passPrice) && state.lastError === SKU_UNAVAILABLE_MESSAGE ? { lastError: null } : {}),
         });
         if (price) void rememberPrice(price);
       } catch (raw) {
@@ -478,7 +520,7 @@ export function createProStore(
         const response = reason === 'timeout' ? null : billingResponseFromError(staged?.error) ?? null;
         if (reason !== 'query_failed' || response === 'SERVICE_DISCONNECTED') needsReconnect = true;
         setPatch({ skuAvailability: 'unknown', productPrice: null, passPrice: null, planComparison: null,
-          priceAfterLaunch: null, skuFailureReason: reason, skuAttempt: attempt,
+          lifetimePriceAvailable: false, passPriceAvailable: false, skuFailureReason: reason, skuAttempt: attempt,
           skuErrorCode: reason === 'timeout' ? null : telemetryErrorCode(staged?.error) ?? null,
           skuBillingResponse: response,
           skuFailureStage: reason === 'timeout' ? null : staged?.stage ?? 'connect' });
@@ -490,9 +532,9 @@ export function createProStore(
       }
     } catch (error) {
       needsReconnect = true;
-      productReady = false;
+
       setPatch({ skuAvailability: 'unknown', productPrice: null, passPrice: null, planComparison: null,
-        priceAfterLaunch: null, skuFailureReason: 'connection_failed', skuAttempt: attempt,
+        lifetimePriceAvailable: false, passPriceAvailable: false, skuFailureReason: 'connection_failed', skuAttempt: attempt,
         skuErrorCode: telemetryErrorCode(error) ?? null,
         skuBillingResponse: billingResponseFromError(error) ?? null, skuFailureStage: 'connect' });
     }
@@ -526,7 +568,7 @@ export function createProStore(
   function init(): Promise<void> { return state.initialized ? Promise.resolve() : load(); }
   function refresh(): Promise<void> { return load(); }
 
-  async function buy(context?: PurchaseContext, productId: ProProductId = PRO_SKU): Promise<BuyResult> {
+  async function buy(context?: PurchaseContext, productId: ProProductId = PRO_SKU, expectedPrice?: string): Promise<BuyResult> {
     // 通行证用户可以升级买断；买断用户不需要再买任何东西。
     const alreadyOwned = () => state.purchased || (productId === PRO_PASS_SKU && state.passActive);
     if (checkoutInFlight || restoreInFlight || state.pendingPurchase || state.phase === 'purchasing') {
@@ -536,17 +578,21 @@ export function createProStore(
     checkoutContext = context ? { ...context } : {};
     checkoutProduct = productId;
     try {
-      const queriedNow = loadPromise !== null || !state.initialized;
-      await (loadPromise ?? init());
-      // 显示的是缓存价格，或连接重建过：先重新查到商品再结账。
-      if (!productReady && !queriedNow && !alreadyOwned() && !state.pendingPurchase) await load();
+      // 付款前重查，比较用户点击时看到的价格。调用者未传价时使用当前快照。
+      const shownPrice = expectedPrice ?? (productId === PRO_SKU ? state.productPrice : state.passPrice);
+      await load();
       if (alreadyOwned()) return { ok: true, message: null };
       if (state.pendingPurchase) return { ok: false, message: 'Payment is pending. Do not purchase again.' };
       const price = productId === PRO_SKU ? state.productPrice : state.passPrice;
-      if (!productReady || state.skuAvailability !== 'available' || !price) {
+      const available = productId === PRO_SKU ? state.lifetimePriceAvailable : state.passPriceAvailable;
+      if (!available || !price) {
         setPatch({ lastError: SKU_UNAVAILABLE_MESSAGE, phase: 'error' });
         emit('blocked_no_price', { sku_status: state.skuAvailability, failure_reason: state.skuFailureReason ?? undefined });
         return { ok: false, message: SKU_UNAVAILABLE_MESSAGE };
+      }
+      if (shownPrice && shownPrice !== price) {
+        setPatch({ lastError: PRICE_CHANGED_MESSAGE, phase: 'error' });
+        return { ok: false, message: PRICE_CHANGED_MESSAGE };
       }
       const gw = activeGateway ?? await gatewayProvider();
       activeGateway = gw;
@@ -575,6 +621,7 @@ export function createProStore(
   }
   async function restoreOperation(): Promise<RestoreResult> {
     if (loadPromise) await loadPromise;
+    let current = true;
     setPatch({ phase: 'restoring', lastError: null });
     emitEvent('pro_restore_started', { ...checkoutContext });
     try {
@@ -582,12 +629,18 @@ export function createProStore(
       activeGateway = gw;
       const found = await withTimeout((async () => {
         if (needsReconnect && gw.end) { try { await gw.end(); } catch { /* reconnect anyway */ } }
-        productReady = false;
         await gw.init();
+        if (!current) return false;
         needsReconnect = false;
         registerListeners(gw);
-        return queryPurchases(gw, 'restore');
+        return queryPurchases(gw, 'restore', () => current);
       })(), loadTimeoutMs);
+      const upgrading = checkoutContext.entry_point === 'pass_upgrade' || checkoutContext.source === 'pass_upgrade';
+      if (upgrading && !state.purchased && state.passActive) {
+        setPatch({ phase: state.pendingPurchase ? 'pending' : 'idle', lastError: NO_LIFETIME_PURCHASE_MESSAGE });
+        emitEvent('pro_restore_result', { ...checkoutContext, outcome: 'not_found' });
+        return { ok: true, found: false, message: NO_LIFETIME_PURCHASE_MESSAGE };
+      }
       if (found) {
         emit('restored', {}, ownedProduct());
         emitEvent('pro_entitlement_granted', { ...checkoutContext, outcome: 'restored', product_id: ownedProduct() });
@@ -595,7 +648,8 @@ export function createProStore(
         emitUserPro(true);
         return { ok: true, found: true, message: null };
       }
-      const message = state.pendingPurchase ? 'Payment pending. Complete payment before restoring Pro.'
+      const message = state.pendingPurchase && state.lastError === PASS_TIME_UNVERIFIED_MESSAGE ? PASS_TIME_UNVERIFIED_MESSAGE
+        : state.pendingPurchase ? 'Payment pending. Complete payment before restoring Pro.'
         : state.passPurchasedAt !== null ? PASS_ENDED_MESSAGE : NO_PREVIOUS_PURCHASE_MESSAGE;
       setPatch({ phase: state.pendingPurchase ? 'pending' : 'idle', lastError: message });
       emitEvent('pro_restore_result', { ...checkoutContext, outcome: 'not_found' });
@@ -608,7 +662,7 @@ export function createProStore(
         ? { ...checkoutContext, outcome: 'failed', failure_reason: 'timeout' }
         : { ...checkoutContext, outcome: 'failed', error_code: telemetryErrorCode(error), billing_response: billingResponseFromError(error) });
       return { ok: false, found: false, message };
-    }
+    } finally { current = false; }
   }
   function restore(context?: PurchaseContext): Promise<RestoreResult> {
     if (restoreInFlight) return restoreInFlight;
@@ -676,8 +730,8 @@ export function refreshProIap(): Promise<void> {
   return singleton.refresh();
 }
 
-export function buyPro(context?: PurchaseContext, productId?: ProProductId): Promise<BuyResult> {
-  return singleton.buy(context, productId);
+export function buyPro(context?: PurchaseContext, productId?: ProProductId, expectedPrice?: string): Promise<BuyResult> {
+  return singleton.buy(context, productId, expectedPrice);
 }
 
 export function restorePro(context?: PurchaseContext): Promise<RestoreResult> {

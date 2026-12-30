@@ -14,6 +14,7 @@ interface FeasibilityPanelProps {
   isPro: boolean;
   unit: UnitSystem;
   onCheckFeasibility: () => void;
+  alternativeLabel?: string;
 }
 
 const STATUS_LABEL_KEY: Record<FeasibilityResult['status'], TranslationKey> = {
@@ -32,6 +33,7 @@ export default function FeasibilityPanel({
   isPro,
   unit,
   onCheckFeasibility,
+  alternativeLabel,
 }: FeasibilityPanelProps) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -65,7 +67,7 @@ export default function FeasibilityPanel({
             : t('feasibility.freeTight')}
         </Text>
         <BigButton
-          title={t('feasibility.seeAlternatives')}
+          title={alternativeLabel ?? t('feasibility.seeAlternatives')}
           variant="secondary"
           onPress={onCheckFeasibility}
         />

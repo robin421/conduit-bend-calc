@@ -6,6 +6,7 @@ import { displaySpecName } from '../calculators/geometry/benderSpecs';
 import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
 import { acknowledgePassNotice, profileToSpec, setProfilePassMode, type PassMode } from '../lib/benderProfileStore';
+import { suspendSessionPrompts } from '../lib/inAppReview';
 import { useProAccess } from '../lib/proStore';
 import { openPassPaywall } from '../navigation/openPaywall';
 
@@ -29,6 +30,7 @@ export default function ProPassWatcher() {
       }
       // 换新手机恢复到一张早已过期的通行证时，没有东西被收走，不必打扰。
       if (change.to !== 'expired' || (change.from !== 'active' && !change.switchedOff)) return;
+      suspendSessionPrompts();
       Alert.alert(
         t('proPass.endedTitle'),
         change.switchedOff

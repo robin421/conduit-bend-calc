@@ -156,6 +156,7 @@ export function buildPaywallRetryTapParams(params: {
 
 /** 价格状态（每次打开付费墙 / 每次重试各上报一次，商店加载结束后；自动重试有结果时再补一次）。 */
 export interface PaywallPriceStatusSnapshot {
+  passPrice?: string | null;
   skuAvailability: SkuAvailability;
   productPrice: string | null;
   cachedPrice?: string | null;
@@ -188,6 +189,7 @@ export function buildPaywallPriceStatusParams(params: {
     action: params.action,
     sku_status: params.snapshot.skuAvailability,
     price_loaded: priceLoaded,
+    ...(params.snapshot.passPrice !== undefined ? { pass_price_loaded: Boolean(params.snapshot.passPrice) } : {}),
     ...(priceLoaded ? {} : { failure_reason: params.snapshot.skuFailureReason ?? 'unknown' }),
     ...(!priceLoaded && params.snapshot.skuErrorCode ? { error_code: params.snapshot.skuErrorCode } : {}),
     ...(!priceLoaded && params.snapshot.skuBillingResponse ? { billing_response: params.snapshot.skuBillingResponse } : {}),

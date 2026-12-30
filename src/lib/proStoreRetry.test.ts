@@ -56,6 +56,11 @@ class FakePlay implements IapGateway {
 
   init(): Promise<void> { this.log.push('init'); return this.connect ? fail(this.connect) : Promise.resolve(); }
   end(): Promise<void> { this.log.push('end'); this.skuLoaded = false; return Promise.resolve(); }
+  async fetchProducts() {
+    const product = await this.fetchProduct();
+    return product ? [product] : [];
+  }
+
   fetchProduct(): Promise<{ productId: string; localizedPrice: string } | null> {
     this.log.push('fetch');
     if (this.query) return fail(this.query);
@@ -268,13 +273,13 @@ test('恢复购买会重建连接：之后点购买先重新查商品', async ()
   assert.deepEqual(play.log, ['init', 'fetch', 'purchase']);
 });
 
-test('价格有效且连接没动过：点购买直接结账，不多查一次', async () => {
+test('价格有效且连接没动过：结账前重新核对价格', async () => {
   const play = new FakePlay();
   const { store } = setup(play);
   await store.init();
   play.log.length = 0;
   assert.equal((await store.buy()).ok, true);
-  assert.deepEqual(play.log, ['purchase']);
+  assert.deepEqual(play.log, ['init', 'fetch', 'purchase']);
 });
 
 test('结账进行中，自动重试和重连都不会打断它', async () => {

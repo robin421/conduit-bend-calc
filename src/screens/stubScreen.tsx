@@ -35,6 +35,8 @@ import { useFirebaseCalculationCompleted } from '../lib/firebase';
 import { trackGrowthEvent } from '../lib/growth';
 import { createHistoryId, saveHistory, useHistoryAutoSave } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
+import { useProHint } from '../lib/proHint';
+import BendResultAction from '../components/bendResultAction';
 import { useReviewOnSuccessfulCalc } from '../lib/inAppReview';
 import { saveLastBendRoute } from '../lib/lastBendStore';
 import { useWorkbenchTracking } from '../lib/useWorkbenchTracking';
@@ -191,6 +193,8 @@ export default function StubScreen({ route, navigation }: Props) {
   const activeSignature = focused && userTouched ? historyEntry?.signature ?? null : null;
   useHistoryAutoSave(historyEntry, undefined, focused && userTouched);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
+  const hint = useProHint(activeSignature, Boolean(feasibility));
+  const tight = feasibility?.status === 'tight';
   useWorkbenchTracking({
     route: 'Stub',
     focused,
@@ -398,6 +402,18 @@ export default function StubScreen({ route, navigation }: Props) {
       title={t('home.tool.stub.name')}
       telemetry={telemetry}
       warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
+      resultAction={hint.visible ? (
+        <BendResultAction tool="stub" label={t(tight ? 'stub.hint.tight' : 'stub.hint.title')}
+          hint={t(tight ? 'stub.hint.tightBody' : 'stub.hint.body')}
+          onDismiss={hint.dismiss}
+          onPress={() => {
+            hint.dismiss();
+            if (tight) navigation.navigate('Paywall', {
+              triggerSource: 'stub_feasibility', intent: { kind: 'feasibility', screen: 'Stub' },
+            });
+            else navigation.navigate('GuidedCalibration', { entrySource: 'stub_calibration' });
+          }} />
+      ) : null}
       diagram={diagram}
       controls={controls}
       extra={activeSignature ? <PostCalcCtaCard pageSlug="Stub" /> : undefined}

@@ -10,7 +10,7 @@ import { PRODUCT_NAME } from '../src/seo/brand';
 const states = ['ready', 'loading', 'purchasing', 'pending', 'purchased', 'restored', 'cancelled', 'unavailable', 'error'] as const;
 type PreviewState = typeof states[number];
 const tasks: Record<string, ProIntent> = {
-  calibration: { kind: 'calibration' }, feasibility: { kind: 'feasibility', screen: 'Offset' },
+  angle_compare: { kind: 'angle_compare' }, calibration: { kind: 'calibration' }, feasibility: { kind: 'feasibility', screen: 'Offset' },
   history: { kind: 'history' }, export: { kind: 'export' }, bender: { kind: 'bender' },
 };
 const params = new URLSearchParams(window.location.search);
@@ -22,6 +22,7 @@ function Preview() {
   const [state, setState] = useState<PreviewState>(initial);
   const [intent, setIntent] = useState<ProIntent>(initialTask);
   const [scene, setScene] = useState<ProScene>(() => sceneForIntent(initialTask));
+  const [plan, setPlan] = useState<'lifetime' | 'pass'>('lifetime');
   const [message, setMessage] = useState('');
   const guard = useRef(createProActionGuard());
   const phase: PurchasePhase = state === 'ready' || state === 'unavailable' ? 'idle' : state;
@@ -42,7 +43,8 @@ function Preview() {
       unlocked={state === 'purchased' || state === 'restored'}
       price={state === 'unavailable' ? null : 'US$4.99'}
       error={state === 'error' ? 'Store connection failed. Your free calculators still work.' : state === 'cancelled' ? 'Purchase cancelled.' : null}
-      onSceneChange={setScene}
+      plan={plan} onPlanSelect={setPlan} passPrice={state === 'unavailable' ? null : 'US$3.99'}
+      planComparison={{ lifetimeExtra: 'US$1.00' }} offset={{ height: '6″', angle: 30 }}
       onBuy={() => { setState('purchasing'); setMessage(''); }}
       onRetry={() => { if (state === 'unavailable' || state === 'error') setState('ready'); setMessage('Status checked (simulation)'); }}
       onRestore={() => setState('restored')}

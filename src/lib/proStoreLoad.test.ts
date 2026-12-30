@@ -45,6 +45,11 @@ class ScriptedGateway implements IapGateway {
   }
   init(): Promise<void> { return this.run(this.step(this.initScript, this.initCalls++), () => undefined); }
   end(): Promise<void> { this.endCalls++; return Promise.resolve(); }
+  async fetchProducts() {
+    const product = await this.fetchProduct();
+    return product ? [product] : [];
+  }
+
   fetchProduct(): Promise<{ productId: string; localizedPrice: string } | null> {
     return this.run(this.step(this.fetchScript, this.fetchCalls++), () => this.product);
   }

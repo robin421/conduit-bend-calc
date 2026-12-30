@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProPaywallView from '../components/proPaywallView';
 import { useI18n } from '../i18n';
 import { requestBenderListReopen, shouldReturnToBenderList } from '../lib/benderListEntry';
-import { PRO_SKU, resolveDisplayPrice } from '../lib/iap';
-import { isLaunchPriceActive } from '../lib/launchPrice';
+import { PRO_SKU } from '../lib/iap';
+import { offsetContext, paywallOffer } from '../lib/paywallOffer';
+import { peekOffsetInputs } from '../lib/screenMemory';
 import { PRO_PASS_SKU } from '../lib/proPass';
 import {
   buyPro,
@@ -42,7 +43,7 @@ import {
 import { beginPendingProTask, clearPendingProTask } from '../lib/pendingProIntent';
 import { continueProTask } from '../lib/proContinuation';
 import { useUnitSystem } from '../lib/unitStore';
-import { getFirstRunResult, noteAutomaticPaywallClosed, notePaywallOpened } from '../lib/inAppReview';
+import { suspendSessionPrompts } from '../lib/inAppReview';
 import { createProActionGuard, type ProAction } from '../lib/proActionGuard';
 import {
   buildPaywallBuyTapParams,
@@ -78,10 +79,16 @@ export default function PaywallScreen({ route, navigation }: Props) {
     upgrading ? (current.plan === 'lifetime' ? 'unlocked' : 'locked') : current.access;
   const unlocked = accessFor(state) === 'unlocked';
   // 续买或升级后没有要接着做的任务，回到原来的页面就好。
-  const returnsOnly = upgrading || entryPoint === 'pass_expired';
-  const [firstRunResult] = useState(() => (entryPoint === 'first_run' ? getFirstRunResult() : null));
-  const [plan, setPlan] = useState<ProPlan>('lifetime');
-  const [scene, setScene] = useState<ProScene>(() => sceneForIntent(intent));
+  const returnsOnly = upgrading || entryPoint === 'pass_expired' || entryPoint === 'settings';
+  const [plan, setPlan] = useState<ProPlan | null>(null);
+  const scene: ProScene = returnsOnly ? 'overview' : sceneForIntent(intent);
+  const offer = paywallOffer(state, upgrading, plan);
+  const { productId } = offer;
+  // 记住用户首次看到的默认选项。重查时若该商品消失，必须手动重选。
+  useEffect(() => {
+    if (!plan && offer.selected) setPlan(offer.selected);
+  }, [plan, offer.selected]);
+  const offset = intent.kind === 'angle_compare' ? offsetContext(peekOffsetInputs(), unit) : null;
   const [actions, setActions] = useState<ReadonlySet<ProAction>>(new Set());
   const [localError, setLocalError] = useState<string | null>(null);
   const [calibrationDraft, setCalibrationDraft] = useState<PendingCalibrationDraft | null>(() =>
@@ -101,6 +108,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
   hasPersonalDataRef.current = Boolean(calibrationDraft);
   const hasHiddenHistoryRef = useRef<boolean>(totalHistoryCount > 10);
   hasHiddenHistoryRef.current = totalHistoryCount > 10;
+  const checkoutStartedHere = useRef(false);
   const taskIdRef = useRef<string | undefined>(route.params?.pendingTaskId);
   const openedAtRef = useRef(Date.now());
   const awaitingAutoRetryRef = useRef(false);
@@ -109,10 +117,8 @@ export default function PaywallScreen({ route, navigation }: Props) {
   const contextParams = () => paywallContextParams({ source, scene: sceneRef.current, entryPoint });
 
   useEffect(() => {
-    const automatic = entryPoint === 'first_run';
-    notePaywallOpened(automatic);
-    return () => { if (automatic) noteAutomaticPaywallClosed(); };
-  }, [entryPoint]);
+    suspendSessionPrompts();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -153,7 +159,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     if (Platform.OS !== 'web') {
       const openedAt = Date.now();
       const atOpen = getCurrentProState();
-      const settled = atOpen.initialized && atOpen.phase !== 'loading' && Boolean(atOpen.productPrice)
+      const settled = atOpen.initialized && atOpen.phase !== 'loading' && atOpen.lifetimePriceAvailable && (upgrading || atOpen.passPriceAvailable)
         ? Promise.resolve()
         // refreshProIap 会复用正在进行的启动加载；加载内含超时，保证一定会结束。
         : refreshProIap().catch(() => undefined);
@@ -178,6 +184,8 @@ export default function PaywallScreen({ route, navigation }: Props) {
         snapshot,
       }),
       ...contextParams(),
+      from_cache: false,
+      plans_shown: paywallOffer(snapshot, upgrading, null).shown,
     });
   }
 
@@ -286,6 +294,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
   /** 记下买完后要接着做的事；页面已经离开时返回 false，不再继续。 */
   async function beginTask(): Promise<boolean> {
     if (returnsOnly) return true;
+    if (getCurrentProState().pendingPurchase) return false;
     const { task, persisted } = beginPendingProTask(intent);
     taskIdRef.current = task.id;
     await persisted;
@@ -318,10 +327,12 @@ export default function PaywallScreen({ route, navigation }: Props) {
         logAmplitudeEvent('google_play_cta_clicked', { source: 'pro_preview', scene, cta_placement: 'paywall' });
         await Linking.openURL(GOOGLE_PLAY_URL);
       } else if (kind === 'buy') {
+        if (!productId || !offer.price) return;
         clearProError();
         if (!await beginTask()) return;
         awaitingAutoRetryRef.current = false;
-        const result = await buyPro(contextParams(), productId);
+        checkoutStartedHere.current = true;
+        const result = await buyPro(contextParams(), productId, offer.price);
         if (!result.ok && !getCurrentProState().pendingPurchase && getCurrentProState().access !== 'unlocked') await dropTask();
       } else if (kind === 'restore') {
         clearProError();
@@ -344,9 +355,16 @@ export default function PaywallScreen({ route, navigation }: Props) {
     }
   }
 
-  const shown = resolveDisplayPrice(state);
-  const passPrice = upgrading || shown.fromCache ? null : state.passPrice;
-  const productId = plan === 'pass' && passPrice ? PRO_PASS_SKU : PRO_SKU;
+  // 用户在商店取消时，直接回到付费页下方的计算或草稿。
+  useEffect(() => {
+    if (!checkoutStartedHere.current) return;
+    if (state.phase === 'purchased' || state.phase === 'error') checkoutStartedHere.current = false;
+    if (state.phase !== 'cancelled' || !navigation.isFocused()) return;
+    checkoutStartedHere.current = false;
+    void dropTask();
+    clearProError();
+    leave();
+  }, [state.phase, navigation]);
 
   return <ProPaywallView
     scene={scene}
@@ -354,18 +372,21 @@ export default function PaywallScreen({ route, navigation }: Props) {
     unit={unit}
     calibrationDraft={calibrationDraft}
     totalHistoryCount={totalHistoryCount}
-    phase={actions.has('buy') && state.phase === 'idle' ? 'loading' : state.phase}
+    phase={state.pendingPurchase ? 'pending' : actions.has('buy') && state.phase === 'idle' ? 'loading' : state.phase}
     unlocked={unlocked}
     onPass={state.plan === 'pass'}
     returnsOnly={returnsOnly}
-    firstRunResult={firstRunResult}
-    price={shown.price}
-    passPrice={passPrice}
-    planComparison={state.planComparison}
-    priceAfterLaunch={isLaunchPriceActive(Date.now()) ? state.priceAfterLaunch : null}
-    plan={productId === PRO_PASS_SKU ? 'pass' : 'lifetime'}
-    onPlanSelect={setPlan}
-    priceFromCache={shown.fromCache}
+    offset={offset}
+    price={offer.lifetime}
+    passPrice={offer.pass}
+    planComparison={offer.shown === 'both' ? state.planComparison : null}
+    plan={offer.selected}
+    onPlanSelect={(next) => {
+      setPlan(next);
+      trackGrowthEvent('pro_plan_selected', {
+        ...contextParams(), product_id: next === 'pass' ? PRO_PASS_SKU : PRO_SKU,
+      });
+    }}
     failureReason={state.skuFailureReason}
     billingResponse={state.skuBillingResponse}
     error={localError ?? state.lastError}
@@ -374,14 +395,6 @@ export default function PaywallScreen({ route, navigation }: Props) {
     checking={actions.has('retry')}
     topInset={insets.top}
     bottomInset={insets.bottom}
-    onSceneChange={(next) => { setScene(next); trackGrowthEvent('pro_preview_changed', { ...contextParams(), scene: next }); }}
-    onDemoDeltaSelect={() => {
-      trackGrowthEvent('pro_paywall_demo_interacted', {
-        ...contextParams(),
-        scene: 'calibration',
-        action: 'delta_chip',
-      });
-    }}
     onTryFreeCalibration={() => {
       trackGrowthEvent('pro_paywall_demo_interacted', {
         ...contextParams(),
@@ -391,6 +404,8 @@ export default function PaywallScreen({ route, navigation }: Props) {
       navigation.navigate('GuidedCalibration', { entrySource: 'paywall_try_free' });
     }}
     onBuy={() => {
+      if (Platform.OS === 'web') { void perform('buy'); return; }
+      if (!productId || !offer.price || running.current.snapshot().size) return;
       const current = getCurrentProState();
       trackGrowthEvent(
         'pro_buy_tapped',
@@ -399,7 +414,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
             source,
             scene,
             skuAvailability: current.skuAvailability,
-            productPrice: current.productPrice,
+            productPrice: offer.price,
             productId,
             hasPersonalData: hasPersonalDataRef.current,
             hasHiddenHistory: hasHiddenHistoryRef.current,

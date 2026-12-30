@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  createFirstRunPaywallGate,
-  FIRST_RUN_PAYWALL_STORAGE_KEY,
-  REVIEW_QUIET_AFTER_PAYWALL_MS,
-  type FirstRunPaywallInput,
-} from './firstRunPaywall.ts';
-import { HISTORY_STORAGE_KEY } from './historyStore.ts';
+import { createProHintGate, isNewProSession, LEGACY_FIRST_RUN_KEY, PRO_HINT_STORAGE_KEY } from './firstRunPaywall.ts';
 import { REVIEW_STORAGE_KEY } from './inAppReviewStore.ts';
 import { createReviewCoordinator } from './reviewCoordinator.ts';
 
@@ -21,133 +15,181 @@ function memory(seed: Record<string, string> = {}) {
   };
 }
 
-const RESULT = 'offset|6|30||klein|fractional';
-const ready: FirstRunPaywallInput = {
-  access: 'locked',
-  pendingPurchase: false,
-  hasStorePrice: true,
-  reviewAttempted: false,
-  historySignatures: [RESULT],
-  canOpen: true,
-};
-
-async function newInstall() {
+test('评分尝试后本次不展示；下次新计算才可展示且只消费一次', async () => {
   const storage = memory();
-  const gate = createFirstRunPaywallGate(storage);
+  const gate = createProHintGate(storage);
+  assert.equal(gate.isVisible('a', true), false);
   await gate.initialize();
-  gate.noteValidResult(RESULT);
-  return { gate, storage };
-}
+  gate.noteCalculation('a');
+  assert.equal(gate.isVisible('a', true), false);
+  gate.noteReviewAttempt();
+  gate.noteCalculation('b');
+  assert.equal(gate.isVisible('b', true), false);
+  gate.beginSession();
+  assert.equal(gate.isVisible('b', true), false);
+  gate.noteCalculation('c');
+  assert.equal(gate.isVisible('c', false), false);
+  assert.equal(gate.isVisible('c', true), true);
+  assert.equal(gate.isVisible('b', true), false);
+  gate.markVisible('c');
+  assert.equal(gate.isVisible('c', true), true);
+  await gate.flush();
+  assert.equal(storage.data.get(PRO_HINT_STORAGE_KEY), 'seen');
+  gate.dismiss();
+  assert.equal(gate.isVisible('c', true), false);
+  gate.noteCalculation('d');
+  assert.equal(gate.isVisible('d', true), false);
+  const restart = createProHintGate(storage);
+  await restart.initialize();
+  restart.noteCalculation('e');
+  assert.equal(restart.isVisible('e', true), false);
+});
 
-test('新用户算出第一个有效结果后切换标签才弹，且每次安装只弹一次', async () => {
+test('旧评分请求迁移到可回访，旧自动付费标记不能代替评分记录', async () => {
+  const storage = memory({
+    [REVIEW_STORAGE_KEY]: JSON.stringify({ firstSeenAt: 1, successfulCalcCount: 4, lastRequestedAt: 123 }),
+    [LEGACY_FIRST_RUN_KEY]: 'seen',
+  });
+  const gate = createProHintGate(storage);
+  await gate.initialize();
+  assert.equal(gate.isVisible('new', true), false);
+  gate.noteCalculation('new');
+  assert.equal(gate.isVisible('new', true), true);
+  const oldOnly = createProHintGate(memory({ [LEGACY_FIRST_RUN_KEY]: 'seen' }));
+  await oldOnly.initialize();
+  oldOnly.beginSession();
+  oldOnly.noteCalculation('new');
+  assert.equal(oldOnly.isVisible('new', true), false);
+});
+
+test('未显示不消费；手动付费、后台切换取消当前候选', async () => {
   const storage = memory();
-  const gate = createFirstRunPaywallGate(storage);
-  assert.equal(gate.decide(ready), 'review', '没读完存储前不弹');
+  const gate = createProHintGate(storage);
   await gate.initialize();
-  assert.equal(gate.decide(ready), 'review', '历史里有记录但本次启动没算出有效结果');
-  gate.noteValidResult(RESULT);
-  assert.equal(gate.decide(ready), 'paywall');
-  gate.markSeen();
-  assert.equal(gate.decide(ready), 'review');
-  assert.equal(storage.data.get(FIRST_RUN_PAYWALL_STORAGE_KEY), 'seen');
-
-  const nextLaunch = createFirstRunPaywallGate(storage);
-  await nextLaunch.initialize();
-  nextLaunch.noteValidResult(RESULT);
-  assert.equal(nextLaunch.decide(ready), 'review');
+  gate.noteReviewAttempt();
+  gate.beginSession();
+  gate.noteCalculation('a');
+  assert.equal(gate.isVisible('a', false), false);
+  await gate.flush();
+  assert.equal(storage.data.get(PRO_HINT_STORAGE_KEY), 'eligible');
+  gate.notePaywallOpened();
+  assert.equal(gate.isVisible('a', true), false);
+  gate.noteCalculation('b');
+  assert.equal(gate.isVisible('b', true), false);
+  gate.beginSession();
+  gate.noteCalculation('c');
+  assert.equal(gate.isVisible('c', true), true);
+  gate.beginSession();
+  assert.equal(gate.isVisible('c', true), false);
 });
 
-test('首次启动没弹成的新用户，下次启动仍有一次机会', async () => {
-  const { storage } = await newInstall();
-  storage.data.set(REVIEW_STORAGE_KEY, '{"firstSeenAt":1}');
-  storage.data.set(HISTORY_STORAGE_KEY, '[]');
-  const nextLaunch = createFirstRunPaywallGate(storage);
-  await nextLaunch.initialize();
-  assert.equal(nextLaunch.decide(ready), 'review');
-  nextLaunch.noteValidResult(RESULT);
-  assert.equal(nextLaunch.decide(ready), 'paywall');
-});
-
-test('老用户升级上来不弹：留有评分记录或历史记录都算老用户', async () => {
-  for (const key of [REVIEW_STORAGE_KEY, HISTORY_STORAGE_KEY]) {
-    const storage = memory({ [key]: '{}' });
-    const gate = createFirstRunPaywallGate(storage);
-    await gate.initialize();
-    gate.noteValidResult(RESULT);
-    assert.equal(gate.decide(ready), 'review');
-    assert.equal(storage.data.get(FIRST_RUN_PAYWALL_STORAGE_KEY), 'seen');
-  }
-});
-
-test('存储读不出来时不打扰用户，也不写入结论', async () => {
+test('存储读取失败时不展示、不写入', async () => {
   let writes = 0;
-  const gate = createFirstRunPaywallGate({
-    getItem: async () => { throw new Error('disk'); },
+  const gate = createProHintGate({
+    getItem: async () => { throw new Error('storage unavailable'); },
     setItem: async () => { writes++; },
   });
   await gate.initialize();
-  gate.noteValidResult(RESULT);
-  assert.equal(gate.decide(ready), 'review');
+  gate.noteReviewAttempt();
+  gate.beginSession();
+  gate.noteCalculation('a');
+  assert.equal(gate.isVisible('a', true), false);
   assert.equal(writes, 0);
 });
 
-test('已购、待支付、没拿到价格、已请求过评分时不弹，交回评分流程', async () => {
-  const { gate } = await newInstall();
-  assert.equal(gate.decide({ ...ready, access: 'unlocked' }), 'review');
-  assert.equal(gate.decide({ ...ready, pendingPurchase: true }), 'review');
-  assert.equal(gate.decide({ ...ready, hasStorePrice: false }), 'review');
-  assert.equal(gate.decide({ ...ready, reviewAttempted: true }), 'review');
-  assert.equal(gate.decide({ ...ready, historySignatures: [] }), 'review');
-});
-
-test('轮到付费页但此刻不能打断时，评分也先让位', async () => {
-  const { gate } = await newInstall();
-  assert.equal(gate.decide({ ...ready, canOpen: false }), 'wait');
-  assert.equal(gate.decide(ready), 'paywall');
-});
-
-test('启动读取还没结束用户就自己打开了付费页，也算看过', async () => {
+test('跨会话时取消尚未执行的评分请求', async () => {
   const storage = memory();
-  const gate = createFirstRunPaywallGate(storage);
-  const loading = gate.initialize();
-  gate.markSeen();
-  await loading;
-  gate.noteValidResult(RESULT);
-  assert.equal(gate.decide(ready), 'review');
-  assert.equal(storage.data.get(FIRST_RUN_PAYWALL_STORAGE_KEY), 'seen');
-});
-
-test('只认本次启动的有效弯管结果：电气计算和不可行结果不算，切换单位不影响', async () => {
-  const { gate } = await newInstall();
-  gate.noteValidResult('fill|3/4|12-3');
-  assert.equal(gate.latestResultIndex(['stub|9|impossible|fractional', RESULT]), 1);
-  assert.equal(gate.latestResultIndex(['offset|6|30||klein|metric']), 0);
-  assert.equal(gate.latestResultIndex(['stub|9|impossible|fractional']), -1);
-});
-
-test('自动付费页关闭后，既要满一分钟又要有新结果才请求评分', async () => {
-  let now = 1_000_000;
-  let requests = 0;
-  const coordinator = createReviewCoordinator(
-    memory(),
-    { isAvailable: async () => true, request: async () => { requests++; } },
-    { now: () => now },
-  );
+  let resolveAvailable!: (value: boolean) => void;
+  let calls = 0;
+  const available = new Promise<boolean>((resolve) => { resolveAvailable = resolve; });
+  const coordinator = createReviewCoordinator(storage, {
+    isAvailable: () => available,
+    request: async () => { calls++; },
+  });
   await coordinator.noteCalculation('a');
   await coordinator.noteCalculation('b');
-  await coordinator.holdFor(REVIEW_QUIET_AFTER_PAYWALL_MS);
-  now += REVIEW_QUIET_AFTER_PAYWALL_MS;
-  assert.equal(await coordinator.requestWhenIdle(() => true), 'ineligible', '没有新结果');
-  await coordinator.noteCalculation('b');
-  assert.equal(await coordinator.requestWhenIdle(() => true), 'ineligible', '重复结果不算新结果');
-
-  await coordinator.holdFor(REVIEW_QUIET_AFTER_PAYWALL_MS);
-  await coordinator.noteCalculation('c');
-  now += REVIEW_QUIET_AFTER_PAYWALL_MS - 1;
-  assert.equal(await coordinator.requestWhenIdle(() => true), 'ineligible', '还不满一分钟');
-  assert.equal(coordinator.attemptedThisSession(), false);
-  now += 1;
+  const pending = coordinator.requestWhenIdle(() => true);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  coordinator.beginSession();
+  resolveAvailable(true);
+  assert.equal(await pending, 'blocked');
+  assert.equal(calls, 0);
+  await coordinator.noteCalculation('a');
   assert.equal(await coordinator.requestWhenIdle(() => true), 'attempted');
-  assert.equal(coordinator.attemptedThisSession(), true);
-  assert.equal(requests, 1);
+  assert.equal(calls, 1);
+});
+
+test('弹层阻挡时不消耗提示，显示后本次不能再请求评分，重新打开也不重复介绍', async () => {
+  const storage = memory({ [PRO_HINT_STORAGE_KEY]: 'eligible' });
+  const gate = createProHintGate(storage);
+  await gate.initialize();
+  gate.setBlocked(true);
+  gate.noteCalculation('offset');
+  gate.markVisible('offset');
+  assert.equal(gate.isVisible('offset', true), false);
+  gate.setBlocked(false);
+  assert.equal(gate.isVisible('offset', true), true);
+  gate.markVisible('offset');
+  gate.dismiss();
+  assert.equal(gate.canReview(), false);
+  gate.beginSession();
+  assert.equal(gate.canReview(), true);
+  gate.noteCalculation('another');
+  assert.equal(gate.isVisible('another', true), false);
+});
+
+test('旧用户的下一次评分尝试先于当次介绍', async () => {
+  const gate = createProHintGate(memory({ [PRO_HINT_STORAGE_KEY]: 'eligible' }));
+  await gate.initialize();
+  gate.noteCalculation('a');
+  gate.noteReviewAttempt();
+  gate.noteCalculation('b');
+  assert.equal(gate.isVisible('b', true), false);
+  gate.beginSession();
+  gate.noteCalculation('c');
+  assert.equal(gate.isVisible('c', true), true);
+});
+
+test('短暂返回及整 30 分钟仍在同次会话，超过后开启新会话', () => {
+  assert.equal(isNewProSession(60_000), false);
+  assert.equal(isNewProSession(1_800_000), false);
+  assert.equal(isNewProSession(1_800_001), true);
+});
+
+test('离开已展示的结果不再重现介绍，旧页面清理不影响新结果', async () => {
+  const gate = createProHintGate(memory({ [PRO_HINT_STORAGE_KEY]: 'eligible' }));
+  await gate.initialize();
+  gate.noteCalculation('a');
+  gate.noteCalculation('b');
+  gate.leaveResult('a');
+  assert.equal(gate.isVisible('b', true), true);
+  gate.markVisible('b');
+  gate.leaveResult('b');
+  assert.equal(gate.isVisible('b', true), false);
+});
+
+test('评分服务不可用时本次不重试，重启后新计算才介绍，不伪造评分请求记录', async () => {
+  const storage = memory();
+  let checks = 0;
+  const review = createReviewCoordinator(storage, {
+    isAvailable: async () => { checks++; return false; },
+    request: async () => assert.fail('未提供评分服务'),
+  });
+  const gate = createProHintGate(storage);
+  await gate.initialize();
+  await review.noteCalculation('a');
+  await review.noteCalculation('b');
+  assert.equal(await review.requestWhenIdle(() => true), 'unavailable');
+  gate.noteReviewAttempt();
+  await gate.flush();
+  assert.equal(await review.requestWhenIdle(() => true), 'ineligible');
+  assert.equal(checks, 1);
+  assert.equal(JSON.parse(storage.data.get(REVIEW_STORAGE_KEY)!).lastRequestedAt, null);
+  gate.noteCalculation('c');
+  assert.equal(gate.isVisible('c', true), false);
+  const next = createProHintGate(storage);
+  await next.initialize();
+  assert.equal(next.isVisible('c', true), false);
+  next.noteCalculation('d');
+  assert.equal(next.isVisible('d', true), true);
 });
