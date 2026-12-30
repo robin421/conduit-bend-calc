@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '../i18n';
-import type { PlanComparison } from '../lib/proPass';
+import { PASSES_PER_YEAR, type PlanComparison } from '../lib/proPass';
 import type { ProPlan } from '../lib/proStore';
 import { useTheme } from '../theme';
 import StatusBadge from './statusBadge';
@@ -31,37 +31,58 @@ export default function PaywallPlanPicker({
   // 徽章会随系统字体变高，上方留白要一起放大，否则会压住方案名。
   const textScale = Math.max(1, useWindowDimensions().fontScale);
 
-  const plans: ReadonlyArray<{ plan: ProPlan; name: string; price: string; note: string; best: boolean }> = [
+  // 只有确实比连续买通行证划算时才有这两项；划线的是 12 张通行证的总价，不是买断的原价。
+  const savings = comparison?.yearlySavingsPercent ?? null;
+  const struckPrice = comparison?.yearlyPassPrice ?? null;
+
+  const plans: ReadonlyArray<{
+    plan: ProPlan;
+    name: string;
+    price: string;
+    struck: string | null;
+    note: string;
+    deal: string | null;
+  }> = [
     {
       plan: 'lifetime',
       name: t('paywall.plan.lifetime'),
       price: lifetimePrice,
-      note: comparison?.passesToMatch
-        ? t('paywall.plan.lifetimeVsPasses', { count: comparison.passesToMatch })
-        : t('paywall.plan.lifetimeNote'),
-      // 只有确实比连续买通行证划算时才标。
-      best: comparison?.yearlySavingsPercent != null,
+      struck: struckPrice,
+      note: struckPrice
+        ? t('paywall.plan.forPasses', { count: PASSES_PER_YEAR })
+        : comparison?.passesToMatch
+          ? t('paywall.plan.lifetimeVsPasses', { count: comparison.passesToMatch })
+          : t('paywall.plan.lifetimeNote'),
+      deal: savings === null ? null : t('paywall.plan.save', { percent: savings }),
     },
-    { plan: 'pass', name: t('paywall.plan.pass'), price: passPrice, note: t('paywall.plan.passNote'), best: false },
+    {
+      plan: 'pass',
+      name: t('paywall.plan.pass'),
+      price: passPrice,
+      struck: null,
+      note: t('paywall.plan.passNote'),
+      deal: null,
+    },
   ];
 
   return (
-    <View accessibilityRole="radiogroup" style={[styles.row, { paddingTop: 8 * textScale }]}>
-      {plans.map(({ plan, name, price, note, best }) => {
+    <View accessibilityRole="radiogroup" style={[styles.row, { paddingTop: 12 * textScale }]}>
+      {plans.map(({ plan, name, price, struck, note, deal }) => {
         const active = plan === selected;
         return (
           <Pressable
             key={plan}
             accessibilityRole="radio"
             accessibilityState={{ checked: active, disabled }}
-            accessibilityLabel={[name, price, best ? t('paywall.plan.best') : null, note].filter(Boolean).join(', ')}
+            accessibilityLabel={[name, price, deal, struck ? `${struck} ${note}` : note].filter(Boolean).join(', ')}
             disabled={disabled}
             onPress={() => onSelect(plan)}
             android_ripple={{ color: c.pressFeedback }}
             style={[
               styles.card,
+              deal ? styles.dealCard : null,
               {
-                paddingTop: 12 * textScale,
+                paddingTop: 14 * textScale,
                 borderRadius: theme.radii.card,
                 borderColor: active ? c.accent : c.border,
                 backgroundColor: active ? c.selection : c.card,
@@ -88,12 +109,17 @@ export default function PaywallPlanPicker({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.6}
-              style={[styles.price, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}
+              style={[styles.price, deal ? styles.dealPrice : null, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}
             >
               {price}
             </Text>
-            <Text style={[styles.note, { color: c.textSecondary, fontFamily: theme.fonts.sans }]}>{note}</Text>
-            {best ? <StatusBadge label={t('paywall.plan.best')} tone="accent" style={[styles.badge, { top: -11 * textScale }]} /> : null}
+            <Text style={[styles.note, { color: c.textSecondary, fontFamily: theme.fonts.sans }]}>
+              {struck ? <Text style={styles.struck}>{struck}</Text> : null}
+              {struck ? ` ${note}` : note}
+            </Text>
+            {deal ? (
+              <StatusBadge large label={deal} tone="pro" style={[styles.badge, { top: -14 * textScale }]} />
+            ) : null}
           </Pressable>
         );
       })}
@@ -111,6 +137,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 2,
   },
+  // 有优惠的方案占得更宽，价格也更大。
+  dealCard: { flex: 1.2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   name: { fontSize: 14, lineHeight: 19, fontWeight: '600', flexShrink: 1 },
   radio: {
@@ -121,8 +149,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  price: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  note: { fontSize: 12, lineHeight: 16 },
+  price: { fontSize: 22, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  dealPrice: { fontSize: 27 },
+  note: { fontSize: 12, lineHeight: 17 },
+  struck: { fontSize: 14, fontWeight: '700', textDecorationLine: 'line-through' },
   // 压在上边框正中偏左，不占卡片内的高度，两张卡的内容保持对齐。
   badge: { position: 'absolute', left: 10 },
 });

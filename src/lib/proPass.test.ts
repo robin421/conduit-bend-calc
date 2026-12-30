@@ -16,6 +16,7 @@ import { specToProfile, standardProfiles, type BenderProfile } from './profile.t
 import {
   comparePlans,
   isPassActive,
+  multiplyPriceText,
   parseProPass,
   passDaysLeft,
   passExpiresAt,
@@ -110,23 +111,47 @@ test('到期时间按购买时间加 30 天算，边界和损坏的缓存都安�
 });
 
 test('方案对比只说严格成立的话，价格不全、币种不同或没有优势时不说', () => {
-  const usd = (priceMicros: number) => ({ priceMicros, currency: 'USD' });
-  assert.deepEqual(comparePlans(usd(9_990_000), usd(3_990_000)), { passesToMatch: 3, yearlySavingsPercent: 79 });
-  assert.deepEqual(comparePlans(usd(4_990_000), usd(3_990_000)), { passesToMatch: 2, yearlySavingsPercent: 89 });
+  const usd = (priceMicros: number) =>
+    ({ priceMicros, currency: 'USD', localizedPrice: `$${(priceMicros / 1_000_000).toFixed(2)}` });
+  assert.deepEqual(comparePlans(usd(9_990_000), usd(3_990_000)),
+    { passesToMatch: 3, yearlySavingsPercent: 79, yearlyPassPrice: '$47.88' });
+  assert.deepEqual(comparePlans(usd(4_990_000), usd(3_990_000)),
+    { passesToMatch: 2, yearlySavingsPercent: 89, yearlyPassPrice: '$47.88' });
   // 刚好 3 倍时“不到 3 张”不成立，要说“不到 4 张”。
   assert.equal(comparePlans(usd(9_000_000), usd(3_000_000))?.passesToMatch, 4);
-  assert.deepEqual(comparePlans(usd(2_000_000), usd(3_000_000)), { passesToMatch: null, yearlySavingsPercent: 94 });
-  assert.deepEqual(comparePlans(usd(90_000_000), usd(3_000_000)), { passesToMatch: null, yearlySavingsPercent: null });
+  assert.deepEqual(comparePlans(usd(2_000_000), usd(3_000_000)), 
+    { passesToMatch: null, yearlySavingsPercent: 94, yearlyPassPrice: '$36.00' });
+  assert.deepEqual(comparePlans(usd(90_000_000), usd(3_000_000)), 
+    { passesToMatch: null, yearlySavingsPercent: null, yearlyPassPrice: null });
   assert.equal(comparePlans(usd(9_990_000), { priceMicros: 70_000_000, currency: 'MXN' }), null);
   assert.equal(comparePlans(usd(9_990_000), null), null);
   assert.equal(comparePlans({}, usd(3_990_000)), null);
+});
+
+test('12 张通行证的总价沿用商店的写法；数字对不上就不显示', () => {
+  const cases: Array<[string, number, string | null]> = [
+    ['US$3.99', 3_990_000, 'US$47.88'],
+    ['3,99 €', 3_990_000, '47,88 €'],
+    ['MX$39.00', 39_000_000, 'MX$468.00'],
+    ['MX$139.00', 139_000_000, 'MX$1,668.00'],
+    ['COP 8.500,00', 8_500_000_000, 'COP 102.000,00'],
+    ['CLP 1.990', 1_990_000_000, 'CLP 23.880'],
+    ['1 990,50 ₽', 1_990_500_000, '23 886,00 ₽'],
+    ['¥480', 480_000_000, '¥5,760'],
+    ['$0.99', 990_000, '$11.88'],
+    ['$3.99', 4_990_000, null],
+    ['٣٫٩٩', 3_990_000, null],
+    ['', 3_990_000, null],
+  ];
+  for (const [text, micros, expected] of cases) assert.equal(multiplyPriceText(text, micros, 12), expected, text);
 });
 
 test('买通行证 → 解锁并记下到期时间；事件带通行证的商品号', async () => {
   const { store, play, storage, events, isPro } = setup();
   await store.init();
   assert.equal(store.snapshot().passPrice, '$3.99');
-  assert.deepEqual(store.snapshot().planComparison, { passesToMatch: 3, yearlySavingsPercent: 79 });
+  assert.deepEqual(store.snapshot().planComparison, 
+    { passesToMatch: 3, yearlySavingsPercent: 79, yearlyPassPrice: '$47.88' });
   assert.equal((await store.buy(undefined, PRO_PASS_SKU)).ok, true);
   assert.equal(store.getAccess(), 'locked', '付款完成前不解锁');
   play.complete(pass(START));

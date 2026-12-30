@@ -52,6 +52,8 @@ export interface PlanAmount {
   /** 百万分之一货币单位，来自商店。 */
   priceMicros?: number;
   currency?: string;
+  /** 商店给的价格文字，例如 `US$3.99`。 */
+  localizedPrice?: string;
 }
 
 export interface PlanComparison {
@@ -59,9 +61,31 @@ export interface PlanComparison {
   passesToMatch: number | null;
   /** 相比买 12 张通行证省下的百分比（向下取整）；没有优势时为 null。 */
   yearlySavingsPercent: number | null;
+  /** 12 张通行证的总价，写法和商店价格一致；没有优势或认不出写法时为 null。 */
+  yearlyPassPrice: string | null;
 }
 
 const MAX_PASSES_WORTH_SAYING = 6;
+export const PASSES_PER_YEAR = 12;
+
+/**
+ * 把商店价格文字里的数字换成 `times` 倍，货币符号、小数点和千分位都照原样。
+ * 文字里的数字和 `priceMicros` 对不上时返回 null，宁可不显示也不能写错价格。
+ */
+export function multiplyPriceText(text: string, priceMicros: number, times: number): string | null {
+  const token = /\d(?:[\d.,'’\s]*\d)?/.exec(text);
+  if (!token) return null;
+  const digits = token[0].replace(/\D/g, '');
+  const decimals = [0, 1, 2, 3].find((places) => Number(digits) * 10 ** (6 - places) === priceMicros);
+  if (decimals === undefined) return null;
+  const whole = token[0].slice(0, decimals ? -(decimals + 1) : undefined);
+  const point = decimals ? token[0].at(-(decimals + 1)) ?? '.' : '';
+  const group = /\D/.exec(whole)?.[0] ?? (point === ',' ? '.' : ',');
+  const total = String(Number(digits) * times).padStart(decimals + 1, '0');
+  const integer = decimals ? total.slice(0, -decimals) : total;
+  const amount = integer.replace(/\B(?=(\d{3})+$)/g, group) + point + (decimals ? total.slice(-decimals) : '');
+  return text.slice(0, token.index) + amount + text.slice(token.index + token[0].length);
+}
 
 /** 对比只用商店此刻的真实价格；价格不全或币种不同就不比。 */
 export function comparePlans(lifetime: PlanAmount | null, pass: PlanAmount | null): PlanComparison | null {
@@ -70,9 +94,11 @@ export function comparePlans(lifetime: PlanAmount | null, pass: PlanAmount | nul
   if (!(full > 0) || !(month > 0) || !lifetime?.currency || lifetime.currency !== pass?.currency) return null;
   // “不到 N 张”必须严格成立，刚好整数倍时要说下一个数。
   const passes = Math.floor(full / month) + 1;
-  const savings = Math.floor((1 - full / (month * 12)) * 100);
+  const savings = Math.floor((1 - full / (month * PASSES_PER_YEAR)) * 100);
   return {
     passesToMatch: full > month && passes <= MAX_PASSES_WORTH_SAYING ? passes : null,
     yearlySavingsPercent: savings > 0 ? savings : null,
+    yearlyPassPrice:
+      savings > 0 && pass?.localizedPrice ? multiplyPriceText(pass.localizedPrice.trim(), month, PASSES_PER_YEAR) : null,
   };
 }

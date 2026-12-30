@@ -13,6 +13,8 @@ export type StatusBadgeTone =
 interface StatusBadgeProps {
   label: string;
   tone?: StatusBadgeTone;
+  /** 付费页的省钱标签用大号，其余地方保持小号。 */
+  large?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -22,6 +24,7 @@ interface StatusBadgeProps {
 export default function StatusBadge({
   label,
   tone = 'neutral',
+  large = false,
   style,
 }: StatusBadgeProps) {
   const theme = useTheme();
@@ -54,7 +57,7 @@ export default function StatusBadge({
     >
       <Text
         numberOfLines={1}
-        style={[styles.text, { color: palette.text, fontFamily: theme.fonts.mono }]}
+        style={[styles.text, large ? styles.largeText : null, { color: palette.text, fontFamily: theme.fonts.mono }]}
       >
         {label}
       </Text>
@@ -78,4 +81,5 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
   },
+  largeText: { fontSize: 13, lineHeight: 17 },
 });
