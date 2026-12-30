@@ -1,0 +1,5 @@
+Neu in v2.1.5:
+• Neuer 30-Tage-Pro-Pass: einmal zahlen, endet von selbst und verlängert sich nicht
+• Die Pro-Seite zeigt jetzt beide Optionen nebeneinander
+• Mit dem Pass gespeicherte Biegegeräte bleiben nach Ablauf erhalten, und die App meldet den Wechsel zu Standardwerten
+• Alle Rechner bleiben kostenlos

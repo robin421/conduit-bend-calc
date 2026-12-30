@@ -1,0 +1,5 @@
+Novedades en v2.1.5:
+• Nuevo pase Pro de 30 días: un solo pago, termina solo y no se renueva
+• La página Pro ahora muestra los dos planes lado a lado
+• Las dobladoras que guardas con el pase se conservan al terminar, y la app avisa cuando vuelve a los valores estándar
+• Todas las calculadoras siguen gratis

@@ -1,0 +1,5 @@
+Nouveautés de la v2.1.5 :
+• Nouveau pass Pro de 30 jours : un seul paiement, il se termine tout seul et ne se renouvelle pas
+• La page Pro présente maintenant les deux offres côte à côte
+• Les cintreuses enregistrées avec le pass sont conservées à la fin, et l'appli signale le retour aux valeurs standard
+• Tous les calculateurs restent gratuits
