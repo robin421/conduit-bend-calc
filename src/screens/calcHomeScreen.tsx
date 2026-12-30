@@ -59,6 +59,7 @@ import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
 import { useTheme } from '../theme';
 import { requestReviewWhenIdle } from '../lib/inAppReview';
+import { noticeIfHistoryBenderLocked } from '../lib/lockedBenderNotice';
 import { loadPendingProTask } from '../lib/pendingProIntent';
 import type { PendingProTask } from '../lib/pendingProTaskStore';
 import { getCurrentProState, useProAccess } from '../lib/proStore';
@@ -273,6 +274,7 @@ export default function CalcHomeScreen({ navigation }: Props) {
             unit_system: recent.params.unit ?? 'fractional',
           });
           setUnit(recent.params.unit ?? 'fractional');
+          noticeIfHistoryBenderLocked(recent.params.specKey);
           navigation.navigate(HISTORY_CALCULATOR_SCREENS[recent.kind], { backfill: recent.params });
         }} accessibilityLabel={t('home.continueLastA11y', { title: recent.title })} style={{ gap: theme.spacing.xs }}>
           <Text style={{ color: theme.colors.accentText, fontSize: theme.fontSize.secondary, fontWeight: theme.fontWeight.semibold }}>

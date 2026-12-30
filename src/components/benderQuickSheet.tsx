@@ -51,6 +51,8 @@ interface BenderQuickSheetProps {
   onOpenCustom: () => void;
   /** 未购用户点"添加自己的弯管器"：直接打开付费页。 */
   onUnlockCustom: (entryPoint: BenderListEntryPoint) => void;
+  /** 点了通行证到期后锁住的弯管器：打开付费页。 */
+  onUnlockSaved: () => void;
 }
 
 const MATERIALS: readonly { key: ConduitType; label: string }[] = [
@@ -71,13 +73,14 @@ export default function BenderQuickSheet({
   onOpenDialIn,
   onOpenCustom,
   onUnlockCustom,
+  onUnlockSaved,
 }: BenderQuickSheetProps) {
   useReviewModalGuard(visible);
   const theme = useTheme();
   const { t } = useI18n();
   const { unit } = useUnitSystem();
   const { access } = useProAccess();
-  const { activeProfile, userProfiles, recentProfiles, setActive } = useBenderProfiles();
+  const { activeProfile, userProfiles, lockedProfiles, recentProfiles, setActive } = useBenderProfiles();
   const currentSpec = useMemo(() => profileToSpec(activeProfile), [activeProfile]);
 
   const [material, setMaterial] = useState<ConduitType>(() =>
@@ -116,11 +119,16 @@ export default function BenderQuickSheet({
     () => (hasSearch ? searchUserProfiles(userProfiles, searchQuery) : userProfiles),
     [hasSearch, searchQuery, userProfiles],
   );
-  const hasNoResults = hasSearch && presets.length === 0 && filteredUserProfiles.length === 0;
+  const filteredLockedProfiles = useMemo(
+    () => (hasSearch ? searchUserProfiles(lockedProfiles, searchQuery) : lockedProfiles),
+    [hasSearch, searchQuery, lockedProfiles],
+  );
+  const savedCount = filteredUserProfiles.length + filteredLockedProfiles.length;
+  const hasNoResults = hasSearch && presets.length === 0 && savedCount === 0;
   const addOwnEntry = resolveCustomBenderEntry({
     access,
     hasSearch,
-    resultCount: presets.length + filteredUserProfiles.length,
+    resultCount: presets.length + savedCount,
   });
 
   // 每次打开列表，两个位置的入口各记一次曝光。
@@ -458,7 +466,7 @@ export default function BenderQuickSheet({
             ) : null}
 
             {/* 用户已保存的校准/自定义弯管器档案 */}
-            {filteredUserProfiles.length > 0 ? (
+            {savedCount > 0 ? (
               <>
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
                   {t('benderSheet.myBenders')}
@@ -543,6 +551,40 @@ export default function BenderQuickSheet({
                       </Pressable>
                     );
                   })}
+                  {/* 通行证到期后锁住的档案：看得到、没被删，点了去付费页 */}
+                  {filteredLockedProfiles.map((prof, idx) => (
+                    <Pressable
+                      key={prof.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('benderSheet.lockedA11y', { name: prof.name })}
+                      onPress={() => leaveTo(onUnlockSaved)}
+                      style={[
+                        styles.modelRow,
+                        idx > 0 || filteredUserProfiles.length > 0
+                          ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }
+                          : null,
+                        { backgroundColor: theme.colors.card },
+                      ]}
+                    >
+                      <View style={styles.modelTextWrap}>
+                        <View style={styles.nameBadgeRow}>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              color: theme.colors.textSecondary,
+                              fontSize: 15,
+                              fontWeight: '600',
+                              flexShrink: 1,
+                            }}
+                          >
+                            {prof.name}
+                          </Text>
+                          <StatusBadge label={t('benderSheet.proBadge')} tone="pro" />
+                        </View>
+                      </View>
+                      <ChevronRightIcon size={16} color={theme.colors.textSecondary} />
+                    </Pressable>
+                  ))}
                 </View>
               </>
             ) : null}

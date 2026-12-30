@@ -131,9 +131,20 @@ export function serializeProEntitlement(entitlement: ProEntitlement): string {
   return JSON.stringify({ purchased: entitlement.purchased === true });
 }
 
+/** 商店返回的商品（平台无关的最小子集）。 */
+export interface IapProduct {
+  productId: string;
+  localizedPrice: string;
+  /** 百万分之一货币单位，只用于方案对比。 */
+  priceMicros?: number;
+  currency?: string;
+}
+
 /** 网关上报的购买信息（平台无关的最小子集）。 */
 export interface IapPurchaseInfo {
   productId: string;
+  /** 商店记录的购买时间（毫秒），通行证靠它算到期。 */
+  purchasedAt?: number;
   purchaseToken?: string;
   transactionId?: string;
   /** 原生网关明确区分未知状态；旧测试网关可省略。 */
@@ -161,11 +172,15 @@ export interface IapGateway {
   /** 断开商店连接；失败后重连前调用，可选。 */
   end?(): Promise<void>;
   /** 查询单个商品；解析不到返回 null（SKU 未配置）。失败时抛异常。 */
-  fetchProduct(sku: string): Promise<{ productId: string; localizedPrice: string } | null>;
+  fetchProduct(sku: string): Promise<IapProduct | null>;
+  /** 一次查询多个商品，只返回商店里有的；没有实现时只查买断商品。 */
+  fetchProducts?(skus: string[]): Promise<IapProduct[]>;
   /** 发起购买。购买结果经由 onPurchaseUpdate 回调送达（iOS 可能直接 resolve）。 */
   requestPurchase(sku: string): Promise<void>;
   /** 完成交易（非消耗型：acknowledge）。幂等。 */
   finishPurchase(purchase: IapPurchaseInfo): Promise<void>;
+  /** 消耗已到期的通行证，之后才能再买一张。 */
+  consumePurchase?(purchase: IapPurchaseInfo): Promise<void>;
   /** 返回当前用户已拥有的 SKU 列表（用于启动刷新与恢复购买）。 */
   getPurchasedSkus(): Promise<string[]>;
   /** 包含待支付状态，供前台恢复与补确认使用。 */
@@ -215,6 +230,9 @@ export function purchaseErrorMessage(code: string | undefined): string {
 
 /** 恢复购买时商店无记录 → 用户可懂的英文提示。 */
 export const NO_PREVIOUS_PURCHASE_MESSAGE = 'No previous purchase found.';
+
+/** 恢复购买时只找到一张已到期的通行证。 */
+export const PASS_ENDED_MESSAGE = 'Your 30-day pass has ended.';
 
 /**
  * Billing 诊断（低基数）：react-native-iap 12 的 PlayUtils 把多个 BillingResponseCode
@@ -326,6 +344,7 @@ export function billingResponseFromError(error: unknown): BillingResponseName | 
 export const PURCHASE_MESSAGE_KEYS = {
   [SKU_UNAVAILABLE_MESSAGE]: 'paywall.msg.storeUnavailable',
   [NO_PREVIOUS_PURCHASE_MESSAGE]: 'paywall.msg.noPreviousPurchase',
+  [PASS_ENDED_MESSAGE]: 'paywall.msg.passEnded',
   'Purchase cancelled.': 'paywall.msg.cancelled',
   [NETWORK_MESSAGE]: 'paywall.msg.network',
   'Payment pending. Pro will unlock automatically once it completes.': 'paywall.msg.pendingAutoUnlock',

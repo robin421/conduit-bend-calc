@@ -148,3 +148,11 @@
 - **既有共享组件对齐主界面**：`OptionRow`（44dp 紧凑芯片）、`NumberField`（44dp 仪表框 + 大写单位角标）、`ResultGroup`（10px 圆角 + 深色主数字转黄 + 可选一键复制与状态徽章）、`WarningBar`（SVG 矢量图标替代 emoji）、`BenderRow`（扳手 + 矢量右箭头）、`FeasibilityPanel`（SVG 图标）。`ImperialInput` 原样保留以保障 10 个 Web SEO 工具页。
 - **校准向导只改样式**：`GuidedCalibrationScreen` 保留全部步骤标题、说明文案、SVG 图解标注（End / Mark / Datum / Back of 90° / Measure S / ~expected）、预设芯片与预期提示；仅升级组件样式、进度条、Native 单框 `FractionField` 与底部安全区高对比黄色 `Next` 主按钮。
 - **Pro 付费页（方案 1 · 美墨电工痛点实证型）**：首屏直击「Stop wasting EMT on bad bends / Deja de desperdiciar tubo EMT」，集成可交互偏差对比卡、3 项矢量图标核心权益、信任条（一次买断 · 100% 离线 · 无订阅），并修正免费历史上限文案 `Latest 5` → `Latest 10`。不修改 `paywallScreen.tsx` / `paywallHost.ts` 购买状态机与 `19dcf14` 购后返回逻辑。
+
+## 14. 两种方案的付费页（T105）
+
+- **方案卡（`PaywallPlanPicker`）**：买断与 30 天通行证左右并排，2px 边框，选中态用 `accent` 边框 + `selection` 底色 + 圆形勾选。买断默认选中；`BEST VALUE` 徽章压在上边框，不占卡内高度。只有一个主按钮，文字随选中方案变化。
+- **对比文案只用商店实时价格计算**（`comparePlans`）：买断不比连续买通行证划算时，不显示徽章和节省比例。不写从未收取过的“原价”，不用倒计时。
+- **首次付费页头图（`PaywallResultHero`）**：用 `resultBackground` 面板显示用户刚算出的结果，并标注 `Always free`；其它入口沿用插画，两种方案同时出现时插画高 196pt，否则 248pt。
+- 首次付费页在主按钮下方提供 44pt 高的「Keep using Free」；右上角关闭按钮立即可点。
+- 有方案卡时，操作区改为随内容滚动的高度界限由 640pt 提到 700pt。

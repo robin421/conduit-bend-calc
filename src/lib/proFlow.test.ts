@@ -49,6 +49,8 @@ test('entry_point 区分真实入口，trigger_source 的旧值不变', () => {
   assert.equal(resolveProEntryPoint(undefined, 'kicked_90_feasibility'), 'bend_alternatives');
   assert.equal(resolveProEntryPoint(undefined, 'bender_picker'), 'bender_setup');
   assert.equal(resolveProEntryPoint(undefined, 'pending_resume'), 'pending_resume');
+  assert.equal(resolveProEntryPoint('first_run', 'first_run'), 'first_run');
+  assert.equal(normalizeProSource('first_run'), 'first_run');
   assert.equal(resolveProEntryPoint(undefined, undefined), 'other');
   assert.equal(resolveProEntryPoint('injected<script>', 'unknown_feasibility'), 'other');
 });
@@ -56,6 +58,7 @@ test('entry_point 区分真实入口，trigger_source 的旧值不变', () => {
 test('添加自己的弯管器时，付费页标题先讲这件事，不被校准草稿盖掉；历史排最后', () => {
   const base = { scene: 'calibration', hasCalibrationDraft: true, hiddenHistoryCount: 5 } as const;
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'bender' } }), 'own_bender');
+  assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' }, hasFirstRunResult: true }), 'first_run');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' } }), 'calibration_draft');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'calibration' }, hasCalibrationDraft: false }), 'scene');
   assert.equal(paywallHeadline({ ...base, intent: { kind: 'bender' }, scene: 'history' }), 'hidden_history');

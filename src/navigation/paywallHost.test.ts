@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { StackRouter } from '@react-navigation/routers';
 
-import { isAboveTabs, popFinishedCalibration, routeNameUnderneath, type StateLike } from './paywallHost.ts';
+import { canInterruptWithPaywall, isAboveTabs, popFinishedCalibration, routeNameUnderneath, type StateLike } from './paywallHost.ts';
 
 const calcStack = (names: string[]): StateLike => ({
   key: 'calc-1',
@@ -74,4 +74,17 @@ test('popFinishedCalibration：下面没有校准向导，或在网页端时，�
   assert.equal(popFinishedCalibration(phone('Settings', ['Offset'])), null);
   assert.equal(popFinishedCalibration(phone('CalcHome', ['Offset', 'Bender'])), null);
   assert.equal(popFinishedCalibration(calcStack(['Offset', 'GuidedCalibration', 'Paywall'])), null);
+});
+
+test('自动付费页只盖在普通标签页上，不打断校准、弯管器设置和已打开的页面', () => {
+  assert.equal(canInterruptWithPaywall(phone('CalcHome', ['CalcHome', 'Stub'], [])), true);
+  for (const tab of ['Lookup', 'History', 'Settings']) {
+    assert.equal(canInterruptWithPaywall(phone(tab, ['CalcHome', 'Offset'], [])), true);
+  }
+  for (const route of ['GuidedCalibration', 'Calibration', 'Bender', 'CalcHome']) {
+    assert.equal(canInterruptWithPaywall(phone('CalcHome', ['CalcHome', route], [])), false);
+  }
+  for (const above of ['Paywall', 'GuidedCalibration', 'Feedback']) {
+    assert.equal(canInterruptWithPaywall(phone('CalcHome', ['CalcHome', 'Offset'], [above])), false);
+  }
 });

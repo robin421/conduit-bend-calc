@@ -17,6 +17,7 @@ import {
 
 import AnimatedTabBar from '../components/animatedTabBar';
 import AppBrandBar from '../components/appBrandBar';
+import ProPassWatcher from '../components/proPassWatcher';
 import { useI18n, type TranslationKey } from '../i18n';
 import { trackGrowthEvent } from '../lib/growth';
 import { scheduleWorkbenchReviewCheck } from '../lib/inAppReview';
@@ -30,6 +31,7 @@ import { useTheme } from '../theme';
 import CalcStack from './calcStack';
 import type { CalcStackParamList } from './calcStack';
 import { CALC_HOME_ROUTE, handleCalcTabPress } from './calcTabReset';
+import { firstRunPaywallOpener } from './openPaywall';
 import type { RootStackParamList } from './rootStackTypes';
 
 export type RootTabParamList = {
@@ -89,7 +91,7 @@ export default function RootTabs() {
     });
     if (toRoute !== 'CalcHome') {
       // 用户完成弯管计算后切换到 Reference / History / Settings 属于理想空闲节点
-      scheduleWorkbenchReviewCheck('tab_idle', 450);
+      scheduleWorkbenchReviewCheck('tab_idle', 450, firstRunPaywallOpener(rootNavigation));
     }
   };
 
@@ -203,7 +205,12 @@ export default function RootTabs() {
   );
 
   if (!desktopWebNav) {
-    return tabNavigator;
+    return (
+      <>
+        {tabNavigator}
+        <ProPassWatcher />
+      </>
+    );
   }
 
   return (

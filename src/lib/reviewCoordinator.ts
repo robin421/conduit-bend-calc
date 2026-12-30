@@ -26,6 +26,7 @@ export function createReviewCoordinator(
   let queue: Promise<void> = Promise.resolve();
   let attemptedThisSession = false;
   let newCalculation = false;
+  let quietUntil = 0;
   const seen = new Set<string>();
 
   function serialize<T>(operation: () => Promise<T>): Promise<T> {
@@ -50,6 +51,14 @@ export function createReviewCoordinator(
   }
   return {
     initialize: () => serialize(load),
+    attemptedThisSession: () => attemptedThisSession,
+    /** 自动付费页关闭后：先安静一段时间，还要等用户再算出一个新结果。 */
+    holdFor(ms: number): Promise<void> {
+      return serialize(async () => {
+        quietUntil = now() + ms;
+        newCalculation = false;
+      });
+    },
     noteCalculation(signature: string, status?: string | null): Promise<boolean> {
       return serialize(async () => {
         if (!signature || status === 'impossible') return false;
@@ -69,7 +78,7 @@ export function createReviewCoordinator(
     ): Promise<ReviewRequestResult> {
       return serialize(async () => {
         const current = await load();
-        if (attemptedThisSession || !newCalculation || !shouldRequestInAppReview(current, now())) return 'ineligible';
+        if (attemptedThisSession || !newCalculation || now() < quietUntil || !shouldRequestInAppReview(current, now())) return 'ineligible';
         if (!isIdle()) return 'blocked';
         try {
           const available = await gateway.isAvailable();

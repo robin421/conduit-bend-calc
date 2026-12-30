@@ -127,6 +127,7 @@ export function buildPaywallBuyTapParams(params: {
   scene: ProScene;
   skuAvailability: SkuAvailability;
   productPrice: string | null;
+  productId?: string;
   hasPersonalData?: boolean;
   hasHiddenHistory?: boolean;
 }): GrowthEventParams {
@@ -135,7 +136,7 @@ export function buildPaywallBuyTapParams(params: {
     scene: params.scene,
     sku_status: params.skuAvailability,
     price_loaded: Boolean(params.productPrice),
-    product_id: PRO_SKU,
+    product_id: params.productId ?? PRO_SKU,
     ...(params.hasPersonalData !== undefined ? { has_personal_data: params.hasPersonalData } : {}),
     ...(params.hasHiddenHistory !== undefined ? { has_hidden_history: params.hasHiddenHistory } : {}),
   };

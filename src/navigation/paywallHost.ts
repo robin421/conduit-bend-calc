@@ -5,6 +5,7 @@
  * 这里只处理“两层导航”带来的差别，不 import react-native，便于 Node 单测。
  */
 
+import { DEFAULT_BEND_TAB_ORDER } from '../lib/bendTabOrderCore.ts';
 import { computePostCalibrationPopCount } from '../lib/pendingCalibrationDraftStore.ts';
 
 export interface RouteLike {
@@ -22,13 +23,27 @@ export interface StateLike {
 export const TABS_ROUTE = 'RootTabs' as const;
 const CALC_TAB = 'CalcHome';
 
-/** 付费页下面真正显示的那一页：盖在标签页上时要一路找到最里层。 */
-export function routeNameUnderneath(state: StateLike): string | undefined {
-  let route: RouteLike | undefined = state.routes[(state.index ?? state.routes.length - 1) - 1];
+function innermostRouteName(from: RouteLike | undefined): string | undefined {
+  let route = from;
   while (route?.state) {
     route = route.state.routes[route.state.index ?? route.state.routes.length - 1];
   }
   return route?.name;
+}
+
+/** 付费页下面真正显示的那一页：盖在标签页上时要一路找到最里层。 */
+export function routeNameUnderneath(state: StateLike): string | undefined {
+  return innermostRouteName(state.routes[(state.index ?? state.routes.length - 1) - 1]);
+}
+
+/** 自动付费页只盖在这些页面上；校准、弯管器设置等进行到一半的页面不打断。 */
+const INTERRUPTIBLE_ROUTES: ReadonlySet<string> = new Set([
+  ...DEFAULT_BEND_TAB_ORDER, 'Lookup', 'History', 'Settings',
+]);
+
+export function canInterruptWithPaywall(state: StateLike): boolean {
+  const top = state.routes[state.index ?? state.routes.length - 1];
+  return top?.name === TABS_ROUTE && INTERRUPTIBLE_ROUTES.has(innermostRouteName(top) ?? '');
 }
 
 /** 付费页是否盖在标签页外面（手机端）。 */

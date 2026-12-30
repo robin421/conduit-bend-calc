@@ -21,6 +21,7 @@ import { CheckIcon, CloseIcon, CopyIcon, SearchIcon } from '../components/toolIc
 import { useI18n, type TranslationKey } from '../i18n';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { showAppToast } from '../lib/appToast';
+import { noticeIfHistoryBenderLocked } from '../lib/lockedBenderNotice';
 import { copyToClipboard } from '../lib/clipboard';
 import { trackGrowthEvent } from '../lib/growth';
 import { exportRecentHistory } from '../lib/proContinuation';
@@ -217,6 +218,7 @@ export default function HistoryScreen({ navigation }: Props) {
         unit_system: unitMode,
       });
       setUnit(unitMode);
+      noticeIfHistoryBenderLocked(backfill.specKey);
       switch (entry.kind) {
         case 'offset':
           navigation.navigate('CalcHome', {
