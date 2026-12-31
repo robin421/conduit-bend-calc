@@ -3,10 +3,10 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { CalcStackParamList } from './calcStack';
 import type { RootTabParamList } from './rootTabs';
 
-/** 仅手机端注册：付费页盖住整个标签页，从付费页能走到的校准、添加弯管器也要在同一层，返回才会回到付费页。 */
+/** 手机端覆盖在当前标签页上方的页面，返回时保留原标签和滚动位置。 */
 export type NativeTopLevelParamList = Pick<
   CalcStackParamList,
-  'Paywall' | 'GuidedCalibration' | 'Calibration' | 'Bender'
+  'Paywall' | 'GuidedCalibration' | 'Calibration' | 'Bender' | 'ConduitFill' | 'VoltageDrop' | 'WireSize'
 >;
 
 /**

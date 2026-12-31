@@ -161,11 +161,12 @@ export function formatHistoryCopyText(entry: HistoryEntry): string {
 export function formatHistoryExportText(
   entries: readonly HistoryEntry[],
   formatTime: (timestamp: number) => string,
+  heading = 'Job History',
 ): string {
   if (entries.length === 0) {
     return '';
   }
-  const header = `Conduit Bend Calc — Job History (${entries.length})`;
+  const header = `Conduit Bend Calc — ${heading} (${entries.length})`;
   const rows = entries.map((entry) => {
     const timeStr = formatTime(entry.timestamp);
     const bender = formatSpecForExport(entry.params.specKey);

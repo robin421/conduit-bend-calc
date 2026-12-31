@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { calculateVoltageDrop, smallestSizeWithinDrop } from '../calculators/voltageDrop/voltageDrop';
 import type { Phase } from '../calculators/voltageDrop/voltageDrop';
@@ -31,6 +31,9 @@ export default function VoltageDropScreen() {
   const { t } = useI18n();
   const { unit } = useUnitSystem();
   const metric = unit === 'metric';
+  const { fontScale } = useWindowDimensions();
+  // 两栏放不下完整的输入示例和单位时自动换行，按卡片实际可用宽度分配。
+  const fieldStyle = { flexGrow: 1, flexShrink: 1, flexBasis: (metric ? 144 : 160) * fontScale };
   const [m, setM] = useScreenMemory('voltageDrop', {
     metal: 'copper' as ConductorMetal,
     phase: 1 as Phase,
@@ -98,8 +101,8 @@ export default function VoltageDropScreen() {
   const inputCard = (
     <Card style={{ padding: 12, gap: 10, borderRadius: theme.radii.card }}>
       <OptionRow label={t('wireSize.conductorShort')} unitHint="MATERIAL" options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
-      <OptionRow label={t('voltageDrop.phaseShort')} unitHint="SYSTEM" options={[1, 3] as const} value={m.phase} format={(x) => (x === 1 ? t('voltageDrop.phase1Short') : t('voltageDrop.phase3Short'))} onChange={(phase) => { noteReviewInteraction(); setM((p) => ({ ...p, phase })); }} />
-      <OptionRow label={t('voltageDrop.voltageShort')} unitHint="VOLTS" options={VOLTAGES} value={m.volts} perRow={5} onChange={(volts) => { noteReviewInteraction(); setM((p) => ({ ...p, volts })); }} />
+      <OptionRow label={t('voltageDrop.phaseShort')} unitHint={t('lookup.system')} options={[1, 3] as const} value={m.phase} format={(x) => (x === 1 ? t('voltageDrop.phase1Short') : t('voltageDrop.phase3Short'))} onChange={(phase) => { noteReviewInteraction(); setM((p) => ({ ...p, phase })); }} />
+      <OptionRow label={t('voltageDrop.voltageShort')} unitHint="V" options={VOLTAGES} value={m.volts} perRow={5} onChange={(volts) => { noteReviewInteraction(); setM((p) => ({ ...p, volts })); }} />
       <OptionRow label={t('voltageDrop.wireShort')} unitHint="AWG" options={wireOptions} value={size} perRow={6} onChange={(s) => { noteReviewInteraction(); setM((p) => ({ ...p, size: s })); }} />
       {sizes.length > commonSizes.length ? (
         <Pressable
@@ -115,11 +118,11 @@ export default function VoltageDropScreen() {
           </Text>
         </Pressable>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <View style={fieldStyle}>
           <NumberField label={t('wireSize.loadLabel')} unit="A" unitHint="A" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('voltageDrop.ampsPlaceholder')} error={ampsError} />
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={fieldStyle}>
           <NumberField label={t('voltageDrop.oneWayLength')} unit={metric ? 'm' : 'ft'} unitHint={metric ? 'M' : 'FT'} value={m.lengthText} onChangeText={(lengthText) => { noteReviewInteraction(); setM((p) => ({ ...p, lengthText })); }} placeholder={metric ? t('voltageDrop.distancePlaceholderM') : t('voltageDrop.distancePlaceholderFt')} error={lengthError} />
         </View>
       </View>

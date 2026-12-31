@@ -136,7 +136,7 @@ export default function FractionField({
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
-        <Text numberOfLines={1} style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
+        <Text style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
           {label}
         </Text>
         <Text style={[styles.unitHint, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}>
@@ -269,6 +269,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 4,
   },
   label: {

@@ -44,7 +44,7 @@ import { beginPendingProTask, clearPendingProTask } from '../lib/pendingProInten
 import { continueProTask } from '../lib/proContinuation';
 import { useUnitSystem } from '../lib/unitStore';
 import { suspendSessionPrompts } from '../lib/inAppReview';
-import { createProActionGuard, type ProAction } from '../lib/proActionGuard';
+import { createProActionGuard, paywallActionError, type ProAction } from '../lib/proActionGuard';
 import {
   buildPaywallBuyTapParams,
   buildPaywallDismissParams,
@@ -91,6 +91,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
   }, [plan, offer.selected]);
   const offset = intent.kind === 'angle_compare' ? offsetContext(peekOffsetInputs(), unit) : null;
   const [actions, setActions] = useState<ReadonlySet<ProAction>>(new Set());
+  const [lastAction, setLastAction] = useState<ProAction | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [calibrationDraft, setCalibrationDraft] = useState<PendingCalibrationDraft | null>(() =>
     getCachedPendingCalibrationDraft(),
@@ -327,6 +328,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     if (!running.current.begin(kind)) return;
     setActions(running.current.snapshot());
     let failed = false;
+    setLastAction(kind);
     setLocalError(null);
     try {
       if (kind === 'continue' && returnsOnly) {
@@ -349,7 +351,10 @@ export default function PaywallScreen({ route, navigation }: Props) {
         clearProError();
         if (!await beginTask()) return;
         const result = await restorePro(contextParams());
-        if (!result.found) await dropTask();
+        if (!result.found) {
+          setLocalError(result.message);
+          await dropTask();
+        }
       } else {
         clearProError();
         const startedAt = Date.now();
@@ -402,7 +407,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     }}
     failureReason={state.skuFailureReason}
     billingResponse={state.skuBillingResponse}
-    error={localError ?? state.lastError}
+    error={paywallActionError(state, lastAction, localError)}
     isWeb={Platform.OS === 'web'}
     continuing={actions.has('continue')}
     checking={actions.has('retry')}

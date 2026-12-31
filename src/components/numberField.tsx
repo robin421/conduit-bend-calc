@@ -48,7 +48,6 @@ export default function NumberField({
     <View style={styles.container}>
       <View style={styles.labelRow}>
         <Text
-          numberOfLines={1}
           style={[
             styles.label,
             { color: focused && !error ? c.accentText : c.textPrimary, fontFamily: theme.fonts.sans },

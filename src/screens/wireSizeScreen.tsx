@@ -69,7 +69,7 @@ export default function WireSizeScreen() {
 
   const inputCard = (
     <Card style={{ padding: 12, gap: 10, borderRadius: theme.radii.card }}>
-      <NumberField label={t('wireSize.loadLabel')} unit="A" unitHint="AMPS" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('wireSize.ampsPlaceholder')} error={ampsError} />
+      <NumberField label={t('wireSize.loadLabel')} unit="A" unitHint="A" value={m.ampsText} onChangeText={(ampsText) => { noteReviewInteraction(); setM((p) => ({ ...p, ampsText })); }} placeholder={t('wireSize.ampsPlaceholder')} error={ampsError} />
       <OptionRow label={t('wireSize.conductorShort')} unitHint="MATERIAL" options={['copper', 'aluminum'] as const} value={m.metal} format={(x) => (x === 'copper' ? t('wireSize.copper') : t('wireSize.aluminum'))} onChange={(metal) => { noteReviewInteraction(); setM((p) => ({ ...p, metal })); }} />
       <OptionRow label={t('wireSize.continuousLabel')} unitHint="NEC 125%" options={['no', 'yes'] as const} value={m.continuous} format={(x) => (x === 'yes' ? t('wireSize.continuousYes') : t('wireSize.continuousNo'))} onChange={(c) => { noteReviewInteraction(); setM((p) => ({ ...p, continuous: c })); }} />
       <OptionRow label={t('wireSize.terminationLabel')} unitHint="TEMP" options={COLUMN_CHOICES} value={m.column} perRow={2} format={(c) => (c === 'auto' ? autoLabel : `${c}°C`)} onChange={(column) => { noteReviewInteraction(); setM((p) => ({ ...p, column })) }} />

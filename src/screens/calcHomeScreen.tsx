@@ -54,6 +54,7 @@ import {
   type HomeStarterState,
 } from '../lib/homeStarter';
 import { trackGrowthEvent } from '../lib/growth';
+import { keepMeasurementsTogether, localizeHistoryEntry } from '../lib/historyPresentation';
 import { getCachedHistory, loadHistory, subscribeHistory } from '../lib/history';
 import type { HistoryEntry } from '../lib/historyStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
@@ -112,13 +113,14 @@ const QUICK_CALC_SCREENS = {
 
 export default function CalcHomeScreen({ navigation }: Props) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { width } = useWindowDimensions();
   const { unit, setUnit } = useUnitSystem();
   const { access, phase, pendingPurchase } = useProAccess();
   const [pendingTask, setPendingTask] = useState<PendingProTask | null>(null);
   // 已读过历史和示例状态时首帧就画对，避免卡片晚一步插进来把下面的列表顶下去。
-  const [recent, setRecent] = useState<HistoryEntry | null>(() => getCachedHistory()?.[0] ?? null);
+  const [storedRecent, setRecent] = useState<HistoryEntry | null>(() => getCachedHistory()?.[0] ?? null);
+  const recent = storedRecent && localizeHistoryEntry(storedRecent, lang);
   const [historyLoaded, setHistoryLoaded] = useState(() => getCachedHistory() !== null);
   // 算完后快速计算器内已有安装卡，下方的大卡让位，不重复推销。
   const [quickCalculated, setQuickCalculated] = useState(false);
@@ -284,7 +286,7 @@ export default function CalcHomeScreen({ navigation }: Props) {
             {recent.title} · {recent.inputSummary}
           </Text>
           <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.secondary, fontVariant: ['tabular-nums'] }}>
-            {recent.resultSummary}
+            {keepMeasurementsTogether(recent.resultSummary)}
           </Text>
         </Card>
       ) : null}

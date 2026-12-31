@@ -17,6 +17,7 @@ import { OFFSET_ANGLES, OFFSET_CONSTANTS, TAKE_UP_OPTIONS } from '../constants';
 import { useI18n, type TranslationKey } from '../i18n';
 import { formatLength } from '../lib/units';
 import { useUnitSystem } from '../lib/unitStore';
+import type { NativeTopLevelParamList } from '../navigation/rootStackTypes';
 import type { RootTabParamList } from '../navigation/rootTabs';
 import { isWideDesktopViewport, workspaceMaxWidth } from '../seo/calculatorNav';
 import { Theme, useTheme } from '../theme';
@@ -185,7 +186,7 @@ export default function LookupScreen() {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const { unit } = useUnitSystem();
-  const navigation = useNavigation<NavigationProp<RootTabParamList>>();
+  const navigation = useNavigation<NavigationProp<RootTabParamList & NativeTopLevelParamList>>();
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const maxWidth = isWideWeb ? workspaceMaxWidth(width) : 720;
 
@@ -208,9 +209,10 @@ export default function LookupScreen() {
           <Card
             key={tool.screen}
             accessibilityRole="button"
-            onPress={() =>
-              navigation.navigate('CalcHome', { screen: tool.screen } as never)
-            }
+            onPress={() => {
+              if (Platform.OS === 'web') navigation.navigate('CalcHome', { screen: tool.screen } as never);
+              else navigation.navigate(tool.screen);
+            }}
             style={styles.elecCard}
           >
             <View
@@ -229,7 +231,6 @@ export default function LookupScreen() {
                 {t(tool.nameKey)}
               </Text>
               <Text
-                numberOfLines={1}
                 style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 }}
               >
                 {t(tool.descKey)}
@@ -252,7 +253,7 @@ export default function LookupScreen() {
             <TableHeader
               cols={[
                 t('table.angle'),
-                t('table.multiplier'),
+                t('lookup.factor'),
                 unit === 'metric' ? t('lookup.shrinkPer100mmShort') : t('lookup.shrinkPerInShort'),
               ]}
               theme={theme}
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 38,
+    minHeight: 48,
     paddingVertical: 5,
     paddingHorizontal: 2,
     gap: 12,

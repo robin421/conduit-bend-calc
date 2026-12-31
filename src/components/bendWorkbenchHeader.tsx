@@ -222,6 +222,8 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
           />
           <Text
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
             style={[styles.brandTitle, { color: c.textPrimary }]}
           >
             {PRODUCT_NAME}

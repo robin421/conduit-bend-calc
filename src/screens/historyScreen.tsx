@@ -24,6 +24,7 @@ import { showAppToast } from '../lib/appToast';
 import { noticeIfHistoryBenderLocked } from '../lib/lockedBenderNotice';
 import { copyToClipboard } from '../lib/clipboard';
 import { trackGrowthEvent } from '../lib/growth';
+import { keepMeasurementsTogether, localizeHistoryEntry } from '../lib/historyPresentation';
 import { exportRecentHistory } from '../lib/proContinuation';
 import {
   clearHistory,
@@ -80,7 +81,7 @@ function historyKindToRoute(kind: HistoryEntry['kind'] | undefined): string {
 
 export default function HistoryScreen({ navigation }: Props) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && isWideDesktopViewport(width);
   const maxWidth = isWideWeb ? workspaceMaxWidth(width) : 720;
@@ -89,7 +90,10 @@ export default function HistoryScreen({ navigation }: Props) {
   const { setUnit } = useUnitSystem();
   // null = 还没读完，不能先当成“没有记录”画出空状态。
   const [loadedEntries, setEntries] = useState<HistoryEntry[] | null>(getCachedHistory);
-  const entries = loadedEntries ?? NO_ENTRIES;
+  const entries = useMemo(
+    () => loadedEntries?.map(entry => localizeHistoryEntry(entry, lang)) ?? NO_ENTRIES,
+    [loadedEntries, lang],
+  );
   const [kindFilter, setKindFilter] = useState<HistoryKind | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -290,7 +294,6 @@ export default function HistoryScreen({ navigation }: Props) {
         <View style={styles.itemHeader}>
           <View style={styles.itemTitleRow}>
             <Text
-              numberOfLines={1}
               style={{
                 color: theme.colors.textPrimary,
                 fontFamily: theme.fonts.sans,
@@ -346,22 +349,19 @@ export default function HistoryScreen({ navigation }: Props) {
             fontVariant: ['tabular-nums'],
           }}
         >
-          {item.inputSummary}
+          {keepMeasurementsTogether(item.inputSummary)}
         </Text>
         <View style={styles.itemBottomRow}>
-          <Text
-            style={{
-              color: theme.colors.primaryText,
-              fontFamily: theme.fonts.mono,
-              fontSize: 13.5,
-              lineHeight: 19,
-              fontWeight: '700',
-              fontVariant: ['tabular-nums'],
-              flex: 1,
-            }}
-          >
-            {item.resultSummary}
-          </Text>
+          <View style={styles.resultParts}>
+            {item.resultSummary.split(' · ').map((part, index) => (
+              <Text
+                key={index}
+                style={[styles.resultPart, { color: theme.colors.primaryText, fontFamily: theme.fonts.mono }]}
+              >
+                {keepMeasurementsTogether(part)}
+              </Text>
+            ))}
+          </View>
           <Text
             style={{
               color: theme.colors.accentText,
@@ -697,8 +697,10 @@ const styles = StyleSheet.create({
   },
   itemTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
-    gap: 8,
+    columnGap: 8,
+    rowGap: 2,
     flex: 1,
     minWidth: 0,
   },
@@ -710,9 +712,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  resultParts: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    rowGap: 3,
+  },
+  resultPart: {
+    maxWidth: '100%',
+    fontSize: 13.5,
+    lineHeight: 19,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   itemBottomRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
     marginTop: 4,
