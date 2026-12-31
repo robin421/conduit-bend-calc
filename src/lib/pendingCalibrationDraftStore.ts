@@ -37,6 +37,7 @@ export interface PendingCalibrationDraftStore {
   load(): Promise<PendingCalibrationDraft | null>;
   clear(): Promise<void>;
   getCached(): PendingCalibrationDraft | null;
+  isLoaded(): boolean;
 }
 
 const EPSILON = 1e-9;
@@ -265,6 +266,8 @@ export function createPendingCalibrationDraftStore(
       return serialize(removeStored);
     },
 
+    isLoaded: () => cached !== undefined,
+
     getCached(): PendingCalibrationDraft | null {
       if (!cached) return null;
       if (isDraftExpired(cached, now())) {
@@ -340,3 +343,4 @@ export const savePendingCalibrationDraft = defaultStore.save;
 export const loadPendingCalibrationDraft = defaultStore.load;
 export const clearPendingCalibrationDraft = defaultStore.clear;
 export const getCachedPendingCalibrationDraft = defaultStore.getCached;
+export const isPendingCalibrationDraftLoaded = defaultStore.isLoaded;

@@ -206,3 +206,29 @@ export function buildPaywallPriceStatusParams(params: {
 export function isAwaitingAutoRetry(snapshot: PaywallPriceStatusSnapshot): boolean {
   return !snapshot.productPrice && snapshot.skuRetryPending === true;
 }
+
+/** 每次进入付费页创建一个实例。重绘、展开 FAQ 或切换方案不增加同组方案的展示次数。 */
+export function createPaywallImpressions() {
+  const shown = new Set<string>();
+  const opened = new Set<'features' | 'faq'>();
+  return {
+    plans(
+      offer: { shown: 'none' | 'pass' | 'lifetime' | 'both'; selected: 'lifetime' | 'pass' | null },
+      differenceShown: boolean,
+      displayed: boolean,
+    ): GrowthEventParams | null {
+      if (!displayed || offer.shown === 'none' || shown.has(offer.shown)) return null;
+      shown.add(offer.shown);
+      return {
+        plans_shown: offer.shown,
+        selected_plan: offer.selected ?? 'none',
+        difference_shown: offer.shown === 'both' && differenceShown,
+      };
+    },
+    details(section: 'features' | 'faq'): GrowthEventParams | null {
+      if (opened.has(section)) return null;
+      opened.add(section);
+      return { action: section };
+    },
+  };
+}

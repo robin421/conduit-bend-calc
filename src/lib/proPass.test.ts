@@ -129,7 +129,7 @@ test('买通行证 → 解锁并记下到期时间；事件带通行证的商品
   const { store, play, storage, events, isPro } = setup();
   await store.init();
   assert.equal(store.snapshot().passPrice, '$3.99');
-  assert.deepEqual(store.snapshot().planComparison, 
+  assert.deepEqual(store.snapshot().planComparison,
     { lifetimeExtra: '$6.00' });
   assert.equal((await store.buy(undefined, PRO_PASS_SKU)).ok, true);
   assert.equal(store.getAccess(), 'locked', '付款完成前不解锁');

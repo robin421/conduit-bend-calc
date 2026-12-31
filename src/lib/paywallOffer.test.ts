@@ -60,3 +60,10 @@ test('通行证单独成功不会记为买断取价成功，分析属性过滤�
     height: 6, angle: 45, receipt: 'hidden', purchaseToken: 'hidden', orderId: 'hidden' }),
     { plans_shown: 'pass', pass_price_loaded: true });
 });
+
+test('新版漏斗只保留分类属性，不上报尺寸、支付记录或自由文本', () => {
+  const labels = { pro_experience: 'task_v1', check_scope: 'clearance_and_mark', has_alternative: true,
+    difference_shown: false, selected_plan: 'pass', plans_shown: 'both' };
+  assert.deepEqual(sanitizeEventProperties({ ...labels, obstacleInches: 10, heightText: '6', angle: 30,
+    spacingInches: 12, purchaseToken: 'secret', user_note: 'not for analytics' }), labels);
+});

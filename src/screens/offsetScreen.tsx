@@ -301,6 +301,19 @@ export default function OffsetScreen({ route, navigation }: Props) {
   useHistoryAutoSave(historyEntry, undefined, focused && userTouched && !invalidObstacle);
   const noteReviewInteraction = useReviewOnSuccessfulCalc(activeSignature, feasibility?.status);
   const hint = useProHint(activeSignature, !comparing && Boolean(comparison.alternative));
+  const comparisonReported = useRef<'free' | 'pro' | null>(null);
+  useEffect(() => {
+    if (!comparing) { comparisonReported.current = null; return; }
+    const mode = isPro ? 'pro' : 'free';
+    if (Platform.OS !== 'android' || !focused || invalidObstacle || !comparison.current ||
+        comparisonReported.current === mode) return;
+    comparisonReported.current = mode;
+    // 仅记本次展开实际渲染的模式。付款返回后可从免费升级至 Pro，无需再点一次。
+    trackGrowthEvent('offset_compare_presented', {
+      tool_name: 'offset', mode, has_alternative: Boolean(comparison.alternative),
+      check_scope: comparison.current.runStatus === 'unchecked' ? 'clearance' : 'clearance_and_mark',
+    });
+  }, [comparing, comparison, focused, invalidObstacle, isPro]);
   const openComparison = () => {
     hint.dismiss();
     if (!comparing) trackGrowthEvent('offset_compare_opened', {

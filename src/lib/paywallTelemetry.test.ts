@@ -9,6 +9,7 @@ import {
   buildPaywallRetryTapParams,
   buildPaywallSkuLoadedParams,
   buildPaywallViewedExtra,
+  createPaywallImpressions,
   isAwaitingAutoRetry,
   isPaywallSkuPending,
   paywallContextParams,
@@ -265,4 +266,28 @@ test('只有没拿到价格且还会自动重试时，才等结果补报', () =>
   assert.equal(isAwaitingAutoRetry({ ...base, skuRetryPending: true }), true);
   assert.equal(isAwaitingAutoRetry({ ...base, skuRetryPending: false }), false);
   assert.equal(isAwaitingAutoRetry({ ...base, productPrice: '$4.99', skuRetryPending: true }), false);
+});
+
+test('方案区按每次进入和实际显示的方案组合去重，未取价、等待付款和重绘不虚增', () => {
+  const seen = createPaywallImpressions();
+  const both = { shown: 'both', selected: 'lifetime' } as const;
+  assert.equal(seen.plans({ shown: 'none', selected: null }, false, true), null);
+  assert.equal(seen.plans(both, true, false), null);
+  assert.deepEqual(seen.plans(both, true, true), {
+    plans_shown: 'both', selected_plan: 'lifetime', difference_shown: true,
+  });
+  assert.equal(seen.plans({ ...both, selected: 'pass' }, true, true), null);
+  assert.equal(seen.plans(both, false, true), null);
+  assert.deepEqual(seen.plans({ shown: 'pass', selected: null }, true, true), {
+    plans_shown: 'pass', selected_plan: 'none', difference_shown: false,
+  });
+  assert.ok(createPaywallImpressions().plans(both, true, true));
+});
+
+test('完整权益与常见问题独立统计，每次打开付费页分别最多记一次', () => {
+  const seen = createPaywallImpressions();
+  assert.deepEqual(seen.details('features'), { action: 'features' });
+  assert.equal(seen.details('features'), null);
+  assert.deepEqual(seen.details('faq'), { action: 'faq' });
+  assert.equal(seen.details('faq'), null);
 });

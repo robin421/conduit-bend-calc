@@ -167,6 +167,11 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'price_loaded',
   'pass_price_loaded',
   'plans_shown',
+  'pro_experience',
+  'has_alternative',
+  'check_scope',
+  'difference_shown',
+  'selected_plan',
   'dismiss_method',
   'product_id',
   'failure_reason',
@@ -233,6 +238,8 @@ export interface AmplitudeCommonProperties {
 }
 
 export const BILLING_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'pro_plans_presented',
+  'pro_details_opened',
   'pro_plan_selected',
   'pro_paywall_viewed',
   'pro_paywall_sku_loaded',

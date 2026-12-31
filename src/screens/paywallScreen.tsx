@@ -25,10 +25,10 @@ import { GOOGLE_PLAY_URL } from '../lib/homeContent';
 import { logAmplitudeEvent } from '../lib/amplitude';
 import { trackEvent } from '../lib/analytics';
 import { trackGrowthEvent } from '../lib/growth';
-import { logFirebaseProPaywallViewed } from '../lib/firebase';
 import { getCachedHistory, loadHistory } from '../lib/history';
 import {
   getCachedPendingCalibrationDraft,
+  isPendingCalibrationDraftLoaded,
   loadPendingCalibrationDraft,
   type PendingCalibrationDraft,
 } from '../lib/pendingCalibrationDraftStore';
@@ -52,6 +52,7 @@ import {
   buildPaywallRetryTapParams,
   buildPaywallSkuLoadedParams,
   buildPaywallViewedExtra,
+  createPaywallImpressions,
   isAwaitingAutoRetry,
   isPaywallSkuPending,
   paywallContextParams,
@@ -100,14 +101,19 @@ export default function PaywallScreen({ route, navigation }: Props) {
   const running = useRef(createProActionGuard());
   const impressionRef = useRef(false);
   const dismissedRef = useRef(false);
+  const impressions = useRef(createPaywallImpressions());
+  const storeCancelled = useRef(false);
   const skuLoadedReportedRef = useRef(false);
   const sawPendingOrUnknownRef = useRef(isPaywallSkuPending(getCurrentProState()));
   const sceneRef = useRef<ProScene>(scene);
   sceneRef.current = scene;
-  const hasPersonalDataRef = useRef<boolean>(Boolean(calibrationDraft));
-  hasPersonalDataRef.current = Boolean(calibrationDraft);
-  const hasHiddenHistoryRef = useRef<boolean>(totalHistoryCount > 10);
-  hasHiddenHistoryRef.current = totalHistoryCount > 10;
+  // 冷启动尚未读到本地记录时，省略未知维度，避免把未加载误报为没有草稿或历史。
+  const hasPersonalDataRef = useRef<boolean | undefined>(
+    isPendingCalibrationDraftLoaded() ? Boolean(calibrationDraft) : undefined,
+  );
+  const hasHiddenHistoryRef = useRef<boolean | undefined>(
+    getCachedHistory() === null ? undefined : totalHistoryCount > 10,
+  );
   const checkoutStartedHere = useRef(false);
   const taskIdRef = useRef<string | undefined>(route.params?.pendingTaskId);
   const openedAtRef = useRef(Date.now());
@@ -122,6 +128,22 @@ export default function PaywallScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let active = true;
+    // 首次渲染即记入口，避免快速退出漏报，或取价先于页面展示入队。
+    if (!impressionRef.current) {
+      impressionRef.current = true;
+      const current = getCurrentProState();
+      if (accessFor(current) !== 'unlocked' && !current.pendingPurchase) {
+        trackGrowthEvent('pro_paywall_viewed', {
+          ...contextParams(),
+          ...buildPaywallViewedExtra({
+            scene: sceneRef.current, skuAvailability: current.skuAvailability,
+            productPrice: current.lifetimePriceAvailable ? current.productPrice : null,
+            hasPersonalData: hasPersonalDataRef.current,
+            hasHiddenHistory: hasHiddenHistoryRef.current,
+          }),
+        });
+      }
+    }
 
     void Promise.all([
       loadPendingCalibrationDraft().catch(() => null),
@@ -135,25 +157,6 @@ export default function PaywallScreen({ route, navigation }: Props) {
       hasHiddenHistoryRef.current = hasHiddenHistory;
       setCalibrationDraft(draft);
       setTotalHistoryCount(historyCount);
-
-      if (!impressionRef.current) {
-        const current = getCurrentProState();
-        impressionRef.current = true;
-        logFirebaseProPaywallViewed(
-          source,
-          {
-            ...buildPaywallViewedExtra({
-              scene: sceneRef.current,
-              skuAvailability: current.skuAvailability,
-              productPrice: current.productPrice,
-              hasPersonalData,
-              hasHiddenHistory,
-            }),
-            entry_point: entryPoint,
-          },
-        );
-        trackEvent('pro_paywall_viewed', { trigger_source: source });
-      }
     });
 
     if (Platform.OS !== 'web') {
@@ -163,13 +166,20 @@ export default function PaywallScreen({ route, navigation }: Props) {
         ? Promise.resolve()
         // refreshProIap 会复用正在进行的启动加载；加载内含超时，保证一定会结束。
         : refreshProIap().catch(() => undefined);
-      void settled.then(() => reportPriceStatus('open', openedAt));
+      void settled.then(() => { if (active) reportPriceStatus('open', openedAt); });
     }
 
     return () => {
       active = false;
     };
   }, [source]);
+
+  useEffect(() => {
+    const displayed = Platform.OS === 'android' && navigation.isFocused() && !unlocked &&
+      !state.pendingPurchase && state.phase !== 'pending' && state.phase !== 'purchasing';
+    const params = impressions.current.plans(offer, Boolean(state.planComparison), displayed);
+    if (params) trackGrowthEvent('pro_plans_presented', { ...contextParams(), ...params });
+  }, [offer.shown, offer.selected, state.planComparison, state.pendingPurchase, state.phase, unlocked, navigation]);
 
   function reportPriceStatus(action: PaywallPriceAction, startedAt: number): void {
     const snapshot = getCurrentProState();
@@ -269,6 +279,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
               hasHiddenHistory: hasHiddenHistoryRef.current,
             }),
             ...contextParams(),
+            action: storeCancelled.current ? 'store_cancelled' : 'back',
           },
         );
       }
@@ -361,6 +372,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     if (state.phase === 'purchased' || state.phase === 'error') checkoutStartedHere.current = false;
     if (state.phase !== 'cancelled' || !navigation.isFocused()) return;
     checkoutStartedHere.current = false;
+    storeCancelled.current = true;
     void dropTask();
     clearProError();
     leave();
@@ -383,6 +395,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
     plan={offer.selected}
     onPlanSelect={(next) => {
       setPlan(next);
+      if (offer.selected === next) return;
       trackGrowthEvent('pro_plan_selected', {
         ...contextParams(), product_id: next === 'pass' ? PRO_PASS_SKU : PRO_SKU,
       });
@@ -441,7 +454,12 @@ export default function PaywallScreen({ route, navigation }: Props) {
       void perform('retry');
     }}
     onContinue={() => { void perform('continue'); }}
-    onClose={() => {
+    onDetailsOpen={(section) => {
+      if (unlocked) return;
+      const params = impressions.current.details(section);
+      if (params) trackGrowthEvent('pro_details_opened', { ...contextParams(), ...params });
+    }}
+    onClose={(action) => {
       const current = getCurrentProState();
       if (shouldEmitPaywallDismiss({ alreadyDismissed: dismissedRef.current, access: accessFor(current) })) {
         dismissedRef.current = true;
@@ -456,7 +474,7 @@ export default function PaywallScreen({ route, navigation }: Props) {
               hasPersonalData: hasPersonalDataRef.current,
               hasHiddenHistory: hasHiddenHistoryRef.current,
             }),
-            ...contextParams(),
+            ...contextParams(), action,
           },
         );
       }

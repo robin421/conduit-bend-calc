@@ -48,7 +48,8 @@ export interface ProPaywallViewProps {
   onRestore(): void;
   onRetry(): void;
   onContinue(): void;
-  onClose(): void;
+  onClose(action: 'close' | 'keep_free'): void;
+  onDetailsOpen?(section: 'features' | 'faq'): void;
 }
 
 const STORE_FAILURE_KEYS: Record<StoreFailureKind, TranslationKey> = {
@@ -78,13 +79,13 @@ const FAQ = [
   ['paywall.faq4.q', 'paywall.faq4.a'],
 ] as const;
 
-function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
+function Disclosure({ label, children, onOpen }: { label: string; children: React.ReactNode; onOpen(): void }) {
   const { colors: c } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)} style={styles.disclosure}>
+        onPress={() => { if (!open) onOpen(); setOpen(!open); }} style={styles.disclosure}>
         <Text style={[styles.link, { flex: 1, color: c.textPrimary }]}>{label}</Text>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
           <ChevronDownIcon color={c.textSecondary} size={19} />
@@ -148,7 +149,7 @@ function TaskHeader(props: ProPaywallViewProps) {
       <View style={styles.brand}>
         <Icon size={25} color={c.accent} />
         <Text style={[styles.brandText, { color: c.resultText }]}>Conduit Bend Calc <Text style={{ color: c.accent }}>PRO</Text></Text>
-        <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel={t('paywall.closeA11y')} onPress={props.onClose}>
+        <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel={t('paywall.closeA11y')} onPress={() => props.onClose('close')}>
           <CloseIcon size={24} color={c.resultText} />
         </Pressable>
       </View>
@@ -226,7 +227,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
           {!unlocked && (
             <>
               <View style={styles.secondary}>
-                <Pressable accessibilityRole="button" style={styles.action} onPress={props.onClose}>
+                <Pressable accessibilityRole="button" style={styles.action} onPress={() => props.onClose('keep_free')}>
                   <Text style={[styles.link, { color: c.primaryText }]}>{t('paywall.keepUsingFree')}</Text>
                 </Pressable>
                 {!isWeb && !waiting && (
@@ -242,7 +243,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
             </>
           )}
           <View>
-            <Disclosure label={t('paywall.all')}>
+            <Disclosure label={t('paywall.all')} onOpen={() => props.onDetailsOpen?.('features')}>
               {FEATURES.map(key => (
                 <View key={key} style={styles.feature}>
                   <CheckIcon size={18} color={c.success} />
@@ -250,7 +251,7 @@ export default function ProPaywallView(props: ProPaywallViewProps) {
                 </View>
               ))}
             </Disclosure>
-            <Disclosure label={t('paywall.faqHeading')}>
+            <Disclosure label={t('paywall.faqHeading')} onOpen={() => props.onDetailsOpen?.('faq')}>
               {FAQ.map(([q, a]) => (
                 <View key={q} style={{ gap: 5 }}>
                   <Text style={[styles.link, { color: c.textPrimary }]}>{t(q)}</Text>

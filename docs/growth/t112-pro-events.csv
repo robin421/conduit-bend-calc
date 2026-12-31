@@ -1,0 +1,23 @@
+event,source,trigger,properties,identity,once_per_entity,requires_consent,notes
+activation_completed,client,首次完成计算,tool_name;unit_system;unit_mode;platform,installation,true,true,沿用原有激活事件
+review_request_attempted,client,实际发起评分,source;pro_experience,review_attempt,true,true,不能据此判断已评分
+review_request_result,client,评分接口返回或不可用,outcome;pro_experience,review_attempt,true,true,区分不可用和请求返回
+pro_hint_viewed,client,回访提示呈现,tool_name;pro_experience,installation,true,true,每次安装最多一次
+pro_hint_tapped,client,点击带说明的回访提示,tool_name;pro_experience,interaction,true,true,常规工具按钮不记
+pro_hint_dismissed,client,点关闭回访提示,tool_name;pro_experience,interaction,true,true,不含切页
+offset_compare_opened,client,主动展开对比,tool_name;mode;source;pro_experience,interaction,true,true,区分 hint 和 manual
+offset_compare_presented,client,活动页呈现展开的对比,tool_name;mode;has_alternative;check_scope;pro_experience,expansion_mode,true,true,付款后返回出现 Pro 表也计入
+offset_compare_all_tapped,client,请求六角对比,tool_name;entry_point;pro_experience,interaction,true,true,只计主动点击
+pro_paywall_viewed,client,未解锁且非待付款时进入付费页,source;trigger_source;entry_point;scene;sku_status;price_loaded;has_personal_data;has_hidden_history;pro_experience,paywall,true,true,不把仅查看到账结果算成新付费页
+pro_paywall_price_status,client,打开或重试结束,source;trigger_source;entry_point;scene;sku_status;price_loaded;pass_price_loaded;plans_shown;product_id;action;attempt;wait_ms;load_ms;from_cache;failure_reason;error_code;billing_response;stage;pro_experience,query,true,true,price_loaded 沿用买断取价口径
+pro_plans_presented,client,呈现可购买方案,source;trigger_source;entry_point;scene;plans_shown;selected_plan;difference_shown;pro_experience,paywall_plan_set,true,true,首次呈现该组合时记录默认项
+pro_details_opened,client,首次展开完整权益或常见问题,source;trigger_source;entry_point;scene;action;pro_experience,paywall_section,true,true,features 和 faq 分开去重
+pro_plan_selected,client,手动更换方案,source;trigger_source;entry_point;scene;product_id;pro_experience,interaction,true,true,点击已选项不计
+pro_paywall_dismissed,client,未解锁离开付费页,source;trigger_source;entry_point;scene;sku_status;dismiss_method;action;has_personal_data;has_hidden_history;pro_experience,paywall,true,true,action 区分关闭和继续免费及返回和商店取消
+pro_buy_tapped,client,点击购买,source;trigger_source;entry_point;scene;product_id;sku_status;price_loaded;has_personal_data;has_hidden_history;pro_experience,interaction,true,true,付费意向
+pro_checkout_started,client,请求商店结账,source;trigger_source;entry_point;scene;product_id;pro_experience,checkout,true,true,不能认定已扣款
+pro_purchase_result,client,收到交易结果,source;trigger_source;entry_point;scene;product_id;outcome;error_code;sku_status;failure_reason;pro_experience,checkout_outcome,true,true,只用 purchased 观察客户端购买转化
+pro_restore_started,client,发起恢复,source;trigger_source;entry_point;scene;pro_experience,restore,true,true,从新增购买中排除
+pro_restore_result,client,恢复返回,source;trigger_source;entry_point;scene;outcome;error_code;failure_reason;billing_response;pro_experience,restore,true,true,不算新增买家
+pro_entitlement_granted,client,应用确认可用权益,source;trigger_source;entry_point;scene;outcome;product_id;pro_experience,grant,true,true,区分 purchased 和 restored
+pro_next_step_started,client,用户主动继续原任务,source;trigger_source;entry_point;scene;action;pro_experience,interaction,true,true,再查后续 Pro 对比呈现

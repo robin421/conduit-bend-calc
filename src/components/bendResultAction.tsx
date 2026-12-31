@@ -30,7 +30,10 @@ export default function BendResultAction({ tool, label, hint, expanded, onPress,
     <View style={[styles.row, { borderRadius: radii.card, borderColor: hint ? c.accent : c.border,
       backgroundColor: hint ? c.selection : c.card }]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-        onPress={onPress} android_ripple={{ color: c.pressFeedback }} style={styles.main}>
+        onPress={() => {
+          if (hint) trackGrowthEvent('pro_hint_tapped', { tool_name: tool });
+          onPress();
+        }} android_ripple={{ color: c.pressFeedback }} style={styles.main}>
         <Icon size={23} color={c.primaryText} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: c.primaryText, fontWeight: '600', fontSize: 14 }}>{label}</Text>
