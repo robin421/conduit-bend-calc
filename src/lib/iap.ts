@@ -43,6 +43,11 @@ export function resolveProAccess(sku: SkuAvailability, purchased: boolean): ProA
 }
 
 /** SKU 不可购买时（unknown/unavailable）付费墙的英文提示。 */
+export const PASS_TIME_UNVERIFIED_MESSAGE = 'Waiting for Google Play to verify the purchase date. Check again before buying.';
+export const NO_LIFETIME_PURCHASE_MESSAGE = 'No lifetime purchase found. Your 30-day pass remains active.';
+
+export const PRICE_CHANGED_MESSAGE = 'Price updated. Please review the new price and try again.';
+
 export const SKU_UNAVAILABLE_MESSAGE =
   'Purchase temporarily unavailable. Please check your connection and try again.';
 
@@ -343,6 +348,9 @@ export function billingResponseFromError(error: unknown): BillingResponseName | 
  */
 export const PURCHASE_MESSAGE_KEYS = {
   [SKU_UNAVAILABLE_MESSAGE]: 'paywall.msg.storeUnavailable',
+  [PRICE_CHANGED_MESSAGE]: 'paywall.msg.priceChanged',
+  [PASS_TIME_UNVERIFIED_MESSAGE]: 'paywall.msg.passTimeUnverified',
+  [NO_LIFETIME_PURCHASE_MESSAGE]: 'paywall.msg.noLifetimePurchase',
   [NO_PREVIOUS_PURCHASE_MESSAGE]: 'paywall.msg.noPreviousPurchase',
   [PASS_ENDED_MESSAGE]: 'paywall.msg.passEnded',
   'Purchase cancelled.': 'paywall.msg.cancelled',

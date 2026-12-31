@@ -7,7 +7,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { defaultBenderSpec, specKey } from '../calculators/geometry/benderSpecs.ts';
 import type { BenderSpec } from '../constants.ts';
@@ -549,31 +549,29 @@ export function useBenderProfiles(): UseBenderProfilesResult {
     };
   }, []);
 
-  const current: ProfileState =
-    state ?? { version: 1, userProfiles: [], activeId: defaultActiveId() };
-  const userProfiles = usableProfiles(current);
-  const profiles = allProfiles(userProfiles);
-  const activeProfile =
-    profiles.find((profile) => profile.id === current.activeId) ??
-    profiles.find((profile) => profile.id === defaultActiveId()) ??
-    profiles[0];
-  const recentProfiles = resolveRecentProfiles(profiles, current.recentIds, activeProfile.id);
+  return useMemo(() => {
+    const current: ProfileState =
+      state ?? { version: 1, userProfiles: [], activeId: defaultActiveId() };
+    const userProfiles = usableProfiles(current);
+    const profiles = allProfiles(userProfiles);
+    const activeProfile =
+      profiles.find((profile) => profile.id === current.activeId) ??
+      profiles.find((profile) => profile.id === defaultActiveId()) ??
+      profiles[0];
+    const recentProfiles = resolveRecentProfiles(profiles, current.recentIds, activeProfile.id);
 
-  const setActive = useCallback((id: string) => defaultStore.setActive(id), []);
-  const upsert = useCallback((profile: BenderProfile) => defaultStore.upsert(profile), []);
-  const remove = useCallback((id: string) => defaultStore.remove(id), []);
-
-  return {
-    profiles,
-    userProfiles,
-    lockedProfiles: current.userProfiles.filter((profile) => isPassLocked(current, profile)),
-    recentProfiles,
-    activeProfile,
-    ready,
-    setActive,
-    upsert,
-    remove,
-  };
+    return {
+      profiles,
+      userProfiles,
+      lockedProfiles: current.userProfiles.filter((profile) => isPassLocked(current, profile)),
+      recentProfiles,
+      activeProfile,
+      ready,
+      setActive: defaultStore.setActive,
+      upsert: defaultStore.upsert,
+      remove: defaultStore.remove,
+    };
+  }, [state, ready]);
 }
 
 /** 选中档案对应的计算引擎规格。 */

@@ -93,8 +93,8 @@ export default function ConduitFillScreen() {
 
   const inputCard = (
     <Card style={{ padding: 12, gap: 10, borderRadius: theme.radii.card }}>
-      <OptionRow label={t('conduitFill.racewayShort')} unitHint="TYPE" options={RACEWAY_TYPES} value={m.raceway} dense format={(r) => RACEWAY_LABEL[r]} onChange={(raceway) => { noteReviewInteraction(); setM((p) => ({ ...p, raceway })); }} />
-      <OptionRow label={t('conduitFill.tradeShort')} unitHint="SIZE" options={TRADE_SIZES} value={m.trade} perRow={5} format={tradeLabel} onChange={(trade) => { noteReviewInteraction(); setM((p) => ({ ...p, trade })); }} />
+      <OptionRow label={t('conduitFill.racewayShort')} unitHint={t('lookup.type')} options={RACEWAY_TYPES} value={m.raceway} dense format={(r) => RACEWAY_LABEL[r]} onChange={(raceway) => { noteReviewInteraction(); setM((p) => ({ ...p, raceway })); }} />
+      <OptionRow label={t('conduitFill.tradeShort')} unitHint={t('lookup.size')} options={TRADE_SIZES} value={m.trade} perRow={5} format={tradeLabel} onChange={(trade) => { noteReviewInteraction(); setM((p) => ({ ...p, trade })); }} />
       <OptionRow label={t('conduitFill.wireShort')} unitHint="AWG" options={wireOptions} value={m.wire} perRow={6} onChange={(wire) => { noteReviewInteraction(); setM((p) => ({ ...p, wire })); }} />
       <Pressable
         accessibilityRole="button"
@@ -110,7 +110,7 @@ export default function ConduitFillScreen() {
       </Pressable>
       <NumberField
         label={t('conduitFill.countLabel')}
-        unitHint="QTY"
+        unitHint={t('lookup.quantity')}
         value={m.countText}
         onChangeText={(countText) => { noteReviewInteraction(); setM((p) => ({ ...p, countText })); }}
         placeholder={t('conduitFill.countPlaceholder')}

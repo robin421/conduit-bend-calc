@@ -46,6 +46,9 @@ class FakePlay implements IapGateway {
   acknowledged: string[] = [];
   offline = false;
   passListed = true;
+  lifetimeListed = true;
+  lifetimePrice = '$9.99';
+  passPrice = '$3.99';
   private onUpdate: (purchase: IapPurchaseInfo) => void = () => undefined;
   private onError: (error: IapPurchaseError) => void = () => undefined;
 
@@ -53,9 +56,9 @@ class FakePlay implements IapGateway {
   async fetchProduct() { return assert.fail('应当一次查询两个商品'); }
   async fetchProducts(skus: string[]): Promise<IapProduct[]> {
     const products: IapProduct[] = [
-      { productId: PRO_SKU, localizedPrice: '$9.99', priceMicros: 9_990_000, currency: 'USD' },
+      ...(this.lifetimeListed ? [{ productId: PRO_SKU, localizedPrice: this.lifetimePrice, priceMicros: 9_990_000, currency: 'USD' }] : []),
       ...(this.passListed
-        ? [{ productId: PRO_PASS_SKU, localizedPrice: '$3.99', priceMicros: 3_990_000, currency: 'USD' }] : []),
+        ? [{ productId: PRO_PASS_SKU, localizedPrice: this.passPrice, priceMicros: 3_990_000, currency: 'USD' }] : []),
     ];
     return products.filter((product) => skus.includes(product.productId));
   }
@@ -109,24 +112,25 @@ test('到期时间按购买时间加 30 天算，边界和损坏的缓存都安�
   }
 });
 
-test('方案对比只说严格成立的话，价格不全、币种不同或没有优势时不说', () => {
-  const usd = (priceMicros: number) => ({ priceMicros, currency: 'USD' });
-  assert.deepEqual(comparePlans(usd(9_990_000), usd(3_990_000)), { passesToMatch: 3, yearlySavingsPercent: 79 });
-  assert.deepEqual(comparePlans(usd(4_990_000), usd(3_990_000)), { passesToMatch: 2, yearlySavingsPercent: 89 });
-  // 刚好 3 倍时“不到 3 张”不成立，要说“不到 4 张”。
-  assert.equal(comparePlans(usd(9_000_000), usd(3_000_000))?.passesToMatch, 4);
-  assert.deepEqual(comparePlans(usd(2_000_000), usd(3_000_000)), { passesToMatch: null, yearlySavingsPercent: 94 });
-  assert.deepEqual(comparePlans(usd(90_000_000), usd(3_000_000)), { passesToMatch: null, yearlySavingsPercent: null });
-  assert.equal(comparePlans(usd(9_990_000), { priceMicros: 70_000_000, currency: 'MXN' }), null);
-  assert.equal(comparePlans(usd(9_990_000), null), null);
-  assert.equal(comparePlans({}, usd(3_990_000)), null);
+test('差额仅使用同币种、可核实的商店价格格式', () => {
+  const amount = (localizedPrice: string, priceMicros: number, currency = 'USD') => ({ localizedPrice, priceMicros, currency });
+  assert.deepEqual(comparePlans(amount('US$4.99', 4_990_000), amount('US$3.99', 3_990_000)), { lifetimeExtra: 'US$1.00' });
+  assert.deepEqual(comparePlans(amount('MX$105', 105_000_000, 'MXN'), amount('MX$46', 46_000_000, 'MXN')), { lifetimeExtra: 'MX$59' });
+  assert.equal(comparePlans(amount('$4.99', 4_990_000), amount('$2.99', 3_990_000)), null);
+  assert.deepEqual(comparePlans(amount('5,49 €', 5_490_000, 'EUR'), amount('4,49 €', 4_490_000, 'EUR')), { lifetimeExtra: '1,00 €' });
+  assert.equal(comparePlans(amount('$4.99', 4_990_000), amount('$3.99', 3_990_000, 'CAD')), null);
+  assert.equal(comparePlans(amount('$2.00', 2_000_000), amount('$3.00', 3_000_000)), null);
+  assert.equal(comparePlans(amount('$4.98', 4_990_000), amount('$3.99', 3_990_000)), null);
+  assert.equal(comparePlans(amount('٤٫٩٩', 4_990_000), amount('$3.99', 3_990_000)), null);
+  assert.equal(comparePlans(null, null), null);
 });
 
 test('买通行证 → 解锁并记下到期时间；事件带通行证的商品号', async () => {
   const { store, play, storage, events, isPro } = setup();
   await store.init();
   assert.equal(store.snapshot().passPrice, '$3.99');
-  assert.deepEqual(store.snapshot().planComparison, { passesToMatch: 3, yearlySavingsPercent: 79 });
+  assert.deepEqual(store.snapshot().planComparison,
+    { lifetimeExtra: '$6.00' });
   assert.equal((await store.buy(undefined, PRO_PASS_SKU)).ok, true);
   assert.equal(store.getAccess(), 'locked', '付款完成前不解锁');
   play.complete(pass(START));
@@ -334,4 +338,135 @@ test('本来就免费可用的旧档案不会因为通行证到期被收走，�
   await owner.load();
   owner.upsert(mine);
   assert.equal('proPass' in owner.getState()!.userProfiles[0], false);
+});
+
+test('仅通行证可取价时仍可结账，买断不可用', async () => {
+  const play = new FakePlay();
+  play.lifetimeListed = false;
+  const { store } = setup({}, play);
+  await store.init();
+  assert.equal(store.snapshot().lifetimePriceAvailable, false);
+  assert.equal(store.snapshot().passPriceAvailable, true);
+  assert.equal((await store.buy(undefined, PRO_PASS_SKU, '$3.99')).ok, true);
+  assert.deepEqual(play.requested, [PRO_PASS_SKU]);
+});
+
+test('所选价格变化或商品消失时不发起结账，用户需确认新价格', async () => {
+  const { store, play } = setup();
+  await store.init();
+  play.passPrice = '$2.99';
+  const changed = await store.buy(undefined, PRO_PASS_SKU, '$3.99');
+  assert.equal(changed.ok, false);
+  assert.equal(store.snapshot().passPrice, '$2.99');
+  assert.deepEqual(play.requested, []);
+  play.passListed = false;
+  assert.equal((await store.buy(undefined, PRO_PASS_SKU, '$2.99')).ok, false);
+  assert.deepEqual(play.requested, []);
+  play.passListed = true;
+  assert.equal((await store.buy(undefined, PRO_PASS_SKU, '$2.99')).ok, true);
+  assert.deepEqual(play.requested, [PRO_PASS_SKU]);
+});
+
+test('缺少购买时间的恢复和回调不能重新发放通行证', async () => {
+  const { store, play } = setup();
+  play.owned = [{ productId: PRO_PASS_SKU, purchaseToken: 'unknown', isPending: false, isPurchased: true }];
+  await store.init();
+  assert.equal(store.getAccess(), 'locked');
+  assert.equal((await store.restore()).found, false);
+  play.complete({ productId: PRO_PASS_SKU, purchaseToken: 'unknown', isPending: false, isPurchased: true });
+  await settle();
+  assert.equal(store.getAccess(), 'locked');
+  assert.equal(store.snapshot().passExpiresAt, null);
+});
+
+test('买断待支付期间，旧通行证回调不能清除待支付或覆盖新通行证', async () => {
+  const { store, play, storage } = setup();
+  play.owned = [pass(START - DAY)];
+  await store.init();
+  assert.equal(store.snapshot().plan, 'pass');
+  await store.buy(undefined, PRO_SKU);
+  play.complete({ productId: PRO_SKU, purchaseToken: 'pending-life', isPending: true, isPurchased: false });
+  await settle();
+  play.complete(pass(START - 2 * DAY, 'older-pass'));
+  await settle();
+  play.complete(pass(START - DAY));
+  await settle();
+  assert.equal(store.snapshot().pendingPurchase, true);
+  assert.equal(store.snapshot().passExpiresAt, START + 29 * DAY);
+  assert.deepEqual(JSON.parse(storage.data.get('@cbc:pro-pending-v1')!), { productId: PRO_SKU });
+  play.complete(lifetime);
+  await settle();
+  assert.equal(store.snapshot().pendingPurchase, false);
+  assert.equal(store.snapshot().plan, 'lifetime');
+});
+
+test('当前买断明确取消时清除待支付，保留通行证权益', async () => {
+  const { store, play } = setup();
+  play.owned = [pass(START - DAY)];
+  await store.init();
+  await store.buy(undefined, PRO_SKU);
+  play.complete({ productId: PRO_SKU, purchaseToken: 'pending-life', isPending: true, isPurchased: false });
+  await settle();
+  play.fail('E_USER_CANCELLED');
+  await settle();
+  assert.equal(store.snapshot().pendingPurchase, false);
+  assert.equal(store.snapshot().phase, 'cancelled');
+  assert.equal(store.snapshot().plan, 'pass');
+});
+
+test('升级买断时恢复仅找到通行证会明确报告未找到买断', async () => {
+  const { store, play } = setup();
+  play.owned = [pass(START - DAY)];
+  await store.init();
+  const result = await store.restore({ source: 'pass_upgrade', entry_point: 'pass_upgrade', scene: 'overview' });
+  assert.equal(result.found, false);
+  assert.equal(result.message, 'No lifetime purchase found. Your 30-day pass remains active.');
+  assert.equal(store.snapshot().plan, 'pass');
+});
+
+test('缺少商店购买时间时不能消耗旧通行证', async () => {
+  const { store, play } = setup({ [PRO_PASS_STORAGE_KEY]: serializeProPass(START - 40 * DAY) });
+  play.owned = [{ productId: PRO_PASS_SKU, purchaseToken: 'unknown', isPending: false, isPurchased: true }];
+  await store.init();
+  assert.equal((await store.buy(undefined, PRO_PASS_SKU)).ok, false);
+  assert.deepEqual(play.consumed, []);
+  assert.deepEqual(play.requested, []);
+});
+
+test('恢复查询超时后的迟到结果不授予权益', async () => {
+  const { store, play } = setup();
+  await store.init();
+  let completeQuery!: (purchases: IapPurchaseInfo[]) => void;
+  play.getPurchases = () => new Promise((resolve) => { completeQuery = resolve; });
+  const result = await store.restore();
+  assert.equal(result.ok, false);
+  completeQuery([lifetime]);
+  await settle();
+  assert.equal(store.getAccess(), 'locked');
+});
+
+test('旧版未记录商品 ID 的等待购买，核实买断后恢复正常', async () => {
+  const { store, play, storage } = setup({ '@cbc:pro-pending-v1': 'true' });
+  play.owned = [lifetime];
+  await store.init();
+  assert.equal(store.snapshot().plan, 'lifetime');
+  assert.equal(store.snapshot().pendingPurchase, false);
+  assert.equal(storage.data.get('@cbc:pro-pending-v1'), 'false');
+});
+
+test('通行证回调缺少真实日期时可复核，日期补齐前不重复结账', async () => {
+  const { store, play } = setup();
+  await store.init();
+  await store.buy(undefined, PRO_PASS_SKU);
+  play.complete({ ...pass(START), purchasedAt: undefined });
+  await settle();
+  assert.equal(store.snapshot().phase, 'pending');
+  assert.equal((await store.buy(undefined, PRO_PASS_SKU)).ok, false);
+  assert.equal((await store.restore()).found, false);
+  assert.equal(store.snapshot().pendingPurchase, true);
+  play.owned = [pass(START)];
+  await store.refresh();
+  assert.equal(store.snapshot().plan, 'pass');
+  assert.equal(store.snapshot().pendingPurchase, false);
+  assert.deepEqual(play.requested, [PRO_PASS_SKU]);
 });

@@ -1,0 +1,5 @@
+Novidades da v2.1.5:
+• Novo passe Pro de 30 dias: pagamento único, termina sozinho e não renova
+• A página Pro agora mostra os dois planos lado a lado
+• Os dobradores salvos com o passe são mantidos quando ele termina, e o app avisa quando volta aos valores padrão
+• Todas as calculadoras continuam grátis

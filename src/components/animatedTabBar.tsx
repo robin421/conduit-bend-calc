@@ -2,6 +2,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   Animated,
+  Easing,
   Keyboard,
   Platform,
   Pressable,
@@ -21,6 +22,14 @@ import {
   type IconProps,
 } from './toolIcons';
 
+// Stop the indicator transition on a rapid retap.
+const tabTransition = {
+  duration: 150,
+  easing: Easing.out(Easing.cubic),
+  useNativeDriver: true,
+  isInteraction: false,
+};
+
 const TAB_ICONS: Record<string, ComponentType<IconProps>> = {
   CalcHome: BendRulerIcon,
   Lookup: ReferenceIcon,
@@ -28,64 +37,24 @@ const TAB_ICONS: Record<string, ComponentType<IconProps>> = {
   Settings: SettingsIcon,
 };
 
-interface AnimatedTabItemProps {
-  routeKey: string;
+interface TabItemProps {
   routeName: string;
   label: string;
   focused: boolean;
-  reduceMotion: boolean;
   accessibilityLabel?: string;
   onPress: () => void;
   onLongPress: () => void;
 }
 
-function AnimatedTabItem({
+function TabItem({
   routeName,
   label,
   focused,
-  reduceMotion,
   accessibilityLabel,
   onPress,
   onLongPress,
-}: AnimatedTabItemProps) {
+}: TabItemProps) {
   const theme = useTheme();
-  const focusAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const pressAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (reduceMotion) {
-      focusAnim.setValue(focused ? 1 : 0);
-      return;
-    }
-    Animated.spring(focusAnim, {
-      toValue: focused ? 1 : 0,
-      stiffness: 290,
-      damping: 22,
-      mass: 0.75,
-      useNativeDriver: true,
-    }).start();
-  }, [focusAnim, focused, reduceMotion]);
-
-  const handlePressIn = () => {
-    if (reduceMotion) return;
-    Animated.timing(pressAnim, {
-      toValue: 0.92,
-      duration: 85,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    if (reduceMotion) return;
-    Animated.spring(pressAnim, {
-      toValue: 1,
-      stiffness: 340,
-      damping: 18,
-      mass: 0.7,
-      useNativeDriver: true,
-    }).start();
-  };
-
   const isDark = theme.scheme === 'dark';
   const activeColor = isDark ? theme.colors.accent : theme.colors.primary;
   const inactiveColor = theme.colors.textSecondary;
@@ -95,19 +64,6 @@ function AnimatedTabItem({
 
   const IconComponent = TAB_ICONS[routeName] ?? BendRulerIcon;
 
-  const pillScaleX = focusAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.7, 1],
-  });
-  const iconTranslateY = focusAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -1.5],
-  });
-  const iconScale = focusAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.07],
-  });
-
   return (
     <Pressable
       accessibilityRole="tab"
@@ -115,42 +71,16 @@ function AnimatedTabItem({
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={styles.tabPress}
+      style={({ pressed }) => [styles.tabPress, pressed && { opacity: 0.75 }]}
     >
-      <Animated.View
-        style={[
-          styles.itemInner,
-          { transform: [{ scale: pressAnim }] },
-        ]}
-      >
+      <View style={styles.itemInner}>
         <View style={styles.iconSlot}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.activeCapsule,
-              {
-                backgroundColor: capsuleBg,
-                opacity: focusAnim,
-                transform: [{ scaleX: pillScaleX }],
-              },
-            ]}
+          <View pointerEvents="none" style={[styles.activeCapsule, { backgroundColor: focused ? capsuleBg : 'transparent' }]} />
+          <IconComponent
+            size={20}
+            color={focused ? activeColor : inactiveColor}
+            active={focused}
           />
-          <Animated.View
-            style={{
-              transform: [
-                { translateY: iconTranslateY },
-                { scale: iconScale },
-              ],
-            }}
-          >
-            <IconComponent
-              size={20}
-              color={focused ? activeColor : inactiveColor}
-              active={focused}
-            />
-          </Animated.View>
         </View>
         <Text
           numberOfLines={1}
@@ -165,17 +95,11 @@ function AnimatedTabItem({
         >
           {label}
         </Text>
-      </Animated.View>
+      </View>
     </Pressable>
   );
 }
 
-/**
- * 方案 A 精修自定义底部导航栏（零第三方依赖，纯 RN Animated GPU 60fps）：
- * - 顶部 3pt 精密弹簧滑块在 4 栏间丝滑平移；
- * - 选中项呈现克制柔光胶囊 + 图标微抬起加粗填充 + 按压弹性回弹；
- * - 保持与原底栏一致的紧凑高度（0 挤压首屏），严格遵循系统 Reduce Motion 无障碍开关。
- */
 export default function AnimatedTabBar({
   state,
   descriptors,
@@ -188,7 +112,7 @@ export default function AnimatedTabBar({
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const reduceMotion = useReduceMotion();
-  const railX = useRef(new Animated.Value(0)).current;
+  const [railX] = useState(() => new Animated.Value(0));
   const hasPositionedRef = useRef(false);
 
   // Android 键盘弹出会把整页压矮；底栏不收起就会先跳到屏幕中间，再被键盘顶住。
@@ -223,13 +147,7 @@ export default function AnimatedTabBar({
       railX.setValue(targetX);
       return;
     }
-    Animated.spring(railX, {
-      toValue: targetX,
-      stiffness: 260,
-      damping: 24,
-      mass: 0.8,
-      useNativeDriver: true,
-    }).start();
+    Animated.timing(railX, { ...tabTransition, toValue: targetX }).start();
   }, [hidden, railX, reduceMotion, state.index, tabWidth]);
 
   if (hidden) return null;
@@ -314,13 +232,11 @@ export default function AnimatedTabBar({
           };
 
           return (
-            <AnimatedTabItem
+            <TabItem
               key={route.key}
-              routeKey={route.key}
               routeName={route.name}
               label={label}
               focused={isFocused}
-              reduceMotion={reduceMotion}
               accessibilityLabel={options.tabBarAccessibilityLabel}
               onPress={onPress}
               onLongPress={onLongPress}

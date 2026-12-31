@@ -16,6 +16,7 @@ import {
 } from './benderProfileStore';
 import { saveBenderSpec } from './benderSpecStore';
 import { formatHistoryTime, loadHistory } from './history';
+import { localizeHistoryEntry } from './historyPresentation';
 import { formatHistoryExportText } from './historyStore';
 import {
   applyPendingCalibrationDraft,
@@ -33,8 +34,16 @@ import { exportHistoryWhenActive } from './historyExport';
 export function exportRecentHistory(isActive = () => true): Promise<boolean> {
   return exportHistoryWhenActive({
     isUnlocked: () => getCurrentProAccess() === 'unlocked', isActive,
-    readText: async () => formatHistoryExportText(await loadHistory(), formatHistoryTime),
-    share: async (message) => { await Share.share({ title: 'Conduit Bend History Export', message }); },
+    readText: async () => {
+      const entries = await loadHistory();
+      const lang = getLang();
+      return formatHistoryExportText(
+        entries.map(entry => localizeHistoryEntry(entry, lang)),
+        formatHistoryTime,
+        translate(lang, 'history.exportHeading'),
+      );
+    },
+    share: async (message) => { await Share.share({ title: translate(getLang(), 'history.exportHeading'), message }); },
   });
 }
 
@@ -102,6 +111,14 @@ export async function continueProTask(
       navigation.replace('GuidedCalibration');
       break;
     }
+    case 'angle_compare':
+      // 当页的预览在付费页下方仍然展开。跨会话恢复只请求展开，绝不回填旧尺寸。
+      if (previous === 'Offset' && context.entry_point === 'angle_compare') navigation.goBack();
+      else if (tabs) tabs.popTo(TABS_ROUTE, {
+        screen: 'CalcHome', params: { screen: 'Offset', params: { showComparison: true } },
+      });
+      else navigation.replace('Offset', { showComparison: true });
+      break;
     case 'feasibility':
       if (previous === intent.screen) navigation.goBack();
       else if (tabs) tabs.popTo(TABS_ROUTE, { screen: 'CalcHome', params: { screen: intent.screen } });

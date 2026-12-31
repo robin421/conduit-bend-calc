@@ -49,6 +49,7 @@ interface FieldTelemetryCardProps {
   isPro?: boolean;
   unit?: UnitSystem;
   onUnlockProFeasibility?: () => void;
+  alternativeLabel?: string;
   /** 底部附加行：绝对刻度 M1 / M2 + 卷尺 1/16" 指示条 */
   marksRow?: readonly TelemetryMarkItem[];
   /** 用于微型 1/16" 卷尺刻度条的基准英寸数 */
@@ -77,6 +78,7 @@ export default function FieldTelemetryCard({
   isPro = false,
   unit = 'fractional',
   onUnlockProFeasibility,
+  alternativeLabel,
   marksRow = [],
   rulerInches,
   copyText,
@@ -360,6 +362,7 @@ export default function FieldTelemetryCard({
             </View>
             <FeasibilityPanel
               result={feasibility}
+              alternativeLabel={alternativeLabel}
               isPro={isPro}
               unit={unit}
               onCheckFeasibility={() => {

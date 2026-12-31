@@ -15,10 +15,9 @@ import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
 import { benderListPaywallParams, consumeBenderListReopen } from '../lib/benderListEntry';
 import { useBenderSpec } from '../lib/benderSpecStore';
-import { bendRouteToToolName, evaluateReorderSuggestion } from '../lib/bendTabOrderCore';
+import { bendRouteToToolName } from '../lib/bendTabOrderCore';
 import {
   dismissBendTabReorderPrompt,
-  getCachedBendTabOrderState,
   pinBendTabToPosition,
   useBendTabOrder,
 } from '../lib/bendTabOrderStore';
@@ -30,7 +29,7 @@ import {
   type BendWorkbenchRoute,
 } from '../lib/lastBendStore';
 import type { CalcStackParamList } from '../navigation/calcStack';
-import { firstRunPaywallOpener, openPassPaywall } from '../navigation/openPaywall';
+import { openPassPaywall } from '../navigation/openPaywall';
 import { PRODUCT_NAME } from '../seo/brand';
 import { useTheme } from '../theme';
 import BenderQuickSheet from './benderQuickSheet';
@@ -144,13 +143,8 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
       source: 'top_strip',
       action: `pos_${positionIndex}`,
     });
-    // 切换弯形属天然空闲节点：完成 >= 3 次有效计算后安全检测应用内好评
-    const firstRun = firstRunPaywallOpener(navigation);
-    scheduleWorkbenchReviewCheck('workbench_switch', 450, {
-      ...firstRun,
-      // 排序引导条正显示时不再叠付费页。
-      canOpen: () => !evaluateReorderSuggestion(getCachedBendTabOrderState()) && firstRun.canOpen(),
-    });
+    // 切换弯形时只检查评分，不自动打开付费页。
+    scheduleWorkbenchReviewCheck('workbench_switch', 450);
 
     const nav = navigation as unknown as {
       replace?: (name: BendWorkbenchRoute) => void;
@@ -228,6 +222,8 @@ export default function BendWorkbenchHeader({ activeRoute }: BendWorkbenchHeader
           />
           <Text
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
             style={[styles.brandTitle, { color: c.textPrimary }]}
           >
             {PRODUCT_NAME}

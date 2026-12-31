@@ -156,6 +156,7 @@ export function buildPaywallRetryTapParams(params: {
 
 /** 价格状态（每次打开付费墙 / 每次重试各上报一次，商店加载结束后；自动重试有结果时再补一次）。 */
 export interface PaywallPriceStatusSnapshot {
+  passPrice?: string | null;
   skuAvailability: SkuAvailability;
   productPrice: string | null;
   cachedPrice?: string | null;
@@ -188,6 +189,7 @@ export function buildPaywallPriceStatusParams(params: {
     action: params.action,
     sku_status: params.snapshot.skuAvailability,
     price_loaded: priceLoaded,
+    ...(params.snapshot.passPrice !== undefined ? { pass_price_loaded: Boolean(params.snapshot.passPrice) } : {}),
     ...(priceLoaded ? {} : { failure_reason: params.snapshot.skuFailureReason ?? 'unknown' }),
     ...(!priceLoaded && params.snapshot.skuErrorCode ? { error_code: params.snapshot.skuErrorCode } : {}),
     ...(!priceLoaded && params.snapshot.skuBillingResponse ? { billing_response: params.snapshot.skuBillingResponse } : {}),
@@ -203,4 +205,30 @@ export function buildPaywallPriceStatusParams(params: {
 /** 上报时没拿到价格、但还会自动重试：等重试有结果后再补报一次。 */
 export function isAwaitingAutoRetry(snapshot: PaywallPriceStatusSnapshot): boolean {
   return !snapshot.productPrice && snapshot.skuRetryPending === true;
+}
+
+/** 每次进入付费页创建一个实例。重绘、展开 FAQ 或切换方案不增加同组方案的展示次数。 */
+export function createPaywallImpressions() {
+  const shown = new Set<string>();
+  const opened = new Set<'features' | 'faq'>();
+  return {
+    plans(
+      offer: { shown: 'none' | 'pass' | 'lifetime' | 'both'; selected: 'lifetime' | 'pass' | null },
+      differenceShown: boolean,
+      displayed: boolean,
+    ): GrowthEventParams | null {
+      if (!displayed || offer.shown === 'none' || shown.has(offer.shown)) return null;
+      shown.add(offer.shown);
+      return {
+        plans_shown: offer.shown,
+        selected_plan: offer.selected ?? 'none',
+        difference_shown: offer.shown === 'both' && differenceShown,
+      };
+    },
+    details(section: 'features' | 'faq'): GrowthEventParams | null {
+      if (opened.has(section)) return null;
+      opened.add(section);
+      return { action: section };
+    },
+  };
 }

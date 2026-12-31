@@ -230,7 +230,7 @@ export function isCalibratedProfile(profile: BenderProfile): boolean {
 }
 
 /** 主测量值应用累积校正量。 */
-export function applyCalibrationOffset(inches: number, profile: BenderProfile | null): number {
+export function applyCalibrationOffset(inches: number, profile: Pick<BenderProfile, 'calibrationOffset'> | null): number {
   if (!profile || !Number.isFinite(profile.calibrationOffset)) {
     return inches;
   }

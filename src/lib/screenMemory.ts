@@ -110,6 +110,11 @@ export function createScreenMemoryStore(
 
 const store = createScreenMemoryStore(AsyncStorage);
 
+/** 仅读取刚才在计算页使用的参数，不用示例值填补缺失记录。 */
+export function peekOffsetInputs() {
+  return store.peek('offset', { heightText: '', inputUnit: '', angle: 0, obstacleDistanceText: '' });
+}
+
 /** 启动预加载：读失败时各屏仍按原来的方式自行异步恢复。 */
 export function preloadScreenMemory(): Promise<void> {
   return store.preload(AsyncStorage);

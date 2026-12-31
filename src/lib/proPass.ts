@@ -52,27 +52,45 @@ export interface PlanAmount {
   /** 百万分之一货币单位，来自商店。 */
   priceMicros?: number;
   currency?: string;
+  /** 商店给的价格文字，例如 `US$3.99`。 */
+  localizedPrice?: string;
 }
 
 export interface PlanComparison {
-  /** 买断价不到这么多张通行证的钱；太多或没有优势时为 null。 */
-  passesToMatch: number | null;
-  /** 相比买 12 张通行证省下的百分比（向下取整）；没有优势时为 null。 */
-  yearlySavingsPercent: number | null;
+  /** 买断比 30 天通行证多付的金额，沿用商店的币种与格式。 */
+  lifetimeExtra: string;
 }
 
-const MAX_PASSES_WORTH_SAYING = 6;
-
-/** 对比只用商店此刻的真实价格；价格不全或币种不同就不比。 */
+/** 保留商店价格的货币前后缀和小数格式。无法核实格式时不展示差额。 */
 export function comparePlans(lifetime: PlanAmount | null, pass: PlanAmount | null): PlanComparison | null {
   const full = lifetime?.priceMicros ?? 0;
   const month = pass?.priceMicros ?? 0;
-  if (!(full > 0) || !(month > 0) || !lifetime?.currency || lifetime.currency !== pass?.currency) return null;
-  // “不到 N 张”必须严格成立，刚好整数倍时要说下一个数。
-  const passes = Math.floor(full / month) + 1;
-  const savings = Math.floor((1 - full / (month * 12)) * 100);
-  return {
-    passesToMatch: full > month && passes <= MAX_PASSES_WORTH_SAYING ? passes : null,
-    yearlySavingsPercent: savings > 0 ? savings : null,
+  if (!Number.isSafeInteger(full) || !Number.isSafeInteger(month) || full <= month || month <= 0 ||
+      !lifetime?.currency || lifetime.currency !== pass?.currency) return null;
+  // 两档的显示价都必须与各自的微单位数一致，且使用相同的本地货币格式。
+  const text = lifetime.localizedPrice?.trim() ?? '';
+  const token = /\d(?:[\d.,'’\s]*\d)?/.exec(text);
+  if (!token) return null;
+  const digits = token[0].replace(/\D/g, '');
+  const decimals = [0, 1, 2, 3].find((places) => Number(digits) * 10 ** (6 - places) === full);
+  if (decimals === undefined) return null;
+  const scale = 10 ** (6 - decimals);
+  const difference = full - month;
+  if (difference % scale !== 0) return null;
+  const amount = String(difference / scale).padStart(decimals + 1, '0');
+  const integer = decimals ? amount.slice(0, -decimals) : amount;
+  const fractional = decimals ? amount.slice(-decimals) : '';
+  const decimalMark = decimals ? token[0].at(-(decimals + 1)) ?? '.' : '';
+  if (decimals && !/[.,]/.test(decimalMark)) return null;
+  const originalWhole = decimals ? token[0].slice(0, -(decimals + 1)) : token[0];
+  const group = /[^\d]/.exec(originalWhole)?.[0];
+  const format = (whole: string, fraction: string) => {
+    const grouped = group ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, group) : whole;
+    const formatted = grouped + (decimals ? decimalMark + fraction : '');
+    return text.slice(0, token.index) + formatted + text.slice(token.index + token[0].length);
   };
+  const passDigits = String(month / scale).padStart(decimals + 1, '0');
+  const passPrice = decimals ? format(passDigits.slice(0, -decimals), passDigits.slice(-decimals)) : format(passDigits, '');
+  if (passPrice !== pass?.localizedPrice?.trim()) return null;
+  return { lifetimeExtra: format(integer, fractional) };
 }

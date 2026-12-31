@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { showAppToast } from '../lib/appToast';
@@ -44,6 +44,7 @@ export default function ResultGroup({
   style,
 }: ResultGroupProps) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const { t } = useI18n();
   const c = theme.colors;
   const heroEmpty = hero.value === undefined || hero.value === '';
@@ -94,7 +95,6 @@ export default function ResultGroup({
         <View style={styles.heroCol}>
           <View style={styles.labelRow}>
             <Text
-              numberOfLines={2}
               style={[styles.heroLabel, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}
             >
               {hero.label}
@@ -162,7 +162,7 @@ export default function ResultGroup({
       </View>
 
       {rows.length > 0 ? (
-        rows.length === 2 && rows.every((r) => !r.subvalue) ? (
+        width >= 520 * fontScale && rows.length === 2 && rows.every((r) => !r.subvalue) ? (
           <View style={[styles.metricsBar, styles.metricsSplitRow]}>
             {rows.map((row, index) => {
               const rowEmpty = row.value === undefined || row.value === '';
@@ -175,7 +175,6 @@ export default function ResultGroup({
                   ]}
                 >
                   <Text
-                    numberOfLines={1}
                     style={[styles.splitMetricLabel, { color: c.resultLabel, fontFamily: theme.fonts.mono }]}
                   >
                     {row.label}

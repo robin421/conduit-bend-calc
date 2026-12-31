@@ -33,7 +33,7 @@ import { withInPlaceBendSwap } from './bendRouteSwap';
 
 export type CalcStackParamList = {
   CalcHome: undefined;
-  Offset: { backfill?: HistoryParams; expandDiagram?: boolean } | undefined;
+  Offset: { backfill?: HistoryParams; expandDiagram?: boolean; showComparison?: boolean } | undefined;
   Stub: { backfill?: HistoryParams } | undefined;
   ThreePointSaddle: { backfill?: HistoryParams } | undefined;
   FourPointSaddle: { backfill?: HistoryParams } | undefined;

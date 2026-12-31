@@ -40,7 +40,7 @@ export default function OptionRow<T extends string | number>({
   return (
     <View style={styles.container}>
       <View style={styles.labelRow}>
-        <Text numberOfLines={1} style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
+        <Text style={[styles.label, { color: c.textPrimary, fontFamily: theme.fonts.sans }]}>
           {label}
         </Text>
         {unitHint ? (

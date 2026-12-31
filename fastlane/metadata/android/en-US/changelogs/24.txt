@@ -1,0 +1,6 @@
+What's new in v2.1.5:
+• Fixed labels that were cut off at the end, such as 50mm showing as 50m
+• New 30-day Pro pass: pay once, it ends by itself and never renews
+• The Pro page now shows both plans side by side
+• Benders you save during a pass are kept when it ends, and the app tells you when it switches back to standard values
+• All calculators stay free

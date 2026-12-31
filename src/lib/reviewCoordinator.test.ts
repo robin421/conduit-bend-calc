@@ -90,3 +90,8 @@ test('requestWhenIdle 支持工作台自定义 source（默认兼容 calculator_
   assert.equal(await coordinator.requestWhenIdle(() => true, 'workbench_switch'), 'attempted');
   assert.deepEqual(captured[0], { name: 'review_request_attempted', source: 'workbench_switch' });
 });
+
+test('已校准结果的单位切换不增加计数，校准量不同仍能区分', () => {
+  assert.equal(reviewSignature('offset|6|30|fractional|cal:0.25'), reviewSignature('offset|6|30|metric|cal:0.25'));
+  assert.notEqual(reviewSignature('offset|6|30|metric|cal:0.25'), reviewSignature('offset|6|30|metric|cal:0.5'));
+});

@@ -31,7 +31,6 @@ import { useTheme } from '../theme';
 import CalcStack from './calcStack';
 import type { CalcStackParamList } from './calcStack';
 import { CALC_HOME_ROUTE, handleCalcTabPress } from './calcTabReset';
-import { firstRunPaywallOpener } from './openPaywall';
 import type { RootStackParamList } from './rootStackTypes';
 
 export type RootTabParamList = {
@@ -91,7 +90,7 @@ export default function RootTabs() {
     });
     if (toRoute !== 'CalcHome') {
       // 用户完成弯管计算后切换到 Reference / History / Settings 属于理想空闲节点
-      scheduleWorkbenchReviewCheck('tab_idle', 450, firstRunPaywallOpener(rootNavigation));
+      scheduleWorkbenchReviewCheck('tab_idle', 450);
     }
   };
 
@@ -125,7 +124,7 @@ export default function RootTabs() {
           const current = state?.routes?.[state.index]?.name as
             | keyof RootTabParamList
             | undefined;
-          if (current) {
+          if (isWeb && current) {
             setActiveTab(current);
           }
         },
@@ -145,7 +144,8 @@ export default function RootTabs() {
           fontSize: 21,
           fontWeight: '700',
         },
-        animation: isWeb || reduceMotion ? 'none' : 'fade',
+        // Android 只移动底栏指示条，避免切页时同时合成两整屏。
+        animation: isWeb || Platform.OS === 'android' || reduceMotion ? 'none' : 'fade',
         tabBarHideOnKeyboard: true,
         tabBarStyle: desktopWebNav ? { display: 'none' } : undefined,
         sceneStyle: { backgroundColor: theme.colors.background },
@@ -163,8 +163,10 @@ export default function RootTabs() {
         })}
         listeners={({ navigation }) => ({
           tabPress: (event) => {
-            if (activeTab !== 'CalcHome') {
-              handleBottomTabSwitched(activeTab, 'CalcHome');
+            const state = navigation.getState();
+            const from = state.routes[state.index].name;
+            if (from !== 'CalcHome') {
+              handleBottomTabSwitched(from, 'CalcHome');
             }
             if (isWeb) {
               handleCalcTabPress(navigation, event);

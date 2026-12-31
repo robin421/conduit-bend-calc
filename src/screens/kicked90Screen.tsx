@@ -132,17 +132,19 @@ export default function Kicked90Screen({ route, navigation }: Props) {
   const calibratedGain =
     result !== null ? applyCalibrationOffset(result.totalGain, activeProfile) : null;
 
+  const mark2Inches = result?.marks[1]?.developedInches ?? null;
   const diagramInput = useMemo<DiagramInput | null>(() => {
-    if (!result) return null;
+    if (!result || mark2Inches === null) return null;
     return {
       kind: 'kicked90',
       unit,
       datum: isHookDatum(spec) ? 'hook' : 'arrow',
       kickAngleDeg: result.kickAngleDeg,
       straightLength: result.straightLength,
+      mark2Inches,
       totalGain: calibratedGain ?? result.totalGain,
     };
-  }, [result, unit, spec, calibratedGain]);
+  }, [result, unit, spec, calibratedGain, mark2Inches]);
 
   const warnings = useMemo(() => {
     if (kickAngle === null || lengthInches === null) return [];
@@ -189,7 +191,6 @@ export default function Kicked90Screen({ route, navigation }: Props) {
 
   const gainMeasurement =
     calibratedGain !== null ? formatMeasurement(calibratedGain, unit) : undefined;
-  const mark2Inches = result?.marks[1]?.developedInches ?? null;
   const mark2Measurement =
     mark2Inches !== null ? formatMeasurement(mark2Inches, unit) : undefined;
   const copyText =

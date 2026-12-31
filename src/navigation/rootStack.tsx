@@ -11,6 +11,9 @@ import StubUpToolScreen from '../screens/seoTools/stubUpToolScreen';
 import ThreePointSaddleToolScreen from '../screens/seoTools/threePointSaddleToolScreen';
 import VoltageDropToolScreen from '../screens/seoTools/voltageDropToolScreen';
 import WireSizeToolScreen from '../screens/seoTools/wireSizeToolScreen';
+import ConduitFillScreen from '../screens/conduitFillScreen';
+import VoltageDropScreen from '../screens/voltageDropScreen';
+import WireSizeScreen from '../screens/wireSizeScreen';
 import FeedbackScreen from '../screens/feedbackScreen';
 import BenderScreen from '../screens/benderScreen';
 import CalibrationScreen from '../screens/calibrationScreen';
@@ -66,6 +69,10 @@ export default function RootStack() {
       <Stack.Screen name="SeoWireSize" component={WireSizeToolScreen} />
       <Stack.Screen name="SeoVoltageDrop" component={VoltageDropToolScreen} />
       <Stack.Screen name="Feedback" component={FeedbackScreen} />
+      {/* 从参考页进入时留在原标签上方，系统返回和标题栏返回均直接回到参考列表。 */}
+      <Stack.Screen name="ConduitFill" component={ConduitFillScreen} options={{ ...headerOptions, title: t('home.tool.conduitFill.name') }} />
+      <Stack.Screen name="VoltageDrop" component={VoltageDropScreen} options={{ ...headerOptions, title: t('home.tool.voltageDrop.name') }} />
+      <Stack.Screen name="WireSize" component={WireSizeScreen} options={{ ...headerOptions, title: t('home.tool.wireSize.name') }} />
       {/* 付费页以沉浸式底部滑入模态盖住整个标签页；无返回头，右上角提供关闭按钮。 */}
       <Stack.Screen
         name="Paywall"

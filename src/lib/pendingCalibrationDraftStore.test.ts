@@ -124,8 +124,10 @@ test('pendingCalibrationDraftStore：guided 与 manual 草稿写入、缓存与�
   const storage = createMemoryStorage();
   const store = createPendingCalibrationDraftStore(storage, () => clock);
 
+  assert.equal(store.isLoaded(), false);
   assert.equal(store.getCached(), null);
   assert.equal(await store.load(), null);
+  assert.equal(store.isLoaded(), true);
 
   const guided = makeGuidedDraft(clock);
   await store.save(guided);
@@ -136,7 +138,9 @@ test('pendingCalibrationDraftStore：guided 与 manual 草稿写入、缓存与�
   // 冷启动新实例从 AsyncStorage 恢复
   const coldStore = createPendingCalibrationDraftStore(storage, () => clock + 1000);
   assert.equal(coldStore.getCached(), null);
+  assert.equal(coldStore.isLoaded(), false);
   assert.deepEqual(await coldStore.load(), guided);
+  assert.equal(coldStore.isLoaded(), true);
   assert.deepEqual(coldStore.getCached(), guided);
 
   // 覆盖为 manual 草稿并清空

@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -537,8 +538,8 @@ function QuickCheckWizard({
   const goPrev = useCallback(() => setStep((value) => prevGuidedStep(value)), []);
   const jumpToMeasure = useCallback(() => setStep(MEASURE_STEP), []);
 
-  // Android 返回键：向导内逐级退回，首步回到双路径入口。
-  useEffect(() => {
+  // 付费页盖住向导时让系统先关闭付费页，不能在后台更改校准步骤。
+  useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') {
       return;
     }
@@ -551,7 +552,7 @@ function QuickCheckWizard({
       return true;
     });
     return () => subscription.remove();
-  }, [step, onExitQuick]);
+  }, [step, onExitQuick]));
 
   const handleNameChange = useCallback((value: string) => {
     nameTouchedRef.current = true;
@@ -742,7 +743,7 @@ function QuickCheckWizard({
                   unit === 'fractional'
                     ? String(Math.floor(expectedStub))
                     : t('calibration.full.placeholderExample', {
-                        value: exampleLabel,
+                        value: readingPresets[2]?.inputText ?? formatMeasurement(expectedStub + 0.25, unit).value,
                       })
                 }
               />

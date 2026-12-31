@@ -26,6 +26,7 @@ interface BendWorkbenchShellProps {
   telemetry: ReactNode;
   /** 警告或紧凑状态条（可选） */
   warnings?: ReactNode;
+  resultAction?: ReactNode;
   /** 中央常驻双视图 CAD 示意图 */
   diagram?: ReactNode;
   /** 底部拇指热区输入控制卡片 */
@@ -46,6 +47,7 @@ export default function BendWorkbenchShell({
   title,
   telemetry,
   warnings,
+  resultAction,
   diagram,
   controls,
   extra,
@@ -112,6 +114,7 @@ export default function BendWorkbenchShell({
             <>
               {telemetry}
               {warnings}
+              {resultAction}
               {diagram}
               {controls}
               <View

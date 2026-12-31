@@ -308,7 +308,6 @@ export default function FractionKeypadSheet({
           <View style={styles.headerRow}>
             <View style={styles.valueWrap}>
               <Text
-                numberOfLines={1}
                 style={[styles.fieldLabel, { color: c.textSecondary, fontFamily: theme.fonts.mono }]}
               >
                 {label.toUpperCase()}

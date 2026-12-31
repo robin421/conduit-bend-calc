@@ -3,17 +3,19 @@ import type { ConduitType } from './profile.ts';
 
 export type BendScreen = 'Offset' | 'Stub' | 'ThreePointSaddle' | 'FourPointSaddle' | 'RollingOffset' | 'Kicked90';
 export type ProIntent =
+  | { kind: 'angle_compare' }
   | { kind: 'calibration' }
   | { kind: 'feasibility'; screen: BendScreen }
   | { kind: 'history' }
   | { kind: 'export' }
   | { kind: 'bender'; conduitTypeFilter?: ConduitType };
-export type ProScene = 'calibration' | 'feasibility' | 'history';
+export type ProScene = 'angle_compare' | 'overview' | 'calibration' | 'feasibility' | 'history';
 /**
  * 付费页的真实入口（埋点 `entry_point`）。`trigger_source` 的旧值不能改，
  * 设置页等来源会被它归成 `direct`，所以另用这个字段区分。
  */
 export type ProEntryPoint =
+  | 'angle_compare'
   | 'settings'
   | 'bender_list'
   | 'bender_search_empty'
@@ -43,6 +45,7 @@ const SOURCE_SCREENS: Record<string, BendScreen> = {
 export function normalizeProSource(source: string): string {
   const known = [
     'direct',
+    'angle_compare',
     'pending_resume',
     'history_export',
     'history_limit',
@@ -65,7 +68,7 @@ export function normalizeProSource(source: string): string {
 }
 
 const PRO_ENTRY_POINTS: ReadonlySet<string> = new Set<ProEntryPoint>([
-  'settings', 'bender_list', 'bender_search_empty', 'history', 'bend_alternatives',
+  'angle_compare', 'settings', 'bender_list', 'bender_search_empty', 'history', 'bend_alternatives',
   'calibration_save', 'bender_setup', 'pending_resume', 'first_run', 'pass_expired', 'pass_upgrade', 'other',
 ]);
 
@@ -78,6 +81,7 @@ export function resolveProEntryPoint(
   triggerSource: string | undefined,
 ): ProEntryPoint {
   if (entryPoint && PRO_ENTRY_POINTS.has(entryPoint)) return entryPoint as ProEntryPoint;
+  if (triggerSource === 'angle_compare') return 'angle_compare';
   if (triggerSource === 'settings_screen') return 'settings';
   if (triggerSource === 'bender_picker') return 'bender_setup';
   if (triggerSource === 'pending_resume') return 'pending_resume';
@@ -89,6 +93,7 @@ export function resolveProEntryPoint(
 
 /** 兼容已发布入口的 triggerSource，新入口优先传入显式 intent。 */
 export function proIntentForSource(source: string): ProIntent {
+  if (source === 'angle_compare') return { kind: 'angle_compare' };
   if (source === 'history_export') return { kind: 'export' };
   if (source === 'history_limit') return { kind: 'history' };
   if (source === 'bender_picker') return { kind: 'bender' };
@@ -100,6 +105,7 @@ export function proIntentForSource(source: string): ProIntent {
 }
 
 export function sceneForIntent(intent: ProIntent): ProScene {
+  if (intent.kind === 'angle_compare') return 'angle_compare';
   if (intent.kind === 'feasibility') return 'feasibility';
   if (intent.kind === 'history' || intent.kind === 'export') return 'history';
   return 'calibration';
@@ -140,10 +146,11 @@ export function shouldOpenBenderFormAfterPurchase(params: {
 
 export function proContinueLabel(intent: ProIntent): string {
   switch (intent.kind) {
+    case 'angle_compare': return 'View all 6 angles';
     case 'calibration': return 'Start bender calibration';
     case 'feasibility': return 'See my bend alternatives';
     case 'history': return 'View my recent bends';
-    case 'export': return 'Export my recent bends';
+    case 'export': return 'Review bends before export';
     case 'bender': return 'Continue adding my bender';
   }
 }
@@ -153,6 +160,7 @@ export function parseProIntent(raw: string | null): ProIntent | null {
   try {
     const value = JSON.parse(raw ?? 'null') as ProIntent | null;
     if (!value || typeof value !== 'object') return null;
+    if (value.kind === 'angle_compare') return { kind: 'angle_compare' };
     if (value.kind === 'calibration' || value.kind === 'history' || value.kind === 'export') return { kind: value.kind };
     if (value.kind === 'bender') return value.conduitTypeFilter === 'Rigid' || value.conduitTypeFilter === 'EMT'
       ? { kind: 'bender', conduitTypeFilter: value.conduitTypeFilter } : { kind: 'bender' };
