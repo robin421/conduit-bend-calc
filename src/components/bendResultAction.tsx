@@ -33,7 +33,7 @@ export default function BendResultAction({ tool, label, hint, expanded, onPress,
         onPress={() => {
           if (hint) trackGrowthEvent('pro_hint_tapped', { tool_name: tool });
           onPress();
-        }} android_ripple={{ color: c.pressFeedback }} style={styles.main}>
+        }} style={({ pressed }) => [styles.main, pressed && { backgroundColor: c.pressFeedback }]}>
         <Icon size={23} color={c.primaryText} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: c.primaryText, fontWeight: '600', fontSize: 14 }}>{label}</Text>

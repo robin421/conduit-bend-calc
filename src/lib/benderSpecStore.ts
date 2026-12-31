@@ -5,7 +5,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { defaultBenderSpec } from '../calculators/geometry/benderSpecs.ts';
 import type { BenderSpec } from '../constants.ts';
@@ -122,7 +122,7 @@ export function useBenderSpec(): {
   loaded: boolean;
 } {
   const { activeProfile, ready } = useBenderProfiles();
-  const spec = activeSpec(activeProfile);
+  const spec = useMemo(() => activeSpec(activeProfile), [activeProfile]);
   const setSpec = useCallback((next: BenderSpec) => {
     selectSpecByValue(next);
   }, []);

@@ -124,7 +124,7 @@ export default function RootTabs() {
           const current = state?.routes?.[state.index]?.name as
             | keyof RootTabParamList
             | undefined;
-          if (current) {
+          if (isWeb && current) {
             setActiveTab(current);
           }
         },
@@ -144,7 +144,8 @@ export default function RootTabs() {
           fontSize: 21,
           fontWeight: '700',
         },
-        animation: isWeb || reduceMotion ? 'none' : 'fade',
+        // Android 只移动底栏指示条，避免切页时同时合成两整屏。
+        animation: isWeb || Platform.OS === 'android' || reduceMotion ? 'none' : 'fade',
         tabBarHideOnKeyboard: true,
         tabBarStyle: desktopWebNav ? { display: 'none' } : undefined,
         sceneStyle: { backgroundColor: theme.colors.background },
@@ -162,8 +163,10 @@ export default function RootTabs() {
         })}
         listeners={({ navigation }) => ({
           tabPress: (event) => {
-            if (activeTab !== 'CalcHome') {
-              handleBottomTabSwitched(activeTab, 'CalcHome');
+            const state = navigation.getState();
+            const from = state.routes[state.index].name;
+            if (from !== 'CalcHome') {
+              handleBottomTabSwitched(from, 'CalcHome');
             }
             if (isWeb) {
               handleCalcTabPress(navigation, event);

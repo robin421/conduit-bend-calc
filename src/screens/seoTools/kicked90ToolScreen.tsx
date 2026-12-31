@@ -222,7 +222,7 @@ export default function Kicked90ToolScreen() {
   }, [activeInput, kickMarkFromBack, stubTooShort]);
 
   const diagramInput = useMemo<DiagramInput | null>(() => {
-    if (!engineResult || !activeInput || kickMarkFromBack === null) {
+    if (!engineResult?.marks[1] || !activeInput || kickMarkFromBack === null) {
       return null;
     }
     return {
@@ -230,6 +230,7 @@ export default function Kicked90ToolScreen() {
       unit,
       kickAngleDeg: activeInput.kickAngle,
       straightLength: kickMarkFromBack,
+      mark2Inches: engineResult.marks[1].developedInches,
       totalGain: engineResult.totalGain,
     };
   }, [activeInput, engineResult, kickMarkFromBack, unit]);

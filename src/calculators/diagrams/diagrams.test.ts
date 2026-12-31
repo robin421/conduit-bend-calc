@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formatImperial } from '../../lib/imperial.ts';
+import { formatLength } from '../../lib/units.ts';
+import { calculateKicked90 } from '../kicked90/kicked90.ts';
 import type { BendDiagram, DiagramInput } from './diagrams.ts';
 import {
   buildBendDiagram,
@@ -190,7 +192,7 @@ test('rolling：3D 透明线框长方体 + rise / roll / Rotation 标注', () =>
 
 test('kicked90：两处弯弧、90°/kick 角度、直段与 Total gain', () => {
   const d = buildBendDiagram(
-    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, totalGain: 2.5 },
+    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, mark2Inches: 16.75, totalGain: 2.5 },
     W,
     H,
   );
@@ -203,6 +205,24 @@ test('kicked90：两处弯弧、90°/kick 角度、直段与 Total gain', () => 
   assert.ok(d.marks[1].point.y < d.marks[0].point.y);
   assertInside(d);
   assertTickUnit(d);
+});
+
+test('kicked90：上图标直段，下尺 M2 与结果卡共用引擎展开长', () => {
+  const result = calculateKicked90(15, 250 / 25.4, 4.3125);
+  assert.ok(result);
+  const mark2Inches = result.marks[1].developedInches;
+  for (const unit of ['metric', 'fractional', 'decimal'] as const) {
+    const input: DiagramInput = { kind: 'kicked90', unit, kickAngleDeg: result.kickAngleDeg,
+      straightLength: result.straightLength, mark2Inches, totalGain: result.totalGain };
+    for (const height of [150, 210, 290]) {
+      const d = buildBendDiagram(input, 338, height);
+      assert.ok(d?.pipeStrip);
+      assert.equal(d.dimensions[0].label, formatLength(result.straightLength, unit));
+      assert.equal(d.pipeStrip.marks[1].label, `M2 +${formatLength(mark2Inches, unit)}`);
+      assert.notEqual(d.pipeStrip.marks[1].label, `M2 +${d.dimensions[0].label}`);
+    }
+    assert.equal(buildBendDiagram({ ...input, mark2Inches: NaN }, W, H), null);
+  }
 });
 
 test('metric：所有长度标注输出 mm，不含英寸符号', () => {
@@ -226,7 +246,7 @@ test('metric：所有长度标注输出 mm，不含英寸符号', () => {
   assert.ok(dStub.dimensions[0].label.includes('mm'));
 
   const dKick = buildBendDiagram(
-    { unit: 'metric', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, totalGain: 2.5 },
+    { unit: 'metric', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, mark2Inches: 16.75, totalGain: 2.5 },
     W,
     H,
   );
@@ -337,6 +357,7 @@ test('多语言 labels：西语图解不含硬编码英文 shrink / Rotation / T
       kind: 'kicked90',
       kickAngleDeg: 15,
       straightLength: 10,
+      mark2Inches: 16.75,
       totalGain: 2.5,
       labels: esLabels,
     },
@@ -367,8 +388,8 @@ test('非法输入返回 null，不抛异常', () => {
       spacingDisplay: 12,
       shrinkDisplay: 1,
     },
-    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 95, straightLength: 10, totalGain: 2 },
-    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, totalGain: -1 },
+    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 95, straightLength: 10, mark2Inches: 16.75, totalGain: 2 },
+    { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, mark2Inches: 16.75, totalGain: -1 },
   ];
   for (const input of bad) {
     assert.equal(buildBendDiagram(input, W, H), null, JSON.stringify(input));
@@ -394,7 +415,7 @@ test('标注避让：六种弯法 × 常规/窄宽度，胶囊文字包围盒互
     ['saddle3', { unit: 'fractional', kind: 'saddle3', height: 4, sideSpacingDisplay: 10, thetaDeg: 30 }],
     ['saddle4', { unit: 'fractional', kind: 'saddle4', height: 6, thetaDeg: 30, legSpacingDisplay: 12, flatWidth: 8 }],
     ['rolling', { unit: 'fractional', kind: 'rolling', rise: 6, roll: 8, trueOffset: 10, rollAngleDeg: 53.13, thetaDeg: 30, spacingDisplay: 20, shrinkDisplay: 2.5 }],
-    ['kicked90', { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, totalGain: 2.5 }],
+    ['kicked90', { unit: 'fractional', kind: 'kicked90', kickAngleDeg: 15, straightLength: 10, mark2Inches: 16.75, totalGain: 2.5 }],
   ];
   interface Box { id: string; x0: number; y0: number; x1: number; y1: number }
   const box = (id: string, cx: number, baselineY: number, text: string, fs: number): Box => {

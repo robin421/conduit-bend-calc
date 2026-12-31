@@ -14,7 +14,7 @@ import {
 import { calculateOffset, calculateOffsetMarks } from '../calculators/offset/offset';
 import { offsetWarnings } from '../calculators/warnings/warnings';
 import type { DiagramInput } from '../calculators/diagrams/diagrams.ts';
-import { buildOffsetComparison } from '../calculators/offset/offsetComparison';
+import { buildOffsetComparison, type OffsetComparison as ComparisonResult } from '../calculators/offset/offsetComparison';
 import BendResultAction from '../components/bendResultAction';
 import BigButton from '../components/bigButton';
 import OffsetComparison from '../components/offsetComparison';
@@ -109,10 +109,12 @@ export default function OffsetScreen({ route, navigation }: Props) {
   const { specs: customSpecs, ready: customSpecsReady } = useCustomSpecs();
   const { activeProfile } = useBenderProfiles();
   const { access } = useProAccess();
-  const [comparing, setComparing] = useState(false);
+  // 收起时只复用本次的表格。输入变化后释放旧视图，避免每次改数都更新隐藏的行。
+  const [panel, setPanel] = useState<'open' | ComparisonResult | null>(null);
+  const comparing = panel === 'open';
   useEffect(() => {
     if (!focused || !route.params?.showComparison) return;
-    setComparing(true);
+    setPanel('open');
     navigation.setParams({ showComparison: undefined });
   }, [focused, route.params?.showComparison, navigation]);
 
@@ -319,7 +321,7 @@ export default function OffsetScreen({ route, navigation }: Props) {
     if (!comparing) trackGrowthEvent('offset_compare_opened', {
       tool_name: 'offset', mode: isPro ? 'pro' : 'free', source: hint.visible ? 'hint' : 'manual',
     });
-    setComparing(true);
+    setPanel('open');
   };
   useWorkbenchTracking({
     route: 'Offset',
@@ -573,14 +575,19 @@ export default function OffsetScreen({ route, navigation }: Props) {
       telemetry={telemetry}
       warnings={warnings.length > 0 ? <WarningBar warnings={warnings} /> : undefined}
       resultAction={Platform.OS === 'android' && comparison.current && !invalidObstacle ? (
-        <>
+        <View>
           <BendResultAction tool="offset" expanded={comparing}
             label={t(hint.visible ? 'offset.compare.free' : 'offset.compare')}
             hint={hint.visible ? t('offset.compare.hint') : undefined}
-            onPress={() => comparing ? setComparing(false) : openComparison()}
+            onPress={() => comparing ? setPanel(comparison) : openComparison()}
             onDismiss={hint.dismiss} />
-          {comparing && (
-            <>
+          {(comparing || panel === comparison) && (
+            // 展开时按表格自然高度排版。不要在零高容器内测量，Android 会只量到内边距。
+            <View
+              pointerEvents={comparing ? 'auto' : 'none'}
+              importantForAccessibility={comparing ? 'auto' : 'no-hide-descendants'}
+              style={comparing ? { paddingTop: 8, gap: 8 } : { height: 0, overflow: 'hidden' }}
+            >
               <OffsetComparison comparison={comparison} isPro={isPro} unit={unit} lang={lang} />
               {!isPro && comparison.alternative && (
                 <View style={{ gap: 6 }}>
@@ -591,9 +598,9 @@ export default function OffsetScreen({ route, navigation }: Props) {
                   }} />
                 </View>
               )}
-            </>
+            </View>
           )}
-        </>
+        </View>
       ) : null}
       diagram={diagram}
       controls={controls}

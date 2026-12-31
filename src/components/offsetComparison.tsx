@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { OffsetComparison as Results, OffsetComparisonRow } from '../calculators/offset/offsetComparison';
@@ -39,7 +40,7 @@ export interface OffsetComparisonProps {
 }
 
 /** 紧凑表格按列对齐读数，大字号和窄屏改为逐项显示。不会自动切换角度。 */
-export default function OffsetComparison({ comparison, isPro, unit, lang }: OffsetComparisonProps) {
+function OffsetComparison({ comparison, isPro, unit, lang }: OffsetComparisonProps) {
   const theme = useTheme();
   const c = theme.colors;
   const t = COPY[lang];
@@ -121,6 +122,8 @@ export default function OffsetComparison({ comparison, isPro, unit, lang }: Offs
     </View>
   );
 }
+
+export default memo(OffsetComparison);
 
 const styles = StyleSheet.create({
   container: { gap: 8 },

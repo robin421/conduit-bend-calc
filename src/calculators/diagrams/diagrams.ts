@@ -203,6 +203,8 @@ export type DiagramInput = {
       kind: 'kicked90';
       kickAngleDeg: number;
       straightLength: number;
+      /** 从 M1 到 M2 的展开长度，包含首个 90° 弧长。 */
+      mark2Inches: number;
       totalGain: number;
     }
 );
@@ -1081,8 +1083,9 @@ function buildKicked90Diagram(
   viewW: number,
   viewH: number,
 ): BendDiagram | null {
-  const { kickAngleDeg, straightLength, totalGain, unit, labels, datum } = input;
+  const { kickAngleDeg, straightLength, mark2Inches, totalGain, unit, labels, datum } = input;
   if (!Number.isFinite(kickAngleDeg) || kickAngleDeg <= 0 || kickAngleDeg >= 90) return null;
+  if (!isPositiveFinite(mark2Inches)) return null;
   if (!isPositiveFinite(straightLength) || !Number.isFinite(totalGain) || totalGain < 0) return null;
 
   const hasStrip = viewH >= 150;
@@ -1148,7 +1151,7 @@ function buildKicked90Diagram(
   const pipeStrip = hasStrip
     ? buildPipeStrip(viewW, viewH, splitY, [
         { frac: 0.28, label: 'M1 (90°)', subLabel: datumText, orientation: 'up', tone: 'mark' },
-        { frac: 0.72, label: `M2 +${straightText}`, subLabel: `${fmtAngle(kickAngleDeg)}`, orientation: 'up', tone: 'accent' },
+        { frac: 0.72, label: `M2 +${formatLength(mark2Inches, unit)}`, subLabel: `${fmtAngle(kickAngleDeg)}`, orientation: 'up', tone: 'accent' },
       ], unit)
     : null;
 
