@@ -439,9 +439,9 @@ PRIVACY_HTML = f"""<!DOCTYPE html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Privacy Policy — Conduit Bend Calc | WattFlow</title>
-<meta name="description" content="Privacy Policy for Conduit Bend Calc by WattFlow: offline-first electrical conduit calculator with no accounts, no PII collection, and anonymous low-cardinality telemetry." />
+<meta name="description" content="Privacy Policy for Conduit Bend Calc by WattFlow: offline-first conduit bending calculator with no accounts, anonymous analytics and crash reporting, and optional Pro plans via Google Play Billing." />
 <meta name="robots" content="index,follow" />
-<link rel="canonical" href="{BASE_URL}/privacy.html" />
+<link rel="canonical" href="{BASE_URL}/privacy" />
 <style>
 *, *::before, *::after {{ box-sizing: border-box; }}
 body {{
@@ -509,23 +509,57 @@ footer {{
 </header>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="muted">Conduit Bend Calc &middot; Built by WattFlow &middot; Last updated: 2026</p>
-  <p>Conduit Bend Calc is designed as an offline-first electrical conduit bending and NEC reference calculator for field electricians. We collect as little data as possible and never sell your information.</p>
+  <p class="muted">Conduit Bend Calc (also listed on Google Play as Conduit Bending &amp; Fill Calc, package <code>com.robin421.conduitbendcalc</code>) &middot; Published by WattFlow &middot; Effective date: December 31, 2026</p>
+  <p>This Privacy Policy applies to the Conduit Bend Calc Android app and the website at <a href="{BASE_URL}/">{BASE_URL}</a>. Conduit Bend Calc is designed as an offline-first electrical conduit bending and NEC reference calculator for field electricians. It requires no account, displays no third-party ads, and we never sell your personal information.</p>
 
-  <h2>1. No Accounts and No Personal Information</h2>
-  <p>You do not need to create an account, sign in, or provide your name, phone number, address, or precise location to use the web calculators or Android app. Calculation inputs (offset heights, conduit sizes, amperages, distances), bend history, and saved bender calibration profiles stay strictly on your own device using local storage.</p>
+  <h2>1. No Accounts and On-Device Storage</h2>
+  <p>You do not need to register, sign in, or provide your name, phone number, street address, or precise location to use the Android app or web calculators. Your calculation inputs (such as offset heights, conduit sizes, amperages, and distances), bend history, custom bender profiles, and calibration records are stored strictly on your own device using local storage (AsyncStorage on Android and browser local storage on the web) and are never uploaded to our servers.</p>
+  <p>You can remove this local data at any time by clearing your history inside the app, clearing your browser storage, or uninstalling the app.</p>
 
-  <h2>2. Anonymous, Low-Cardinality Usage Telemetry</h2>
-  <p>To understand which calculators are used and keep the app reliable, we record anonymous, low-cardinality product events (such as which calculator screen was opened, unit system selected, and whether a calculation completed) via Amplitude, Google Analytics 4 (web), and Firebase Analytics / Crashlytics (Android). We never transmit your typed measurements, project notes, or personally identifiable information (PII) in analytics events.</p>
+  <h2>2. Analytics and Crash Reporting</h2>
+  <p>To understand which calculators are used, improve reliability, and fix crashes, the app and website use the following limited analytics and diagnostics services:</p>
+  <ul>
+    <li><strong>Amplitude (Android &amp; Web):</strong> Records anonymous, low-cardinality product interaction events (such as opening the app or a calculator, completing a calculation, switching unit systems or language, paywall and purchase-funnel status, app version, build info, and installer source). Amplitude uses a randomly generated anonymous <code>device_id</code> and <code>session_id</code>, along with approximate location (city/region level) derived from IP address. Events are filtered through a strict allowlist and never include typed measurements, project notes, or personally identifiable information (PII).</li>
+    <li><strong>Firebase Analytics (Android) &amp; Google Analytics 4 (Web):</strong> Records anonymous usage events (such as screens/pages viewed, calculation completed, unit system changed, and Pro screen viewed), a random app-instance identifier, basic device and app metadata (model, OS version, app version, language), and approximate location derived from IP address. These services are provided by Google under Google&rsquo;s Privacy Policy and are not used by us for third-party advertising or cross-app ad tracking.</li>
+    <li><strong>Firebase Crashlytics (Android):</strong> In production builds, collects crash logs, stack traces, device and OS state at the time of a crash, and a Crashlytics Installation UUID / Firebase Installation ID solely to diagnose and fix stability issues. Crash data is automatically purged by Firebase on a rolling retention schedule (approximately 90 days).</li>
+  </ul>
+  <p>The app contains no advertising networks or third-party ads, and we do not sell your data.</p>
 
-  <h2>3. Optional Pro Unlock via Google Play Billing</h2>
-  <p>In the Android app, the optional one-time Pro upgrade is processed entirely by Google Play Billing. WattFlow never receives or stores your credit card number or billing details. Only your non-personal entitlement status is stored locally so Pro keeps working offline.</p>
+  <h2>3. Optional Pro Plans via Google Play Billing</h2>
+  <p>All core bending and reference calculators work free of charge. On Android, we offer two optional, non-renewing Pro plans:</p>
+  <ul>
+    <li><strong>30-Day Pro Pass (<code>cbc_pro_30d</code>):</strong> A one-time, non-renewing pass that unlocks all Pro features for 30 days. It expires automatically after 30 days and does not auto-renew or charge you again.</li>
+    <li><strong>Lifetime Pro (<code>cbc_pro_lifetime</code>):</strong> A one-time purchase that permanently unlocks all Pro features.</li>
+  </ul>
+  <p>All payments and billing details are processed entirely by Google Play Billing. WattFlow never sees, collects, or stores your credit card number or billing account information. The app queries Google Play only to verify your purchase entitlement and purchase timestamp (to calculate 30-day pass expiry and restore purchases after reinstalling), and caches a non-personal entitlement flag locally so Pro continues to work offline.</p>
 
-  <h2>4. Voluntary Feedback</h2>
-  <p>If you choose to submit a bug report or feature request through our <a href="{BASE_URL}/feedback">Feedback form</a>, we receive the message you write along with basic app diagnostics (app version, operating system, and language) and an optional email address if you choose to include one. Calculation history and payment details are never attached.</p>
+  <h2>4. Voluntary Feedback (In-App &amp; Web)</h2>
+  <p>Both the in-app Feedback screen on Android and the web feedback form at <a href="{BASE_URL}/feedback">{BASE_URL}/feedback</a> are processed by our Feedback Hub. Only when you voluntarily submit feedback do we receive:</p>
+  <ul>
+    <li>The feedback category and message you write</li>
+    <li>An optional email address, only if you choose to provide one</li>
+    <li>Basic technical diagnostics: product identifier (<code>conduit</code>), app version, operating system/API level (or <code>Web</code>), and app language</li>
+  </ul>
+  <p>Calculation history, custom bender profiles, and payment details are never attached to feedback submissions. Please avoid entering sensitive personal information in your feedback message.</p>
 
-  <h2>5. Contact</h2>
-  <p>Questions or privacy requests can be sent anytime via <a href="{BASE_URL}/feedback">{BASE_URL}/feedback</a>.</p>
+  <h2>5. Data Security, Retention, and Deletion</h2>
+  <ul>
+    <li><strong>Encryption in transit:</strong> All network requests sent to Amplitude, Firebase, Google Play, and our Feedback Hub are encrypted in transit over HTTPS/TLS.</li>
+    <li><strong>Local data:</strong> Cleared anytime from inside the app, via browser storage settings, or by uninstalling the app.</li>
+    <li><strong>Analytics and crash data:</strong> Uses random or installation-scoped identifiers not linked to your real-world identity. Crashlytics reports expire automatically after approximately 90 days.</li>
+    <li><strong>Feedback deletion:</strong> To request deletion of a feedback submission or optional email address you provided, email <a href="mailto:admin@wattflow.net">admin@wattflow.net</a> with your ticket ID or the email address used.</li>
+  </ul>
+
+  <h2>6. Children&rsquo;s Privacy</h2>
+  <p>Conduit Bend Calc is a professional trade tool built for electricians and electrical apprentices. It is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction), and we do not knowingly collect personal information from children. If you believe a child has submitted personal information via our feedback form, contact <a href="mailto:admin@wattflow.net">admin@wattflow.net</a> and we will remove it.</p>
+
+  <h2>7. Changes and Contact</h2>
+  <p>If this Privacy Policy changes, we will post the updated version at <a href="{BASE_URL}/privacy">{BASE_URL}/privacy</a> with a new effective date.</p>
+  <ul>
+    <li><strong>Publisher / Developer:</strong> WattFlow</li>
+    <li><strong>Email:</strong> <a href="mailto:admin@wattflow.net">admin@wattflow.net</a></li>
+    <li><strong>Feedback Form:</strong> <a href="{BASE_URL}/feedback">{BASE_URL}/feedback</a></li>
+  </ul>
 </main>
 <footer>&copy; 2026 Conduit Bend Calc &middot; Built by WattFlow &middot; <a href="{BASE_URL}/">Back to Calculators</a></footer>
 </body>
