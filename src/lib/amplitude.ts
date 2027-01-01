@@ -24,6 +24,7 @@ import {
   type AmplitudeAppEnv,
   type AmplitudeBuildType,
   type AmplitudeCommonProperties,
+  type AmplitudeDeviceMetadata,
   type AmplitudeEnvironmentInput,
   type AmplitudeEventProperties,
   type AmplitudeInstallerSource,
@@ -64,6 +65,7 @@ export {
   type AmplitudeAppEnv,
   type AmplitudeBuildType,
   type AmplitudeCommonProperties,
+  type AmplitudeDeviceMetadata,
   type AmplitudeEnvironmentInput,
   type AmplitudeEventProperties,
   type AmplitudeInstallerSource,
@@ -203,6 +205,10 @@ interface NativeRuntimeEnv {
   installerSource?: AmplitudeInstallerSource;
   isTestLab?: boolean;
   isAutomation?: boolean;
+  deviceModel?: string;
+  deviceBrand?: string;
+  deviceManufacturer?: string;
+  osVersion?: string;
 }
 
 let testLabCheckPromise: Promise<boolean> | null = null;
@@ -270,11 +276,16 @@ function readEnvString(name: string): string | undefined {
   return val && val.length > 0 ? val : undefined;
 }
 
-let cachedResolvedEnv: { common: AmplitudeCommonProperties; billing: BillingEnvironment } | null = null;
+let cachedResolvedEnv: {
+  common: AmplitudeCommonProperties;
+  billing: BillingEnvironment;
+  device?: AmplitudeDeviceMetadata;
+} | null = null;
 
 async function resolveCurrentAmplitudeEnvironment(): Promise<{
   common: AmplitudeCommonProperties;
   billing: BillingEnvironment;
+  device?: AmplitudeDeviceMetadata;
 }> {
   if (cachedResolvedEnv) {
     return cachedResolvedEnv;
@@ -324,7 +335,19 @@ async function resolveCurrentAmplitudeEnvironment(): Promise<{
   const billing = resolveBillingEnvironment(common, {
     serverVerifiedPurchase: false,
   });
-  cachedResolvedEnv = { common, billing };
+  const device: AmplitudeDeviceMetadata | undefined =
+    Platform.OS === 'android' && native
+      ? {
+          ...(native.deviceModel?.trim() ? { device_model: native.deviceModel.trim() } : {}),
+          ...(native.deviceBrand?.trim() ? { device_brand: native.deviceBrand.trim() } : {}),
+          ...(native.deviceManufacturer?.trim()
+            ? { device_manufacturer: native.deviceManufacturer.trim() }
+            : {}),
+          os_name: 'android',
+          ...(native.osVersion?.trim() ? { os_version: native.osVersion.trim() } : {}),
+        }
+      : undefined;
+  cachedResolvedEnv = { common, billing, device };
   return cachedResolvedEnv;
 }
 

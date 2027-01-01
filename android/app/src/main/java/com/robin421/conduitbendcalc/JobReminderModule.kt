@@ -252,6 +252,10 @@ class JobReminderModule(
         putString("installerSource", installerSource)
         putBoolean("isTestLab", isTestLab)
         putBoolean("isAutomation", isAutomation)
+        putString("deviceModel", Build.MODEL ?: "")
+        putString("deviceBrand", Build.BRAND ?: "")
+        putString("deviceManufacturer", Build.MANUFACTURER ?: "")
+        putString("osVersion", Build.VERSION.RELEASE ?: "")
       }
       promise.resolve(map)
     } catch (_: Throwable) {

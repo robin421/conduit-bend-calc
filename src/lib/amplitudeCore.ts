@@ -180,6 +180,7 @@ const ALLOWED_EVENT_PROPERTY_KEYS = new Set<string>([
   'stage',
   'trigger',
   'save_trigger',
+  'activation_source',
   'load_ms',
   'attempt',
   'from_cache',
@@ -375,6 +376,14 @@ export type AmplitudePrimitive = string | number | boolean;
 export type AmplitudeEventProperties = Record<string, AmplitudePrimitive | undefined>;
 export type AmplitudeUserProperties = Record<string, AmplitudePrimitive | undefined>;
 
+export interface AmplitudeDeviceMetadata {
+  device_model?: string;
+  device_brand?: string;
+  device_manufacturer?: string;
+  os_name?: string;
+  os_version?: string;
+}
+
 export interface AmplitudeEventPayload {
   device_id: string;
   session_id: number;
@@ -384,6 +393,11 @@ export interface AmplitudeEventPayload {
   app_version: string;
   language: string;
   ip: '$remote';
+  device_model?: string;
+  device_brand?: string;
+  device_manufacturer?: string;
+  os_name?: string;
+  os_version?: string;
   event_properties?: Record<string, AmplitudePrimitive>;
   user_properties?: Record<string, AmplitudePrimitive>;
 }
@@ -411,8 +425,8 @@ export interface AmplitudeClientDeps {
   isExcludedAsync?: () => Promise<boolean>;
   defaultEventProperties?: () => Record<string, unknown> | undefined;
   resolveEnvironment?: () =>
-    | Promise<{ common: AmplitudeCommonProperties; billing: BillingEnvironment }>
-    | { common: AmplitudeCommonProperties; billing: BillingEnvironment };
+    | Promise<{ common: AmplitudeCommonProperties; billing: BillingEnvironment; device?: AmplitudeDeviceMetadata }>
+    | { common: AmplitudeCommonProperties; billing: BillingEnvironment; device?: AmplitudeDeviceMetadata };
 }
 
 export function generateAnonymousDeviceId(): string {
@@ -508,11 +522,13 @@ export function buildAmplitudeHttpBody(params: {
   platform: string;
   appVersion: string;
   language: string;
+  device?: AmplitudeDeviceMetadata;
   eventProperties?: Record<string, unknown>;
   userProperties?: Record<string, unknown>;
 }): AmplitudeHttpBody {
   const sanitizedProps = sanitizeEventProperties(params.eventProperties);
   const sanitizedUserProps = sanitizeUserProperties(params.userProperties);
+  const dev = params.device;
   const event: AmplitudeEventPayload = {
     device_id: params.deviceId,
     session_id: params.sessionId,
@@ -522,6 +538,11 @@ export function buildAmplitudeHttpBody(params: {
     app_version: params.appVersion,
     language: params.language,
     ip: '$remote',
+    ...(dev?.device_model ? { device_model: dev.device_model } : {}),
+    ...(dev?.device_brand ? { device_brand: dev.device_brand } : {}),
+    ...(dev?.device_manufacturer ? { device_manufacturer: dev.device_manufacturer } : {}),
+    ...(dev?.os_name ? { os_name: dev.os_name } : {}),
+    ...(dev?.os_version ? { os_version: dev.os_version } : {}),
     ...(sanitizedProps ? { event_properties: sanitizedProps } : {}),
     ...(sanitizedUserProps ? { user_properties: sanitizedUserProps } : {}),
   };
@@ -733,9 +754,11 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
     const { deviceId: resolvedDeviceId, sessionId } = await ensureDeviceAndSession(currentTime);
     const defaultProps = resolveDefaultEventProperties();
     let envDefaults: Record<string, unknown> | undefined;
+    let deviceMeta: AmplitudeDeviceMetadata | undefined;
     if (deps.resolveEnvironment) {
       try {
         const resolved = await deps.resolveEnvironment();
+        deviceMeta = resolved.device;
         envDefaults = {
           ...resolved.common,
           ...(isBillingTelemetryEvent(eventType) ? { billing_environment: resolved.billing } : {}),
@@ -770,6 +793,7 @@ export function createAmplitudeClient(deps: AmplitudeClientDeps) {
       platform,
       appVersion,
       language,
+      device: deviceMeta,
       eventProperties: mergedEventProperties,
       userProperties: Object.keys(userProperties).length > 0 ? userProperties : undefined,
     });

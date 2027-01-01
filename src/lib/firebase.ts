@@ -168,6 +168,7 @@ export function logFirebaseCalculationCompleted(
     unit_system: unitSystem,
     unit_mode: unitMode,
     platform,
+    activation_source: 'calculation',
   });
 }
 

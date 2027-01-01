@@ -909,3 +909,44 @@ test('付费流程新增属性命中白名单；自定义弯管器的名称和�
     { source: 'workbench_sheet', entry_point: 'bender_search_empty', action: 'paywall' },
   );
 });
+
+test('buildAmplitudeHttpBody：原生端透传设备型号/OS，Web 端省略，activation_source 命中白名单', () => {
+  const nativeBody = buildAmplitudeHttpBody({
+    apiKey: 'test-key',
+    deviceId: 'dev-android',
+    sessionId: 1000,
+    eventType: 'activation_completed',
+    time: 2000,
+    platform: 'android',
+    appVersion: '2.1.4',
+    language: 'en-US',
+    device: {
+      device_model: 'Pixel 8',
+      device_brand: 'google',
+      device_manufacturer: 'Google',
+      os_name: 'android',
+      os_version: '15',
+    },
+    eventProperties: { activation_source: 'calculation', tool_name: 'offset' },
+  });
+  const ev = nativeBody.events[0];
+  assert.equal(ev.device_model, 'Pixel 8');
+  assert.equal(ev.device_brand, 'google');
+  assert.equal(ev.device_manufacturer, 'Google');
+  assert.equal(ev.os_name, 'android');
+  assert.equal(ev.os_version, '15');
+  assert.equal(ev.event_properties?.activation_source, 'calculation');
+
+  const webBody = buildAmplitudeHttpBody({
+    apiKey: 'test-key',
+    deviceId: 'dev-web',
+    sessionId: 1000,
+    eventType: 'app_open',
+    time: 2000,
+    platform: 'web',
+    appVersion: '2.1.4',
+    language: 'en-US',
+  });
+  assert.equal('device_model' in webBody.events[0], false);
+  assert.equal('os_version' in webBody.events[0], false);
+});
