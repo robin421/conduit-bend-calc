@@ -1,0 +1,3 @@
+• Inclui comparação de 6 ângulos de offset, troca mais rápida de tipo de dobra e diagramas Kicked 90° corrigidos.
+• Maior confiabilidade no Android e diagnósticos seguros para a privacidade.
+• Todas as calculadoras principais de dobra continuam gratuitas.

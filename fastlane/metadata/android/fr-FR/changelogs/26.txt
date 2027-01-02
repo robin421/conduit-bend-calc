@@ -1,0 +1,3 @@
+• Inclut la comparaison de 6 angles de déport, un changement plus rapide de type de cintrage et des schémas Kicked 90° corrigés.
+• Fiabilité Android améliorée et diagnostics respectueux de la confidentialité.
+• Toutes les calculatrices principales de cintrage restent gratuites.

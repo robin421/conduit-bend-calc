@@ -1,0 +1,3 @@
+• Incluye comparación de 6 ángulos de offset, cambio más rápido de tipo de doblez y diagramas de Kicked 90° corregidos.
+• Mayor confiabilidad en Android y diagnósticos respetuosos con la privacidad.
+• Todas las calculadoras principales de doblez siguen siendo gratuitas.

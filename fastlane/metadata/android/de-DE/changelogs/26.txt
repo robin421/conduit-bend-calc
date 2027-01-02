@@ -1,0 +1,3 @@
+• Enthält den 6-Winkel-Versatzvergleich, schnelleres Wechseln der Biegeart und korrigierte Kicked-90°-Grafiken.
+• Verbesserte Android-Zuverlässigkeit und datenschutzfreundliche Diagnose.
+• Alle grundlegenden Rohrbiege-Rechner bleiben kostenlos.
